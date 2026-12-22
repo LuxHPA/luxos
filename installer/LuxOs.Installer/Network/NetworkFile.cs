@@ -10,7 +10,10 @@ namespace LuxOs.Installer.Network;
 /// <c>[ethernet]</c>, with <c>#</c> comments. A value between double quotes keeps the spaces at its ends; an empty
 /// value is the same as a missing key. The keys:
 /// <list type="bullet">
-/// <item><c>ssid</c>, <c>password</c> (<c>[wifi]</c> only): the network and its WPA passphrase, none for an open network;</item>
+/// <item><c>ssid</c>, <c>password</c> (<c>[wifi]</c> only): the network and its passphrase, none for an open network;</item>
+/// <item><c>security</c> (<c>[wifi]</c> only): <c>auto</c>, the default with a password, for WPA2, WPA3 and the transition
+/// between them; <c>wpa3</c> for WPA3 only; <c>open</c>, the default without a password;</item>
+/// <item><c>hidden</c> (<c>[wifi]</c> only): <c>yes</c> for a network that does not broadcast its name, <c>no</c> by default;</item>
 /// <item><c>address</c>: <c>dhcp</c>, the default, or a static IPv4 address with its prefix, as <c>192.168.1.50/24</c>;</item>
 /// <item><c>gateway</c>, <c>dns</c>: with a static address, the gateway and the DNS servers, separated by commas.</item>
 /// </list>
@@ -33,7 +36,7 @@ public static class NetworkFile
     /// </summary>
     private static readonly Dictionary<string, string[]> s_keys = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
     {
-        ["wifi"] = ["ssid", "password", "address", "gateway", "dns"],
+        ["wifi"] = ["ssid", "password", "security", "hidden", "address", "gateway", "dns"],
         ["ethernet"] = ["address", "gateway", "dns"],
     };
 
@@ -151,16 +154,44 @@ public static class NetworkFile
             if (Encoding.UTF8.GetByteCount(ssid.Value) > 32)
                 throw new NetworkFileException(ssid.Line, "the ssid is longer than 32 bytes");
 
-            string? password = null;
-            if (this.Values.TryGetValue("password", out (string Value, int Line) entry))
+            (string Value, int Line)? password = this.Values.TryGetValue("password", out (string Value, int Line) passwordEntry) ? passwordEntry : null;
+            WifiSecurity security = password is null ? WifiSecurity.Open : WifiSecurity.Auto;
+            int securityLine = password?.Line ?? this.Line;
+            if (this.Values.TryGetValue("security", out (string Value, int Line) securityEntry))
             {
+                security = securityEntry.Value.ToLowerInvariant() switch
+                {
+                    "auto" => WifiSecurity.Auto,
+                    "wpa3" => WifiSecurity.Wpa3,
+                    "open" => WifiSecurity.Open,
+                    _ => throw new NetworkFileException(securityEntry.Line, $"unknown security \"{securityEntry.Value}\"; the values are auto, wpa3 and open"),
+                };
+                securityLine = securityEntry.Line;
+            }
+
+            if (security == WifiSecurity.Open && password is not null)
+                throw new NetworkFileException(securityLine, "an open network takes no password");
+            if (security != WifiSecurity.Open)
+            {
+                if (password is not { } entry)
+                    throw new NetworkFileException(securityLine, $"security {security.ToString().ToLowerInvariant()} needs the password of the network");
                 bool passphrase = entry.Value.Length is >= 8 and <= 63 && entry.Value.All(c => c is >= ' ' and <= '~');
-                bool hexKey = entry.Value.Length == 64 && entry.Value.All(char.IsAsciiHexDigit);
+                bool hexKey = security == WifiSecurity.Auto && entry.Value.Length == 64 && entry.Value.All(char.IsAsciiHexDigit);
                 if (!passphrase && !hexKey)
                     throw new NetworkFileException(entry.Line, "the password must have 8 to 63 printable ASCII characters");
-                password = entry.Value;
             }
-            return new WifiNetwork(ssid.Value, password, this.Addressing());
+
+            bool hidden = false;
+            if (this.Values.TryGetValue("hidden", out (string Value, int Line) hiddenEntry))
+            {
+                hidden = hiddenEntry.Value.ToLowerInvariant() switch
+                {
+                    "yes" => true,
+                    "no" => false,
+                    _ => throw new NetworkFileException(hiddenEntry.Line, $"hidden is \"{hiddenEntry.Value}\"; it takes yes or no"),
+                };
+            }
+            return new WifiNetwork(ssid.Value, security, password?.Value, hidden, this.Addressing());
         }
 
         /// <summary>

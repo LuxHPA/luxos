@@ -26,7 +26,8 @@ public sealed record Keyfile(string FileName, string Content)
     }
 
     /// <summary>
-    /// The Wi-Fi connection, WPA personal, or open without a password
+    /// The Wi-Fi connection: WPA-PSK, which NetworkManager extends to WPA3 (SAE) when the card supports it, SAE alone for
+    /// WPA3 only, or open; a hidden network is probed for by name
     /// </summary>
     /// <param name="network">The network</param>
     /// <returns>The keyfile</returns>
@@ -34,8 +35,13 @@ public sealed record Keyfile(string FileName, string Content)
     {
         StringBuilder text = Connection(network.Ssid, "wifi");
         text.Append("\n[wifi]\nmode=infrastructure\nssid=").Append(Ssid(network.Ssid)).Append('\n');
-        if (network.Password is not null)
-            text.Append("\n[wifi-security]\nkey-mgmt=wpa-psk\npsk=").Append(Escape(network.Password)).Append('\n');
+        if (network.Hidden)
+            text.Append("hidden=true\n");
+        if (network.Security != WifiSecurity.Open)
+        {
+            text.Append("\n[wifi-security]\nkey-mgmt=").Append(network.Security == WifiSecurity.Wpa3 ? "sae" : "wpa-psk")
+                .Append("\npsk=").Append(Escape(network.Password!)).Append('\n');
+        }
         Ip(text, network.Addressing);
         return new Keyfile("wifi.nmconnection", text.ToString());
     }

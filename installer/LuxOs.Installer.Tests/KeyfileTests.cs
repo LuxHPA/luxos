@@ -15,7 +15,7 @@ public sealed partial class KeyfileTests
     private static string Text(Keyfile keyfile) => UuidLine().Replace(keyfile.Content, Uuid);
 
     private static string Ssid(string ssid) =>
-        Keyfile.Wifi(new WifiNetwork(ssid, null, Addressing.Dhcp)).Content.Split('\n').Single(line => line.StartsWith("ssid=", StringComparison.Ordinal))[5..];
+        Keyfile.Wifi(new WifiNetwork(ssid, WifiSecurity.Open, null, false, Addressing.Dhcp)).Content.Split('\n').Single(line => line.StartsWith("ssid=", StringComparison.Ordinal))[5..];
 
     [Fact]
     public void WritesTheEthernetWithDhcp()
@@ -77,7 +77,7 @@ public sealed partial class KeyfileTests
     [Fact]
     public void WritesTheWifiWithWpaAfterTheEthernet()
     {
-        NetworkSettings settings = new NetworkSettings(Addressing.Dhcp, new WifiNetwork("Home", "correct horse battery staple", Addressing.Dhcp));
+        NetworkSettings settings = new NetworkSettings(Addressing.Dhcp, new WifiNetwork("Home", WifiSecurity.Auto, "correct horse battery staple", false, Addressing.Dhcp));
 
         IReadOnlyList<Keyfile> keyfiles = settings.Keyfiles();
 
@@ -109,10 +109,18 @@ public sealed partial class KeyfileTests
     [Fact]
     public void WritesAnOpenNetworkWithoutSecurity()
     {
-        string content = Keyfile.Wifi(new WifiNetwork("Cafe", null, Addressing.Dhcp)).Content;
+        string content = Keyfile.Wifi(new WifiNetwork("Cafe", WifiSecurity.Open, null, false, Addressing.Dhcp)).Content;
 
         Assert.DoesNotContain("wifi-security", content);
         Assert.DoesNotContain("psk", content);
+    }
+
+    [Fact]
+    public void WritesAHiddenWpa3NetworkWithSae()
+    {
+        string content = Keyfile.Wifi(new WifiNetwork("Home", WifiSecurity.Wpa3, "correct horse battery staple", true, Addressing.Dhcp)).Content;
+
+        Assert.Contains("\nssid=Home\nhidden=true\n\n[wifi-security]\nkey-mgmt=sae\npsk=correct horse battery staple\n", content);
     }
 
     [Theory]
@@ -130,7 +138,7 @@ public sealed partial class KeyfileTests
     [Fact]
     public void EscapesThePassword()
     {
-        string content = Keyfile.Wifi(new WifiNetwork("x", @" pa\ss; ", Addressing.Dhcp)).Content;
+        string content = Keyfile.Wifi(new WifiNetwork("x", WifiSecurity.Auto, @" pa\ss; ", false, Addressing.Dhcp)).Content;
 
         Assert.Contains("\npsk=\\spa\\\\ss;\\s\n", content);
     }

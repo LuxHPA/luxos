@@ -41,6 +41,8 @@ public sealed class NetworkFileTests
 
         Assert.Equal("Home Network", settings.Wifi!.Ssid);
         Assert.Equal("correct horse battery staple", settings.Wifi.Password);
+        Assert.Equal(WifiSecurity.Auto, settings.Wifi.Security);
+        Assert.False(settings.Wifi.Hidden);
         Assert.Same(Addressing.Dhcp, settings.Wifi.Addressing);
         Assert.Equal(new StaticAddress(IPAddress.Parse("192.168.1.50"), 24), settings.Ethernet.Address);
         Assert.Equal(IPAddress.Parse("192.168.1.1"), settings.Ethernet.Gateway);
@@ -53,6 +55,7 @@ public sealed class NetworkFileTests
         NetworkSettings settings = Parse("[wifi]\nssid = Cafe\naddress = 10.0.0.9/8\n");
 
         Assert.Null(settings.Wifi!.Password);
+        Assert.Equal(WifiSecurity.Open, settings.Wifi.Security);
         Assert.Equal(new StaticAddress(IPAddress.Parse("10.0.0.9"), 8), settings.Wifi.Addressing.Address);
         Assert.Null(settings.Wifi.Addressing.Gateway);
         Assert.Empty(settings.Wifi.Addressing.Dns);
@@ -64,7 +67,7 @@ public sealed class NetworkFileTests
     {
         NetworkSettings settings = NetworkFile.Parse(new StreamReader(new MemoryStream("\uFEFF[wifi]\r\nssid = Home\r\npassword = 12345678\r\n"u8.ToArray())));
 
-        Assert.Equal(new WifiNetwork("Home", "12345678", Addressing.Dhcp), settings.Wifi);
+        Assert.Equal(new WifiNetwork("Home", WifiSecurity.Auto, "12345678", false, Addressing.Dhcp), settings.Wifi);
     }
 
     [Fact]
@@ -85,6 +88,25 @@ public sealed class NetworkFileTests
     }
 
     [Theory]
+    [InlineData("security = wpa3\nhidden = yes", WifiSecurity.Wpa3, true)]
+    [InlineData("SECURITY = WPA3\nhidden = No", WifiSecurity.Wpa3, false)]
+    [InlineData("security = auto", WifiSecurity.Auto, false)]
+    [InlineData("hidden = yes", WifiSecurity.Auto, true)]
+    public void ReadsTheSecurityAndAHiddenNetwork(string lines, WifiSecurity security, bool hidden)
+    {
+        WifiNetwork wifi = Parse($"[wifi]\nssid = Home\npassword = 12345678\n{lines}").Wifi!;
+
+        Assert.Equal(security, wifi.Security);
+        Assert.Equal(hidden, wifi.Hidden);
+    }
+
+    [Fact]
+    public void ReadsAHiddenOpenNetwork()
+    {
+        Assert.Equal(new WifiNetwork("Cafe", WifiSecurity.Open, null, true, Addressing.Dhcp), Parse("[wifi]\nssid = Cafe\nsecurity = open\nhidden = yes").Wifi);
+    }
+
+    [Theory]
     [InlineData("ssid = Home", 1, "key outside a section")]
     [InlineData("[wlan]", 1, "unknown section [wlan]")]
     [InlineData("[wifi]\nssid = a\n[wifi]", 3, "section [wifi] repeated")]
@@ -95,6 +117,14 @@ public sealed class NetworkFileTests
     [InlineData("[wifi]\nssid = 123456789012345678901234567890123", 2, "longer than 32 bytes")]
     [InlineData("[wifi]\nssid = a\npassword = short", 3, "8 to 63 printable ASCII")]
     [InlineData("[wifi]\nssid = a\npassword = è12345678", 3, "8 to 63 printable ASCII")]
+    [InlineData("[wifi]\nssid = a\npassword = 12345678\nsecurity = wep", 4, "unknown security \"wep\"")]
+    [InlineData("[wifi]\nssid = a\npassword = 12345678\nsecurity = open", 4, "an open network takes no password")]
+    [InlineData("[wifi]\nssid = a\nsecurity = wpa3", 3, "security wpa3 needs the password")]
+    [InlineData("[wifi]\nssid = a\nsecurity = auto", 3, "security auto needs the password")]
+    [InlineData("[wifi]\nssid = a\nsecurity = wpa3\npassword = short", 4, "8 to 63 printable ASCII")]
+    [InlineData("[wifi]\nssid = a\nsecurity = wpa3\npassword = aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa00000000000000000000000000000000", 4, "8 to 63 printable ASCII")]
+    [InlineData("[wifi]\nssid = a\nhidden = true", 3, "hidden is \"true\"; it takes yes or no")]
+    [InlineData("[ethernet]\nhidden = yes", 2, "unknown key \"hidden\" in [ethernet]")]
     [InlineData("[ethernet]\ngateway = 192.168.1.1", 2, "gateway needs a static address")]
     [InlineData("[ethernet]\naddress = dhcp\ndns = 1.1.1.1", 3, "dns needs a static address")]
     [InlineData("[ethernet]\naddress = 192.168.1.50", 2, "neither dhcp nor an address with its prefix")]

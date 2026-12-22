@@ -13,8 +13,13 @@
 #
 # Keys:
 #   ssid      [wifi] only: the name of the Wi-Fi network.
-#   password  [wifi] only: its WPA password, 8 to 63 characters; leave it
+#   password  [wifi] only: its password, 8 to 63 characters; leave it
 #             empty for an open network.
+#   security  [wifi] only: auto, the default with a password, joins WPA2,
+#             WPA3 and WPA2/WPA3 networks; wpa3 joins only with WPA3;
+#             open, the default without a password, joins an open network.
+#   hidden    [wifi] only: yes for a network that does not broadcast its
+#             name; no, the default, otherwise.
 #   address   dhcp, the default, or a static IPv4 address with the length of
 #             its prefix, e.g. 192.168.1.50/24 for the netmask 255.255.255.0.
 #   gateway   With a static address: the router, e.g. 192.168.1.1.
@@ -35,6 +40,8 @@
 [wifi]
 ssid =
 password =
+security =
+hidden =
 address =
 gateway =
 dns =
