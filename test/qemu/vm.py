@@ -37,6 +37,8 @@ class VM:
             "-chardev", f"socket,id=serial0,path={self.socket_path},server=on,wait=on",
             "-serial", "chardev:serial0",
             "-nic", "user,model=virtio-net-pci",
+            "-device", "i6300esb",
+            "-action", "watchdog=reset",
             "-drive", f"file={self.disk},if=virtio,format=qcow2",
         ]
         for extra in self.extra_disks:
@@ -82,6 +84,11 @@ class VM:
             self.buffer += chunk
         raise TimeoutError(f"pattern {regex.pattern!r} not seen within {timeout}s")
 
+    def wait_for_boot(self, timeout):
+        """Waits for the next kernel to start, after any kind of restart, then for its shell."""
+        self.read_until(rb"Linux version", timeout)
+        self.wait_for_shell(timeout)
+
     def wait_for_shell(self, timeout):
         self.read_until(PROMPT, timeout)
         self.sock.sendall(b"stty -echo cols 250; export SYSTEMD_PAGER= SYSTEMD_COLORS=0 TERM=dumb\r")
@@ -100,10 +107,17 @@ class VM:
         self.read_until(rb"reboot: Restarting system", timeout)
         self.wait_for_shell(timeout)
 
+    def power_cut(self):
+        """Stops the machine at once, as a power cut does."""
+        self.process.kill()
+        self.process.wait()
+        self.sock.close()
+
     def stop(self):
         self.sock.sendall(b"systemctl poweroff\r")
+        self.read_until(rb"reboot: Power down", 300)
         try:
-            self.process.wait(timeout=300)
+            self.process.wait(timeout=60)
         except subprocess.TimeoutExpired:
             self.process.kill()
         self.sock.close()
