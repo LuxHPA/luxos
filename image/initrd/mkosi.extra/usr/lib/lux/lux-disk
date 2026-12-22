@@ -1,0 +1,22 @@
+#!/bin/sh
+# Mounts the data and boot partitions of the disk that holds the system slot, lays /etc over the data partition so that
+# the changes to it persist while the files nobody changed follow the slot, and gives the machine its persistent ID.
+set -eu
+
+disk=/dev/$(lsblk -no PKNAME "$(findmnt -no SOURCE /sysroot)")
+for partition in $(lsblk -lnpo NAME "$disk"); do
+    case $(lsblk -no PARTLABEL "$partition") in
+        luxdata) data=$partition ;;
+        luxboot) boot=$partition ;;
+    esac
+done
+
+for partition in "$data" "$boot"; do
+    e2fsck -p "$partition" || [ $? -le 1 ]
+done
+mount -o noatime "$data" /sysroot/data
+mount -o noatime "$boot" /sysroot/boot
+
+mkdir -p /sysroot/data/etc /sysroot/data/.etc-work
+mount -t overlay overlay -o lowerdir=/sysroot/etc,upperdir=/sysroot/data/etc,workdir=/sysroot/data/.etc-work /sysroot/etc
+systemd-machine-id-setup --root=/sysroot

@@ -1,0 +1,46 @@
+#!/bin/bash
+# Confirms the booted slot with RAUC once Docker answers and every check in /usr/lib/lux/health.d passes.
+#
+# A slot on trial, written by an update and not yet confirmed, that is not healthy LUX_HEALTH_TIMEOUT seconds after the
+# kernel started restarts the machine: GRUB counts the try and, after the last one, boots the other slot. Once the
+# booted slot is confirmed, a trial slot that GRUB gave up on is marked bad, and the booted slot is recorded in
+# known.env, where GRUB looks for a slot to boot when grubenv is lost.
+set -euo pipefail
+
+grubenv=/boot/grub/grubenv
+known=/boot/grub/known.env
+health=/usr/lib/lux/health.d
+
+read -r -a arguments </proc/cmdline
+for argument in "${arguments[@]}"; do
+    [[ $argument == rauc.slot=* ]] && slot=${argument#rauc.slot=}
+done
+[[ $slot == A ]] && other=B || other=A
+
+# GRUB boots without an environment it cannot read; a new one starts empty and gets the booted slot as the first one
+grub-editenv "$grubenv" list >/dev/null 2>&1 || grub-editenv "$grubenv" create
+environment=$(grub-editenv "$grubenv" list)
+
+until docker info >/dev/null 2>&1 && run-parts --exit-on-error "$health"; do
+    read -r uptime _ </proc/uptime
+    if grep -qx "${slot}_TRIAL=1" <<<"$environment" && (( ${uptime%.*} >= LUX_HEALTH_TIMEOUT )); then
+        echo "Slot $slot is not healthy ${LUX_HEALTH_TIMEOUT}s after boot: restarting"
+        systemctl reboot
+        exit 1
+    fi
+    sleep 5
+done
+
+if grep -q '^ORDER=' <<<"$environment"; then
+    rauc status mark-good booted
+else
+    rauc status mark-active booted
+fi
+grub-editenv "$known" list >/dev/null 2>&1 || grub-editenv "$known" create
+grub-editenv "$known" set "KNOWN_SLOT=$slot"
+grub-editenv "$grubenv" unset "${slot}_TRIAL"
+if grep -qx "${other}_TRIAL=1" <<<"$environment"; then
+    rauc status mark-bad other
+    grub-editenv "$grubenv" unset "${other}_TRIAL"
+fi
+echo "Slot $slot confirmed"

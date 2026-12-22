@@ -6,4 +6,5 @@ RequiresMountsFor=/data
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStart=/usr/bin/mkdir -p /run/lux/var/upper /run/lux/var/work /data/docker /data/containerd /data/lux /data/etc/NetworkManager/system-connections
+ExecStart=/usr/bin/mkdir -p /run/lux/var/upper /run/lux/var/work /data/docker /data/containerd /data/lux /data/samba /data/music /data/rauc
+ExecStart=/usr/bin/cp -a --update=none /var/lib/samba/. /data/samba

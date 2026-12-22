@@ -1,0 +1,13 @@
+[Unit]
+Description=Write the RAUC configuration of the system disk
+DefaultDependencies=no
+After=local-fs.target
+Before=sysinit.target rauc.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/lux/lux-rauc-config
+
+[Install]
+WantedBy=sysinit.target

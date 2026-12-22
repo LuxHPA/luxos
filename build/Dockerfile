@@ -1,6 +1,6 @@
-# Toolchain for building the Lux OS system image with mkosi.
+# Toolchain for building the Lux OS system image with mkosi and its RAUC update bundles.
 # The container runs natively; amd64 binaries of the image (maintainer scripts,
-# DKMS builds, GRUB tools) run through the host's binfmt emulation.
+# DKMS builds) run through the host's binfmt emulation.
 FROM debian:trixie
 
 RUN dpkg --add-architecture amd64 \
@@ -26,9 +26,8 @@ RUN dpkg --add-architecture amd64 \
       mtools \
       fdisk \
       python3 \
-      grub-common:amd64 \
-      grub-pc-bin:amd64 \
-      grub-efi-amd64-bin:amd64 \
+      rauc \
+      openssl \
  && rm -rf /var/lib/apt/lists/*
 
 ENTRYPOINT ["mkosi"]

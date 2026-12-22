@@ -1,0 +1,12 @@
+[Unit]
+Description=Confirm the booted system slot
+Wants=docker.service
+After=docker.service lux-rauc-config.service
+
+[Service]
+Type=exec
+Environment=LUX_HEALTH_TIMEOUT=900
+ExecStart=/usr/lib/lux/lux-health
+
+[Install]
+WantedBy=multi-user.target

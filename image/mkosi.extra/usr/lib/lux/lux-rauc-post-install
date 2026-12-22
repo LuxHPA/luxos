@@ -1,0 +1,9 @@
+#!/bin/sh
+# Puts the slots RAUC has just written on trial: until the system confirms a slot, a boot of it that does not become
+# healthy in time restarts the machine, and GRUB goes back to the other slot after the last try.
+set -eu
+
+for index in $RAUC_TARGET_SLOTS; do
+    eval "bootname=\$RAUC_SLOT_BOOTNAME_$index"
+    grub-editenv /boot/grub/grubenv set "${bootname}_TRIAL=1"
+done

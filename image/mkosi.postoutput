@@ -1,0 +1,8 @@
+#!/bin/bash
+# Leaves in the output the slot image with its SHA-256 and the GRUB configuration of the boot partition.
+set -euo pipefail
+
+cd "$OUTPUTDIR"
+mv "$IMAGE_ID.root-x86-64.raw" "$IMAGE_ID-slot.raw"
+sha256sum "$IMAGE_ID-slot.raw" >"$IMAGE_ID-slot.raw.sha256"
+cp "$SRCDIR/grub.cfg" grub.cfg

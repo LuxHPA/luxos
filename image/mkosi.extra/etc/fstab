@@ -1,11 +1,14 @@
-# Persistent data partition, mounted by the initrd.
-PARTLABEL=luxdata  /data  ext4  defaults,noatime,x-initrd.mount  0  2
+# The data partition is mounted on /data and /etc is laid over it by the initrd.
 
 # Transient writes: /var is an overlay with its upper layer in RAM.
 overlay  /var  overlay  lowerdir=/var,upperdir=/run/lux/var/upper,workdir=/run/lux/var/work,x-systemd.requires=lux-storage.service  0  0
 
 # Persistent state on the data partition.
-/data/docker                                /var/lib/docker                         none  bind,x-systemd.requires=lux-storage.service  0  0
-/data/containerd                            /var/lib/containerd                     none  bind,x-systemd.requires=lux-storage.service  0  0
-/data/lux                                   /var/lib/lux                            none  bind,x-systemd.requires=lux-storage.service  0  0
-/data/etc/NetworkManager/system-connections /etc/NetworkManager/system-connections  none  bind,x-systemd.requires=lux-storage.service  0  0
+/data/docker      /var/lib/docker      none  bind,x-systemd.requires=lux-storage.service  0  0
+/data/containerd  /var/lib/containerd  none  bind,x-systemd.requires=lux-storage.service  0  0
+/data/lux         /var/lib/lux         none  bind,x-systemd.requires=lux-storage.service  0  0
+/data/samba       /var/lib/samba       none  bind,x-systemd.requires=lux-storage.service  0  0
+
+# The music, with the disks and shares mounted under it; its own shared peer group carries those mounts into the
+# containers that bind it.
+/data/music       /srv/music           none  bind,private,shared,x-systemd.requires=lux-storage.service  0  0
