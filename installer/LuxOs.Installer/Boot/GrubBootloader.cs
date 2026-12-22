@@ -5,10 +5,20 @@ namespace LuxOs.Installer.Boot;
 /// <summary>
 /// GRUB on the system disk, for both firmwares: for the BIOS its core in the BIOS boot partition, for UEFI its image
 /// in the EFI partition, under the removable path <c>EFI/BOOT/BOOTX64.EFI</c> and under <c>EFI/luxos</c>, registered in
-/// the firmware when the stick started with UEFI. Both load their modules and the configuration from the boot partition
+/// the firmware when the stick started with UEFI. Both load their modules and the configuration from the boot partition,
+/// where the environment of GRUB starts with system slot A as the only bootable slot
 /// </summary>
 public sealed class GrubBootloader
 {
+    #region Static fields
+
+    /// <summary>
+    /// The first environment of GRUB, in the variables of RAUC: slot A first and bootable, not yet tried; slot B empty
+    /// </summary>
+    private static readonly string[] s_firstEnvironment = ["ORDER=A B", "A_OK=1", "A_TRY=0", "B_OK=0", "B_TRY=0"];
+
+    #endregion
+
     #region Fields
 
     /// <summary>
@@ -34,7 +44,7 @@ public sealed class GrubBootloader
     #region Public methods
 
     /// <summary>
-    /// Installs GRUB and its configuration
+    /// Installs GRUB, its configuration and its environment
     /// </summary>
     /// <param name="disk">The system disk</param>
     /// <param name="efiMount">Where the EFI partition is mounted</param>
@@ -56,6 +66,9 @@ public sealed class GrubBootloader
             ["--target=x86_64-efi", efi, boot, "--bootloader-id=luxos", .. Directory.Exists("/sys/firmware/efi") ? Array.Empty<string>() : ["--no-nvram"]],
             cancellationToken);
         File.Copy(config, Path.Combine(bootMount, "grub", "grub.cfg"), overwrite: true);
+        string environment = Path.Combine(bootMount, "grub", "grubenv");
+        await this._commands.RunAsync("grub-editenv", [environment, "create"], cancellationToken);
+        await this._commands.RunAsync("grub-editenv", [environment, "set", .. s_firstEnvironment], cancellationToken);
         progress.Report(1);
     }
 
