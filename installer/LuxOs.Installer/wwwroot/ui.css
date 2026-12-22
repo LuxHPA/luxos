@@ -191,11 +191,11 @@ code { font: var(--lux-type-mono); overflow-wrap: anywhere; }
     Technical data as rows: the label at the start, the value beside it in the same column on every row, a divider
     between rows; a group of rows has a caption title.
 */
-.data-rows { display: grid; margin: 0; font: var(--lux-type-body); }
+.data-rows { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; margin: 0; font: var(--lux-type-body); }
 .data-rows > div { display: flex; align-items: baseline; justify-content: space-between; gap: var(--lux-space-16); min-height: var(--lux-row-1); box-sizing: border-box; padding-block: var(--lux-space-12); border-top: 1px solid var(--lux-rule); }
 .data-rows > div:first-child { border-top: 0; }
 .data-rows dt { flex: none; max-width: 50%; color: var(--lux-text-2); }
-.data-rows dd { margin: 0; min-width: 0; overflow-wrap: anywhere; white-space: pre-line; text-align: end; color: var(--lux-text-1); }
+.data-rows dd { margin: 0; min-width: 0; text-align: end; color: var(--lux-text-1); }
 .data-rows .mono dd { font: var(--lux-type-mono); }
 .data-rows-title, .card-header > .data-rows-title { margin: var(--lux-space-16) 0 var(--lux-space-4); font: var(--lux-type-label); letter-spacing: var(--lux-type-label-tracking); text-transform: uppercase; color: var(--lux-text-2); }
 /* A group title with actions beside it sits in a header row of its own. */

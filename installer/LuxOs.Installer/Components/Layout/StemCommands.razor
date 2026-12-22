@@ -13,7 +13,7 @@
         @* The icon follows the theme in force, which the system decides when the choice follows it *@
         <LuxIcon Icon="LuxIcons.ThemeLight" Class="light-icon" />
         <LuxIcon Icon="LuxIcons.ThemeDark" Class="dark-icon" />
-        <span class="command-label" aria-hidden="true">@theme</span>
+        <span class="command-label" data-marquee aria-hidden="true"><span class="marquee-text">@theme</span></span>
     </button>
     <LuxMenu Anchor="@_themeId" Beside>@ThemeItems</LuxMenu>
 </div>
