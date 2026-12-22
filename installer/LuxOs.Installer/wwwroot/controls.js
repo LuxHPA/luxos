@@ -435,3 +435,61 @@ new MutationObserver((records) => {
 
 /** The fonts change the width of every title once they arrive. */
 document.fonts.ready.then(() => document.querySelectorAll(TAPER).forEach((title) => fitTitle(title, true)));
+
+// Scrolling labels: a label on one line that does not fit its box scrolls back and forth to show all of it; one that
+// fits stays still. The distance and the time of the scroll follow the overflow, at the same speed for every label.
+
+const MARQUEE = '[data-marquee]';
+
+/** The pixels a scrolling label moves per second. */
+const MARQUEE_SPEED = 24;
+
+/** Measures a label and makes it scroll by what overflows its box, or stand still when nothing does. */
+function fitMarquee(label) {
+  const text = label.firstElementChild;
+  if (!text) {
+    return;
+  }
+  const overflow = text.scrollWidth - label.clientWidth;
+  if (overflow > 0) {
+    label.style.setProperty('--marquee-shift', `${-overflow}px`);
+    label.style.setProperty('--marquee-time', `${Math.max(4, (2 * overflow) / MARQUEE_SPEED + 3)}s`);
+    label.setAttribute('data-overflowing', '');
+  } else {
+    label.removeAttribute('data-overflowing');
+  }
+}
+
+const resizedMarquees = new ResizeObserver((entries) => entries.forEach((entry) => fitMarquee(entry.target)));
+
+/** The labels in or around the nodes a change touched. */
+function marqueesOf(nodes) {
+  const labels = new Set();
+  nodes.forEach((node) => {
+    const element = node instanceof Element ? node : node.parentElement;
+    const around = element?.closest(MARQUEE);
+    if (around) {
+      labels.add(around);
+    }
+    element?.querySelectorAll(MARQUEE).forEach((label) => labels.add(label));
+  });
+  return labels;
+}
+
+/** Labels that appear are watched; labels whose text changes are measured again; labels that go are no longer watched. */
+new MutationObserver((records) => {
+  marqueesOf(records.flatMap((record) => [...record.removedNodes])).forEach((label) => {
+    if (!label.isConnected) {
+      resizedMarquees.unobserve(label);
+    }
+  });
+  marqueesOf(records.flatMap((record) => [record.target, ...record.addedNodes])).forEach((label) => {
+    if (label.isConnected) {
+      resizedMarquees.observe(label);
+      fitMarquee(label);
+    }
+  });
+}).observe(document.body, { childList: true, subtree: true, characterData: true });
+
+/** The fonts change the width of every label once they arrive. */
+document.fonts.ready.then(() => document.querySelectorAll(MARQUEE).forEach((label) => fitMarquee(label)));

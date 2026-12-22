@@ -45,7 +45,7 @@
                     string id = $"disk-{Path.GetFileName(disk.Path)}";
                     <section @key="disk.Path" class="card disk" aria-labelledby="@id">
                         <div class="card-header">
-                            <h2 id="@id">@disk.DisplayName</h2>
+                            <h2 id="@id" data-marquee><span class="marquee-text">@disk.DisplayName</span></h2>
                             @if (!fits)
                             {
                                 <Tag Tone="LuxTone.Warning" Dot>@L["disks.tooSmall", Quantities.DiskSize(Options.Value.MinimumDiskBytes)]</Tag>

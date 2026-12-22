@@ -71,7 +71,7 @@ code { font: var(--lux-type-mono); overflow-wrap: anywhere; }
 /* The cards share the width of the page, as the lists under them do, as many per row as fit. */
 .card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: var(--lux-space-24); align-items: stretch; }
 .card-header { display: flex; align-items: center; gap: var(--lux-space-8); min-height: var(--lux-touch); margin-block: calc(-1 * var(--lux-space-4)); }
-.card-header > h2, .card-header > h3 { flex: 1 1 auto; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--lux-type-body-strong); color: var(--lux-text-1); text-transform: none; letter-spacing: 0; }
+.card-header > h2, .card-header > h3 { flex: 1 1 auto; min-width: 0; margin: 0; overflow: hidden; white-space: nowrap; font: var(--lux-type-body-strong); color: var(--lux-text-1); text-transform: none; letter-spacing: 0; }
 /* A name written in a field in the header of a card. */
 .card-header .title-input .field-control input { font: var(--lux-type-body-strong); text-overflow: ellipsis; }
 .card-actions { display: flex; align-items: center; gap: 0; flex: none; margin-inline-end: calc(-1 * var(--lux-space-8)); }
@@ -340,3 +340,14 @@ code { font: var(--lux-type-mono); overflow-wrap: anywhere; }
 .lux-tag.good { color: var(--lux-good); }
 .lux-tag.warning { color: var(--lux-warning); }
 .lux-tag.error { color: var(--lux-error); }
+
+/* ---- Scrolling labels ---- */
+
+/* A label on one line that does not fit scrolls to its end and back, pausing at each end; controls.js measures it. */
+[data-marquee] { overflow: hidden; white-space: nowrap; }
+[data-marquee] > .marquee-text { display: inline-block; }
+[data-marquee][data-overflowing] > .marquee-text { animation: marquee var(--marquee-time) ease-in-out infinite alternate; }
+@keyframes marquee {
+  0%, 15% { transform: translateX(0); }
+  85%, 100% { transform: translateX(var(--marquee-shift)); }
+}
