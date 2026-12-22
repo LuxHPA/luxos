@@ -1,0 +1,22 @@
+#!/bin/bash
+# Keeps only the kernel modules matched by kernel-modules.list, together with
+# everything they depend on.
+set -euo pipefail
+
+kver=$(ls /usr/lib/modules)
+moddir=/usr/lib/modules/$kver
+depmod -a "$kver"
+
+pattern=$(grep -Ev '^[[:space:]]*(#|$)' "$SRCDIR/kernel-modules.list" | paste -sd '|')
+wanted=$(cd "$moddir" && find kernel updates -name '*.ko*' | grep -E "^($pattern)" | xargs -n1 basename | sed 's/\.ko.*//')
+
+keep=$(mktemp)
+modprobe -S "$kver" --show-depends --all $wanted |
+    awk '$1 == "insmod" { sub(".*/modules/[^/]*/", "", $2); print $2 }' | sort -u >"$keep"
+
+cd "$moddir"
+find . -name '*.ko*' -printf '%P\n' | sort | comm -23 - "$keep" | xargs rm -f
+find "$moddir" -mindepth 1 -type d -empty -delete
+depmod -a "$kver"
+
+echo "Kept $(wc -l <"$keep") kernel modules"

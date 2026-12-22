@@ -1,0 +1,9 @@
+[Unit]
+Description=Prepare transient and persistent storage
+DefaultDependencies=no
+RequiresMountsFor=/data
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/mkdir -p /run/lux/var/upper /run/lux/var/work /data/docker /data/containerd /data/lux /data/etc/NetworkManager/system-connections

@@ -1,0 +1,61 @@
+#!/bin/bash
+# Builds the ZFS and NVIDIA open kernel modules with DKMS for the image kernel
+# and packages them as lux-kernel-modules, installed into the image afterwards.
+# Adds the linux-firmware WHENCE and license files from the Debian source of the
+# installed firmware packages.
+set -euo pipefail
+
+kver=$(ls /usr/lib/modules)
+dkms autoinstall -k "$kver"
+
+pkgroot=$(mktemp -d)
+mkdir -p "$pkgroot/DEBIAN" "$pkgroot/usr/lib/modules/$kver/updates"
+cp -a "/usr/lib/modules/$kver/updates/dkms" "$pkgroot/usr/lib/modules/$kver/updates/"
+for source in zfs-dkms nvidia-kernel-open-dkms; do
+    install -D -m 0644 "/usr/share/doc/$source/copyright" "$pkgroot/usr/share/doc/$source/copyright"
+done
+
+zfs_version=$(dpkg-query -W -f '${Version}' zfs-dkms)
+nvidia_version=$(dpkg-query -W -f '${Version}' nvidia-kernel-open-dkms)
+
+cat >"$pkgroot/DEBIAN/control" <<CONTROL
+Package: lux-kernel-modules
+Version: ${kver%%+*}
+Architecture: amd64
+Section: kernel
+Priority: optional
+Maintainer: LuxHPA
+Provides: zfs-modules
+Description: ZFS and NVIDIA open kernel modules for the Lux OS kernel
+ Built with DKMS for Linux $kver from zfs-dkms $zfs_version
+ and nvidia-kernel-open-dkms $nvidia_version.
+CONTROL
+
+dpkg-deb --root-owner-group --build "$pkgroot" "$PACKAGEDIR/lux-kernel-modules.deb"
+
+firmware_version=$(dpkg-query -W -f '${source:Version}' firmware-realtek)
+firmware_dir="$BUILDDIR/firmware-nonfree-$firmware_version"
+if [[ ! -d "$firmware_dir" ]]; then
+    aptdir=$(mktemp -d)
+    mkdir -p "$aptdir/lists/partial" "$aptdir/archives/partial" "$aptdir/sources.list.d"
+    snapshot=$(grep -m1 -o 'https://snapshot.debian.org/archive/debian/[0-9TZ]*' "$SRCDIR/mkosi.sandbox/etc/apt/sources.list.d/mkosi.sources")
+    echo "deb-src [signed-by=/usr/share/keyrings/debian-archive-keyring.gpg] $snapshot trixie non-free-firmware" \
+        >"$aptdir/sources.list.d/firmware.list"
+    apt_options=(
+        -o Dir::Etc::SourceList=/dev/null
+        -o Dir::Etc::SourceParts="$aptdir/sources.list.d"
+        -o Dir::State::Lists="$aptdir/lists"
+        -o Dir::Cache="$aptdir"
+        -o Acquire::Check-Valid-Until=false
+        -o APT::Sandbox::User=root
+    )
+    apt-get "${apt_options[@]}" update
+    download=$(mktemp -d)
+    (cd "$download" && apt-get "${apt_options[@]}" source --download-only "firmware-nonfree=$firmware_version")
+    mkdir -p "$firmware_dir"
+    tar -xJf "$download"/firmware-nonfree_*.orig.tar.xz -C "$firmware_dir" --strip-components=1 \
+        --wildcards '*/WHENCE' '*/LICEN[CS]E*'
+    rm -rf "$aptdir" "$download"
+fi
+mkdir -p "$DESTDIR/usr/share/doc/linux-firmware"
+cp -a "$firmware_dir/." "$DESTDIR/usr/share/doc/linux-firmware/"

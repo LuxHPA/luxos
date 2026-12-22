@@ -1,0 +1,9 @@
+#!/bin/bash
+# Prepares /etc for a read-only root: the machine ID is generated at every boot,
+# resolv.conf is managed by NetworkManager in /run. Creates the mount point of
+# the data partition.
+set -euo pipefail
+
+truncate -s 0 "$BUILDROOT/etc/machine-id"
+ln -sf /run/NetworkManager/resolv.conf "$BUILDROOT/etc/resolv.conf"
+mkdir -p "$BUILDROOT/data"
