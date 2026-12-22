@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <!-- The samples of lsblk, with the disks of the development run, and the example of the network file. -->
+  <ItemGroup>
+    <None Include="Samples\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\LuxOs.Installer\Development\lsblk.json" Link="Samples\lsblk-desktop.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\network.txt.example" Link="Samples\network.txt.example" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\LuxOs.Installer\LuxOs.Installer.csproj" />
+  </ItemGroup>
+
+</Project>

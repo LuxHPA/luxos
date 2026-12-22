@@ -1,0 +1,17 @@
+@inherits LayoutComponentBase
+
+@* The shell: the L frame, with the command of the theme, then the page *@
+<LFrame Commands="@Commands">
+    @Body
+</LFrame>
+
+@code {
+    #region Properties
+
+    /// <summary>
+    /// The commands at the bottom of the stem
+    /// </summary>
+    private static RenderFragment Commands => @<StemCommands />;
+
+    #endregion
+}

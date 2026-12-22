@@ -1,0 +1,108 @@
+{
+   "blockdevices": [
+      {
+         "name": "ram0",
+         "path": "/dev/ram0",
+         "type": "disk",
+         "size": 4194304,
+         "ro": false,
+         "rm": false,
+         "tran": null,
+         "subsystems": "block",
+         "vendor": null,
+         "model": null,
+         "serial": null,
+         "log-sec": 512,
+         "mountpoints": []
+      },{
+         "name": "nbd0",
+         "path": "/dev/nbd0",
+         "type": "disk",
+         "size": 0,
+         "ro": false,
+         "rm": false,
+         "tran": null,
+         "subsystems": "block",
+         "vendor": null,
+         "model": null,
+         "serial": null,
+         "log-sec": 512,
+         "mountpoints": []
+      },{
+         "name": "sr0",
+         "path": "/dev/sr0",
+         "type": "rom",
+         "size": 1647312896,
+         "ro": false,
+         "rm": true,
+         "tran": "sata",
+         "subsystems": "block:scsi:pci",
+         "vendor": "QEMU    ",
+         "model": "QEMU DVD-ROM",
+         "serial": "QM00003",
+         "log-sec": 2048,
+         "mountpoints": [null]
+      },{
+         "name": "vda",
+         "path": "/dev/vda",
+         "type": "disk",
+         "size": 274877906944,
+         "ro": false,
+         "rm": false,
+         "tran": "virtio",
+         "subsystems": "block:virtio:pci:platform",
+         "vendor": "0x1af4",
+         "model": null,
+         "serial": null,
+         "log-sec": 512,
+         "mountpoints": [],
+         "children": [
+            {
+               "name": "vda1",
+               "path": "/dev/vda1",
+               "type": "part",
+               "size": 274876858368,
+               "ro": false,
+               "rm": false,
+               "tran": "virtio",
+               "subsystems": "block:virtio:pci:platform",
+               "vendor": null,
+               "model": null,
+               "serial": null,
+               "log-sec": 512,
+               "mountpoints": [
+                   "/etc/resolv.conf", "/etc/hosts", "/etc/hostname"
+               ]
+            }
+         ]
+      },{
+         "name": "vdb",
+         "path": "/dev/vdb",
+         "type": "disk",
+         "size": 568406016,
+         "ro": true,
+         "rm": false,
+         "tran": "virtio",
+         "subsystems": "block:virtio:pci:platform",
+         "vendor": "0x1af4",
+         "model": null,
+         "serial": null,
+         "log-sec": 512,
+         "mountpoints": []
+      },{
+         "name": "vdc",
+         "path": "/dev/vdc",
+         "type": "disk",
+         "size": 2000398934016,
+         "ro": false,
+         "rm": false,
+         "tran": "virtio",
+         "subsystems": "block:virtio:pci:platform",
+         "vendor": "0x1af4",
+         "model": null,
+         "serial": "luxos-test-data",
+         "log-sec": 4096,
+         "mountpoints": []
+      }
+   ]
+}

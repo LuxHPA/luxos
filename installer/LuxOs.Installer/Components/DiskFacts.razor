@@ -1,0 +1,32 @@
+@* The data of a disk: its name, when the data stand apart from it, its size, its connection, its serial number when it reports one, and its device *@
+<dl class="data-rows">
+    @if (Named)
+    {
+        <KeyValue Key="@L["disks.disk"]">@Disk.DisplayName</KeyValue>
+    }
+    <KeyValue Key="@L["disks.size"]">@Quantities.DiskSize(Disk.Bytes)</KeyValue>
+    <KeyValue Key="@L["disks.transport"]">@L["disks.transports." + Disk.Transport.ToString().ToLowerInvariant()]</KeyValue>
+    @if (Disk.Serial is not null)
+    {
+        <KeyValue Key="@L["disks.serial"]" Mono>@Disk.Serial</KeyValue>
+    }
+    <KeyValue Key="@L["disks.device"]" Mono>@Disk.Path</KeyValue>
+</dl>
+
+@code {
+    #region Properties
+
+    /// <summary>
+    /// The disk
+    /// </summary>
+    [Parameter, EditorRequired]
+    public LuxOs.Installer.Disks.Disk Disk { get; set; } = default!;
+
+    /// <summary>
+    /// The data start with the name of the disk
+    /// </summary>
+    [Parameter]
+    public bool Named { get; set; }
+
+    #endregion
+}

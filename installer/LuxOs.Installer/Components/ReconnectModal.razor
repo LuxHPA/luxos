@@ -1,0 +1,13 @@
+@* The dialog the framework shows while the connection of the pages to the panel is down, without actions while it reconnects, with a retry once it gave up; the host renders it outside the interactive pages *@
+<script type="module" src="@Assets["Components/ReconnectModal.razor.js"]"></script>
+<dialog id="components-reconnect-modal" class="lux-dialog" data-nosnippet>
+    <div class="reconnecting" role="status">
+        <p>@L["shell.reconnecting"]</p>
+        <LoadingThread />
+    </div>
+    <div class="disconnected">
+        <Chip Side="LuxChips.State" State="ChipState.Dead" />
+        <p role="alert">@L["shell.disconnected"]</p>
+        <LuxButton Id="components-reconnect-button" Appearance="LuxButtonAppearance.Primary">@L["common.retry"]</LuxButton>
+    </div>
+</dialog>

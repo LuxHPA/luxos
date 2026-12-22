@@ -1,0 +1,23 @@
+@inject ThemeChoice ThemeChoice
+
+@* The page of the installer, at every address *@
+<Router AppAssembly="typeof(Routes).Assembly" NotFoundPage="typeof(Pages.Install)">
+    <Found Context="route">
+        <RouteView RouteData="route" DefaultLayout="typeof(MainLayout)" />
+        <FocusOnNavigate RouteData="route" Selector="h1" />
+    </Found>
+</Router>
+<LuxSnackbar />
+
+@code {
+    #region Protected methods
+
+    /// <inheritdoc />
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+            await this.ThemeChoice.LoadAsync();
+    }
+
+    #endregion
+}

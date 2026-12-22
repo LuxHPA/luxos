@@ -1,0 +1,183 @@
+{
+   "blockdevices": [
+      {
+         "name": "sda",
+         "path": "/dev/sda",
+         "type": "disk",
+         "size": 500107862016,
+         "ro": false,
+         "tran": "sata",
+         "subsystems": "block:scsi:pci",
+         "vendor": "ATA     ",
+         "model": "Samsung SSD 870 EVO 500GB",
+         "serial": "S6PXNM0T412345K",
+         "log-sec": 512,
+         "mountpoints": [],
+         "children": [
+            {
+               "name": "sda1",
+               "path": "/dev/sda1",
+               "type": "part",
+               "size": 104857600,
+               "ro": false,
+               "tran": null,
+               "subsystems": "block:scsi:pci",
+               "vendor": null,
+               "model": null,
+               "serial": null,
+               "log-sec": 512,
+               "mountpoints": []
+            },{
+               "name": "sda2",
+               "path": "/dev/sda2",
+               "type": "part",
+               "size": 16777216,
+               "ro": false,
+               "tran": null,
+               "subsystems": "block:scsi:pci",
+               "vendor": null,
+               "model": null,
+               "serial": null,
+               "log-sec": 512,
+               "mountpoints": []
+            },{
+               "name": "sda3",
+               "path": "/dev/sda3",
+               "type": "part",
+               "size": 499984154624,
+               "ro": false,
+               "tran": null,
+               "subsystems": "block:scsi:pci",
+               "vendor": null,
+               "model": null,
+               "serial": null,
+               "log-sec": 512,
+               "mountpoints": []
+            }
+         ]
+      },{
+         "name": "sdb",
+         "path": "/dev/sdb",
+         "type": "disk",
+         "size": 4000787030016,
+         "ro": false,
+         "tran": "sata",
+         "subsystems": "block:scsi:pci",
+         "vendor": "ATA     ",
+         "model": "WDC WD40EFZX-68AWUN0",
+         "serial": "WD-WX12D80ABCDE",
+         "log-sec": 512,
+         "mountpoints": []
+      },{
+         "name": "sdc",
+         "path": "/dev/sdc",
+         "type": "disk",
+         "size": 30752636928,
+         "ro": false,
+         "tran": "usb",
+         "subsystems": "block:scsi:usb:pci",
+         "vendor": "SanDisk ",
+         "model": "Ultra",
+         "serial": "4C530001230517115372",
+         "log-sec": 512,
+         "mountpoints": [],
+         "children": [
+            {
+               "name": "sdc1",
+               "path": "/dev/sdc1",
+               "type": "part",
+               "size": 1610612736,
+               "ro": false,
+               "tran": null,
+               "subsystems": "block:scsi:usb:pci",
+               "vendor": null,
+               "model": null,
+               "serial": null,
+               "log-sec": 512,
+               "mountpoints": ["/run/luxos/medium"]
+            },{
+               "name": "sdc2",
+               "path": "/dev/sdc2",
+               "type": "part",
+               "size": 33554432,
+               "ro": false,
+               "tran": null,
+               "subsystems": "block:scsi:usb:pci",
+               "vendor": null,
+               "model": null,
+               "serial": null,
+               "log-sec": 512,
+               "mountpoints": ["/run/luxos/stick"]
+            }
+         ]
+      },{
+         "name": "sdd",
+         "path": "/dev/sdd",
+         "type": "disk",
+         "size": 15502147584,
+         "ro": false,
+         "tran": "usb",
+         "subsystems": "block:scsi:usb:pci",
+         "vendor": "Kingston",
+         "model": "DataTraveler 3.0",
+         "serial": "E0D55EA574C1F380A9930B2C",
+         "log-sec": 512,
+         "mountpoints": [],
+         "children": [
+            {
+               "name": "sdd1",
+               "path": "/dev/sdd1",
+               "type": "part",
+               "size": 15501098496,
+               "ro": false,
+               "tran": null,
+               "subsystems": "block:scsi:usb:pci",
+               "vendor": null,
+               "model": null,
+               "serial": null,
+               "log-sec": 512,
+               "mountpoints": []
+            }
+         ]
+      },{
+         "name": "sr0",
+         "path": "/dev/sr0",
+         "type": "rom",
+         "size": 1073741312,
+         "ro": false,
+         "tran": "sata",
+         "subsystems": "block:scsi:pci",
+         "vendor": "HL-DT-ST",
+         "model": "DVDRAM GH24NSD1",
+         "serial": "K1ZG7HB1234",
+         "log-sec": 2048,
+         "mountpoints": []
+      },{
+         "name": "zram0",
+         "path": "/dev/zram0",
+         "type": "disk",
+         "size": 8338276352,
+         "ro": false,
+         "tran": null,
+         "subsystems": "block",
+         "vendor": null,
+         "model": null,
+         "serial": null,
+         "log-sec": 4096,
+         "mountpoints": ["[SWAP]"]
+      },{
+         "name": "nvme0n1",
+         "path": "/dev/nvme0n1",
+         "type": "disk",
+         "size": 1000204886016,
+         "ro": false,
+         "tran": "nvme",
+         "subsystems": "block:nvme:pci",
+         "vendor": null,
+         "model": "Samsung SSD 980 PRO 1TB",
+         "serial": "S5GXNF0R123456A",
+         "log-sec": 512,
+         "mountpoints": []
+      }
+   ]
+}

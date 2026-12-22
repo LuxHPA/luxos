@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="LuxOs.Installer/LuxOs.Installer.csproj" />
+  <Project Path="LuxOs.Installer.Tests/LuxOs.Installer.Tests.csproj" />
+</Solution>

@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <AssemblyName>luxos-installer</AssemblyName>
+    <RootNamespace>LuxOs.Installer</RootNamespace>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\luxdesign\LuxHPA.Design\LuxHPA.Design.csproj" />
+  </ItemGroup>
+
+  <!-- The web fonts of the design library, cloned next to this repository, served under fonts/. -->
+  <ItemGroup>
+    <Content Include="..\..\..\luxdesign\LuxHPA.Design\Fonts\*.woff2" Link="wwwroot\fonts\%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <!-- The sample disks of a development run, left out of the published installer. -->
+  <ItemGroup>
+    <Content Update="Development\lsblk.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+
+</Project>

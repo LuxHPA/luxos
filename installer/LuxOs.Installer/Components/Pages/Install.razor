@@ -1,0 +1,273 @@
+@page "/"
+@using System.Globalization
+@using LuxOs.Installer.Configuration
+@using Microsoft.Extensions.Options
+@implements IDisposable
+@inject DiskInventory Inventory
+@inject InstallationBoard Board
+@inject PartitionLayout Layout
+@inject IOptions<InstallerOptions> Options
+@inject Toasts Toasts
+
+@*
+    The installation: the disks to choose from, each with its data and its installation, which asks to confirm the
+    erasure; then the progress, step by step; at the end the restart without the stick
+*@
+@switch (Board.State)
+{
+    case InstallState.Choosing:
+        <PageHeader Title="@L["titles.choose"]">
+            <Actions>
+                <IconButton Icon="LuxIcons.Retry" Label="@L["disks.refresh"]" Loading="_reading" OnClick="ReadAsync" />
+            </Actions>
+        </PageHeader>
+        @if (_problem is not null)
+        {
+            <EmptyState Title="@L["disks.unreadable"]" Error>
+                <ChildContent>@_problem</ChildContent>
+                <Actions><LuxButton Appearance="LuxButtonAppearance.Primary" OnClick="ReadAsync">@L["common.retry"]</LuxButton></Actions>
+            </EmptyState>
+        }
+        else if (_disks is null)
+        {
+            <LoadingThread Width="120" />
+        }
+        else if (_disks.Count == 0)
+        {
+            <EmptyState Title="@L["disks.none"]" />
+        }
+        else
+        {
+            <div class="card-grid">
+                @foreach (Disk disk in _disks)
+                {
+                    bool fits = Layout.Fits(disk.Bytes);
+                    string id = $"disk-{Path.GetFileName(disk.Path)}";
+                    <section @key="disk.Path" class="card disk" aria-labelledby="@id">
+                        <div class="card-header">
+                            <h2 id="@id">@disk.DisplayName</h2>
+                            @if (!fits)
+                            {
+                                <Tag Tone="LuxTone.Warning" Dot>@L["disks.tooSmall", Quantities.DiskSize(Options.Value.MinimumDiskBytes)]</Tag>
+                            }
+                        </div>
+                        <DiskFacts Disk="disk" />
+                        <div class="actions disk-actions">
+                            <LuxButton Appearance="LuxButtonAppearance.Primary" Disabled="!fits" OnClick="@(() => AskAsync(disk))">@L["disks.install"]</LuxButton>
+                        </div>
+                    </section>
+                }
+            </div>
+        }
+        break;
+
+    case InstallState.Installing or InstallState.Failed:
+        Disk installing = Board.Disk!;
+        <PageHeader Title="@L[Board.State == InstallState.Failed ? "titles.failed" : "titles.installing"]" />
+        <div class="card-grid">
+            <Meter Name="@L["progress.title"]" Value="@Quantities.Percent(Board.Percent)" Detail="@installing.DisplayName" Share="Board.Percent" />
+        </div>
+        <section class="page-section">
+            <ol class="list card steps">
+                @foreach (InstallStep step in Enum.GetValues<InstallStep>())
+                {
+                    StepState state = Board.StateOf(step);
+                    <li @key="step" class="list-row step">
+                        <span class="list-text">
+                            <span class="list-headline">@L["steps." + step.ToString().ToLowerInvariant()]</span>
+                            @if (state == StepState.Failed)
+                            {
+                                <span class="field-error step-error">@Board.Error</span>
+                            }
+                        </span>
+                        @switch (state)
+                        {
+                            case StepState.Running:
+                                <Tag Tone="LuxTone.Accent" Dot>@Quantities.Percent(100 * Board.StepShare)</Tag>
+                                break;
+                            case StepState.Done:
+                                <Tag Tone="LuxTone.Good" Dot>@L["stepStates.done"]</Tag>
+                                break;
+                            case StepState.Failed:
+                                <Tag Tone="LuxTone.Error" Dot>@L["stepStates.failed"]</Tag>
+                                break;
+                            default:
+                                <Tag>@L["stepStates.waiting"]</Tag>
+                                break;
+                        }
+                    </li>
+                }
+            </ol>
+        </section>
+        @if (Board.State == InstallState.Failed)
+        {
+            <div class="actions failed-actions">
+                <LuxButton Appearance="LuxButtonAppearance.Primary" OnClick="BackAsync">@L["failed.back"]</LuxButton>
+            </div>
+        }
+        break;
+
+    default:
+        <PageHeader Title="@L["titles.installed"]" />
+        <EmptyState Title="@L["installed.removeStick"]">
+            <Actions>
+                <LuxButton Appearance="LuxButtonAppearance.Primary"
+                           Loading="@(Board.State == InstallState.Restarting)"
+                           LoadingLabel="@L["installed.restarting"]"
+                           OnClick="RestartAsync">@L["installed.restart"]</LuxButton>
+            </Actions>
+        </EmptyState>
+        break;
+}
+
+<ConfirmDialog @ref="_confirm"
+               Title="@L["confirm.title"]"
+               CancelLabel="@L["common.cancel"]"
+               ConfirmLabel="@L["confirm.install"]"
+               Danger
+               Confirmed="InstallAsync">
+    @if (_chosen is not null)
+    {
+        <DiskFacts Disk="_chosen" Named />
+    }
+</ConfirmDialog>
+
+@code {
+    #region Fields
+
+    /// <summary>
+    /// The confirmation of the erasure
+    /// </summary>
+    private ConfirmDialog? _confirm;
+
+    /// <summary>
+    /// The disks read, or <see langword="null"/> before the first reading
+    /// </summary>
+    private IReadOnlyList<Disk>? _disks;
+
+    /// <summary>
+    /// Why the disks could not be read
+    /// </summary>
+    private string? _problem;
+
+    /// <summary>
+    /// The disks are being read
+    /// </summary>
+    private bool _reading;
+
+    /// <summary>
+    /// The disk of the open confirmation
+    /// </summary>
+    private Disk? _chosen;
+
+    /// <summary>
+    /// The culture of the page, which the changes of the installation, raised from the circuit that started it, do not carry
+    /// </summary>
+    private readonly CultureInfo _culture = CultureInfo.CurrentUICulture;
+
+    #endregion
+
+    #region Public methods
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        this.Board.Changed -= this.Refresh;
+    }
+
+    #endregion
+
+    #region Protected methods
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        this.Board.Changed += this.Refresh;
+        await this.ReadAsync();
+    }
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// Reads the disks
+    /// </summary>
+    /// <returns>A task that completes when the disks are read</returns>
+    private async Task ReadAsync()
+    {
+        this._reading = true;
+        try
+        {
+            this._disks = await this.Inventory.ListAsync(CancellationToken.None);
+            this._problem = null;
+        }
+        catch (Exception error)
+        {
+            this._problem = error.Message;
+        }
+        this._reading = false;
+    }
+
+    /// <summary>
+    /// Opens the confirmation of the erasure of a disk
+    /// </summary>
+    /// <param name="disk">The disk</param>
+    /// <returns>A task that completes when the confirmation is open</returns>
+    private async Task AskAsync(Disk disk)
+    {
+        this._chosen = disk;
+        await this._confirm!.ShowAsync();
+    }
+
+    /// <summary>
+    /// Starts the installation on the chosen disk
+    /// </summary>
+    /// <returns>A task that completes when the confirmation is closed</returns>
+    private async Task InstallAsync()
+    {
+        await this._confirm!.HideAsync();
+        this.Board.Start(this._chosen!);
+    }
+
+    /// <summary>
+    /// Goes back to the disks after a failure, read again
+    /// </summary>
+    /// <returns>A task that completes when the disks are read</returns>
+    private async Task BackAsync()
+    {
+        this.Board.Dismiss();
+        await this.ReadAsync();
+    }
+
+    /// <summary>
+    /// Restarts the machine
+    /// </summary>
+    /// <returns>A task that completes when the restart is under way</returns>
+    private async Task RestartAsync()
+    {
+        try
+        {
+            await this.Board.RestartAsync(CancellationToken.None);
+        }
+        catch (Exception error)
+        {
+            await this.Toasts.ErrorAsync(L["installed.restartFailed"], error.Message);
+        }
+    }
+
+    /// <summary>
+    /// Draws the page again after a change of the installation
+    /// </summary>
+    private void Refresh()
+    {
+        _ = this.InvokeAsync(() =>
+        {
+            CultureInfo.CurrentCulture = this._culture;
+            CultureInfo.CurrentUICulture = this._culture;
+            this.StateHasChanged();
+        });
+    }
+
+    #endregion
+}

@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="common.cancel" xml:space="preserve">
+    <value>Annulla</value>
+  </data>
+  <data name="common.retry" xml:space="preserve">
+    <value>Riprova</value>
+  </data>
+  <data name="shell.home" xml:space="preserve">
+    <value>Lux OS, vai all'installazione</value>
+  </data>
+  <data name="shell.theme" xml:space="preserve">
+    <value>Tema</value>
+  </data>
+  <data name="shell.themes.system" xml:space="preserve">
+    <value>Sistema</value>
+  </data>
+  <data name="shell.themes.light" xml:space="preserve">
+    <value>Chiaro</value>
+  </data>
+  <data name="shell.themes.dark" xml:space="preserve">
+    <value>Scuro</value>
+  </data>
+  <data name="shell.menu" xml:space="preserve">
+    <value>Menu</value>
+  </data>
+  <data name="shell.reconnecting" xml:space="preserve">
+    <value>Riconnessione</value>
+  </data>
+  <data name="shell.disconnected" xml:space="preserve">
+    <value>Connessione alla chiavetta persa</value>
+  </data>
+  <data name="titles.choose" xml:space="preserve">
+    <value>Installa Lux OS</value>
+  </data>
+  <data name="titles.installing" xml:space="preserve">
+    <value>Installazione di Lux OS</value>
+  </data>
+  <data name="titles.installed" xml:space="preserve">
+    <value>Lux OS è installato</value>
+  </data>
+  <data name="titles.failed" xml:space="preserve">
+    <value>Installazione non riuscita</value>
+  </data>
+  <data name="disks.refresh" xml:space="preserve">
+    <value>Rileggi i dischi</value>
+  </data>
+  <data name="disks.none" xml:space="preserve">
+    <value>Nessun disco</value>
+  </data>
+  <data name="disks.unreadable" xml:space="preserve">
+    <value>Impossibile leggere i dischi</value>
+  </data>
+  <data name="disks.disk" xml:space="preserve">
+    <value>Disco</value>
+  </data>
+  <data name="disks.size" xml:space="preserve">
+    <value>Dimensione</value>
+  </data>
+  <data name="disks.transport" xml:space="preserve">
+    <value>Collegamento</value>
+  </data>
+  <data name="disks.serial" xml:space="preserve">
+    <value>Numero di serie</value>
+  </data>
+  <data name="disks.device" xml:space="preserve">
+    <value>Dispositivo</value>
+  </data>
+  <data name="disks.tooSmall" xml:space="preserve">
+    <value>Più piccolo di {0}</value>
+  </data>
+  <data name="disks.install" xml:space="preserve">
+    <value>Installa</value>
+  </data>
+  <data name="disks.transports.other" xml:space="preserve">
+    <value>Altro</value>
+  </data>
+  <data name="disks.transports.sata" xml:space="preserve">
+    <value>SATA</value>
+  </data>
+  <data name="disks.transports.nvme" xml:space="preserve">
+    <value>NVMe</value>
+  </data>
+  <data name="disks.transports.usb" xml:space="preserve">
+    <value>USB</value>
+  </data>
+  <data name="disks.transports.virtio" xml:space="preserve">
+    <value>Virtio</value>
+  </data>
+  <data name="confirm.title" xml:space="preserve">
+    <value>Cancellare questo disco?</value>
+  </data>
+  <data name="confirm.install" xml:space="preserve">
+    <value>Cancella e installa</value>
+  </data>
+  <data name="progress.title" xml:space="preserve">
+    <value>Avanzamento</value>
+  </data>
+  <data name="steps.prepare" xml:space="preserve">
+    <value>Preparazione</value>
+  </data>
+  <data name="steps.partition" xml:space="preserve">
+    <value>Partizioni</value>
+  </data>
+  <data name="steps.format" xml:space="preserve">
+    <value>File system</value>
+  </data>
+  <data name="steps.writesystem" xml:space="preserve">
+    <value>Sistema</value>
+  </data>
+  <data name="steps.verifysystem" xml:space="preserve">
+    <value>Verifica del sistema</value>
+  </data>
+  <data name="steps.bootloader" xml:space="preserve">
+    <value>Boot loader</value>
+  </data>
+  <data name="steps.network" xml:space="preserve">
+    <value>Rete</value>
+  </data>
+  <data name="stepStates.waiting" xml:space="preserve">
+    <value>In attesa</value>
+  </data>
+  <data name="stepStates.done" xml:space="preserve">
+    <value>Fatto</value>
+  </data>
+  <data name="stepStates.failed" xml:space="preserve">
+    <value>Non riuscito</value>
+  </data>
+  <data name="installed.removeStick" xml:space="preserve">
+    <value>Togli la chiavetta, poi riavvia</value>
+  </data>
+  <data name="installed.restart" xml:space="preserve">
+    <value>Riavvia</value>
+  </data>
+  <data name="installed.restarting" xml:space="preserve">
+    <value>Riavvio</value>
+  </data>
+  <data name="installed.restartFailed" xml:space="preserve">
+    <value>Riavvio non riuscito</value>
+  </data>
+  <data name="failed.back" xml:space="preserve">
+    <value>Torna ai dischi</value>
+  </data>
+</root>
