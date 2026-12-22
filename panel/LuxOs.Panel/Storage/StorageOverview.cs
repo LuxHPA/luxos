@@ -1,0 +1,274 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using LuxOs.Panel.Alerts;
+using LuxOs.Panel.Configuration;
+using Microsoft.Extensions.Options;
+
+namespace LuxOs.Panel.Storage;
+
+/// <summary>
+/// The storage of the appliance as a whole: its archives with their space and their disks, and every disk of the host
+/// with its health. A reading lasts a minute, so the pages and the alerts share it; the faults it finds are alerts of
+/// the panel. The disks of the archives are remembered with their maker, model, serial number and size, which tell a
+/// disk that is gone
+/// </summary>
+public sealed class StorageOverview : IAlertSource
+{
+    #region Static fields
+
+    /// <summary>
+    /// How long a reading lasts
+    /// </summary>
+    private static readonly TimeSpan s_lifetime = TimeSpan.FromMinutes(1);
+
+    /// <summary>
+    /// The format of the file of the disks of the archives
+    /// </summary>
+    private static readonly JsonSerializerOptions s_json = new JsonSerializerOptions(JsonSerializerDefaults.Web) { WriteIndented = true };
+
+    #endregion
+
+    #region Fields
+
+    /// <summary>
+    /// The archives of the host
+    /// </summary>
+    private readonly IArchiveHost _archives;
+
+    /// <summary>
+    /// The SMART data of the disks
+    /// </summary>
+    private readonly IDiskHealthReader _health;
+
+    /// <summary>
+    /// The disks of the host
+    /// </summary>
+    private readonly IDiskInventory _inventory;
+
+    /// <summary>
+    /// The file of the disks of the archives
+    /// </summary>
+    private readonly string _membersFile;
+
+    /// <summary>
+    /// Lets one reading run at a time
+    /// </summary>
+    private readonly SemaphoreSlim _reading = new SemaphoreSlim(1, 1);
+
+    /// <summary>
+    /// When each fault was first seen, by its key
+    /// </summary>
+    private readonly Dictionary<string, DateTimeOffset> _firstSeen = [];
+
+    /// <summary>
+    /// The disks of the archives, by their identifier in their pool
+    /// </summary>
+    private Dictionary<string, DiskDescription> _members;
+
+    /// <summary>
+    /// The last reading
+    /// </summary>
+    private StorageSnapshot? _snapshot;
+
+    #endregion
+
+    #region Constructor
+
+    /// <summary>
+    /// Creates the overview
+    /// </summary>
+    /// <param name="archives">The archives of the host</param>
+    /// <param name="health">The SMART data of the disks</param>
+    /// <param name="inventory">The disks of the host</param>
+    /// <param name="options">The settings of the panel</param>
+    public StorageOverview(IArchiveHost archives, IDiskHealthReader health, IDiskInventory inventory, IOptions<PanelOptions> options)
+    {
+        this._archives = archives;
+        this._health = health;
+        this._inventory = inventory;
+        this._membersFile = Path.Combine(options.Value.DataRoot, "panel", "archive-disks.json");
+        this._members = File.Exists(this._membersFile)
+            ? JsonSerializer.Deserialize<Dictionary<string, DiskDescription>>(File.ReadAllText(this._membersFile), s_json)!
+            : [];
+    }
+
+    #endregion
+
+    #region Public methods
+
+    /// <summary>
+    /// The storage, from the last reading while it lasts
+    /// </summary>
+    /// <param name="fresh">Whether to read again whatever the age of the last reading</param>
+    /// <param name="cancellation">Cancels the reading</param>
+    /// <returns>The storage</returns>
+    public async Task<StorageSnapshot> ReadAsync(bool fresh, CancellationToken cancellation)
+    {
+        await this._reading.WaitAsync(cancellation);
+        try
+        {
+            if (fresh || this._snapshot is null || DateTimeOffset.UtcNow - this._snapshot.Time > s_lifetime)
+                this._snapshot = await this.ReadHostAsync(cancellation);
+            return this._snapshot;
+        }
+        finally
+        {
+            this._reading.Release();
+        }
+    }
+
+    /// <inheritdoc />
+    async Task<IReadOnlyList<Alert>> IAlertSource.ReadAsync(CancellationToken cancellation)
+    {
+        StorageSnapshot snapshot;
+        try
+        {
+            snapshot = await this.ReadAsync(false, cancellation);
+        }
+        catch (Exception)
+        {
+            // The storage page tells why the host did not answer; the alerts keep to what it reports
+            return [];
+        }
+
+        List<(string Key, AlertCode Code, string[] Values)> faults = [];
+        foreach (ArchiveView view in snapshot.Archives)
+        {
+            Archive archive = view.Archive;
+            if (archive.Lost)
+                faults.Add(($"lost:{archive.Guid}", AlertCode.ArchiveFaulted, [archive.Name]));
+            else if (!archive.Protected)
+                faults.Add(($"unprotected:{archive.Guid}", AlertCode.ArchiveUnprotected, [archive.Name]));
+            if (archive.Scan is { Function: ArchiveScan.Scrub, State: ArchiveScan.Finished, Errors: > 0 } scrub)
+                faults.Add(($"scrub:{archive.Guid}:{scrub.End?.ToUnixTimeSeconds()}", AlertCode.ScrubErrors, [archive.Name, scrub.Errors.ToString(System.Globalization.CultureInfo.CurrentCulture)]));
+        }
+        foreach (DiskView disk in snapshot.Disks)
+        {
+            string name = disk.Disk.Serial is string serial ? $"{disk.Disk.Model} {serial}" : disk.Disk.Model;
+            if (disk.Health is { Failing: true })
+                faults.Add(($"health:{disk.Disk.StablePath}", AlertCode.DiskHealth, [name]));
+            if (disk.Health is { Hot: true, TemperatureCelsius: int celsius })
+                faults.Add(($"hot:{disk.Disk.StablePath}", AlertCode.DiskHot, [name, celsius.ToString(System.Globalization.CultureInfo.CurrentCulture)]));
+        }
+
+        lock (this._firstSeen)
+        {
+            foreach (string gone in this._firstSeen.Keys.Except(faults.Select(fault => fault.Key)).ToList())
+                this._firstSeen.Remove(gone);
+            return faults.Select(fault =>
+            {
+                DateTimeOffset time = this._firstSeen.TryGetValue(fault.Key, out DateTimeOffset seen) ? seen : this._firstSeen[fault.Key] = DateTimeOffset.UtcNow;
+                return new Alert(new Guid(MD5.HashData(Encoding.UTF8.GetBytes(fault.Key))), time, AlertSeverity.Fault, fault.Code, fault.Values, false);
+            }).ToList();
+        }
+    }
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// Reads the archives, their space, the disks and their health, and remembers the disks of the archives
+    /// </summary>
+    /// <param name="cancellation">Cancels the reading</param>
+    /// <returns>The storage</returns>
+    private async Task<StorageSnapshot> ReadHostAsync(CancellationToken cancellation)
+    {
+        IReadOnlyList<Archive> archives = await this._archives.ArchivesAsync(cancellation);
+        IReadOnlyList<Disk> disks = await this._inventory.AllDisksAsync(cancellation);
+
+        bool learned = false;
+        foreach (Archive archive in archives)
+        {
+            foreach (ArchiveMember member in archive.Members)
+            {
+                if (disks.FirstOrDefault(disk => DiskChoice.Holds(member, disk)) is Disk disk)
+                {
+                    DiskDescription description = new DiskDescription(disk.Model, disk.Serial, disk.SizeBytes);
+                    if (!this._members.TryGetValue(member.Guid, out DiskDescription? known) || known != description)
+                    {
+                        this._members[member.Guid] = description;
+                        learned = true;
+                    }
+                }
+            }
+        }
+        if (learned)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(this._membersFile)!);
+            await File.WriteAllTextAsync(this._membersFile, JsonSerializer.Serialize(this._members, s_json), cancellation);
+        }
+
+        List<ArchiveView> archiveViews = [];
+        foreach (Archive archive in archives)
+        {
+            (long Used, long Available)? space = archive.Lost ? null : await this._archives.SpaceAsync(archive.Name, cancellation);
+            archiveViews.Add(new ArchiveView(
+                archive,
+                space?.Used,
+                space?.Available,
+                archive.Members.Select(member => new MemberView(member, this._members.GetValueOrDefault(member.Guid))).ToList()));
+        }
+
+        List<DiskView> diskViews = [];
+        foreach (Disk disk in disks.Where(disk => !disk.Usb || DiskChoice.ArchiveOf(disk, archives) is not null))
+        {
+            DiskHealth? health;
+            try
+            {
+                health = await this._health.ReadAsync(disk.Path, cancellation);
+            }
+            catch (Exception)
+            {
+                // A disk that gives no SMART data, as some USB bridges, is shown without its health
+                health = null;
+            }
+            diskViews.Add(new DiskView(disk, health, DiskChoice.ArchiveOf(disk, archives)?.Name));
+        }
+        return new StorageSnapshot(archiveViews, diskViews, disks, DateTimeOffset.UtcNow);
+    }
+
+    #endregion
+}
+
+/// <summary>
+/// The storage at a moment
+/// </summary>
+/// <param name="Archives">The archives</param>
+/// <param name="Disks">The disks with their health, USB disks only when they belong to an archive</param>
+/// <param name="AllDisks">Every disk of the host as lsblk lists it</param>
+/// <param name="Time">When it was read</param>
+public sealed record StorageSnapshot(IReadOnlyList<ArchiveView> Archives, IReadOnlyList<DiskView> Disks, IReadOnlyList<Disk> AllDisks, DateTimeOffset Time);
+
+/// <summary>
+/// An archive with its space and its disks
+/// </summary>
+/// <param name="Archive">The archive</param>
+/// <param name="UsedBytes">The space its music takes, none for an archive that does not open</param>
+/// <param name="AvailableBytes">The space left for music</param>
+/// <param name="Members">Its disks, each with what the panel remembers of it</param>
+public sealed record ArchiveView(Archive Archive, long? UsedBytes, long? AvailableBytes, IReadOnlyList<MemberView> Members);
+
+/// <summary>
+/// A disk of an archive with what the panel remembers of it
+/// </summary>
+/// <param name="Member">The disk in the archive</param>
+/// <param name="Description">Its maker and model, serial number and size, once the panel saw it</param>
+public sealed record MemberView(ArchiveMember Member, DiskDescription? Description);
+
+/// <summary>
+/// The maker and model, the serial number and the size of a disk
+/// </summary>
+/// <param name="Model">Its maker and model</param>
+/// <param name="Serial">Its serial number</param>
+/// <param name="SizeBytes">Its size</param>
+public sealed record DiskDescription(string Model, string? Serial, long SizeBytes);
+
+/// <summary>
+/// A disk with its health
+/// </summary>
+/// <param name="Disk">The disk</param>
+/// <param name="Health">Its SMART data, none when it gives none</param>
+/// <param name="Archive">The archive it belongs to</param>
+public sealed record DiskView(Disk Disk, DiskHealth? Health, string? Archive);

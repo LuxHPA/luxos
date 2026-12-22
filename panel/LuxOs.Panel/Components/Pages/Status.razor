@@ -1,0 +1,110 @@
+@page "/"
+@implements IDisposable
+@inject StatsMonitor Monitor
+@inject ServiceBoard Board
+
+@* The statistics in real time: the processors, the memory and the disks of the host, then the use of each running service *@
+<PageHeader Title="@L["titles.status"]" DocumentTitle="@L["titles.status"]" />
+
+@if (Monitor.Host is not HostReading host)
+{
+    <LoadingThread />
+}
+else
+{
+    <div class="card-grid">
+        @if (host.CpuPercent is not null || host.TemperatureCelsius is not null)
+        {
+            <Meter Name="@L["status.cpu"]"
+                   Value="@(host.CpuPercent is double cpu ? Quantities.Percent(cpu) : "—")"
+                   Detail="@(host.TemperatureCelsius is double celsius ? Quantities.Celsius(celsius) : null)"
+                   Share="host.CpuPercent" />
+        }
+        @if (host.Memory is MemoryReading memory)
+        {
+            <Meter Name="@L["status.memory"]"
+                   Value="@Quantities.Bytes(memory.UsedBytes)"
+                   Detail="@L["status.of", Quantities.Bytes(memory.TotalBytes)]"
+                   Share="@(100.0 * memory.UsedBytes / memory.TotalBytes)" />
+        }
+        @foreach (DiskReading disk in host.Disks)
+        {
+            <Meter @key="disk.Kind"
+                   Name="@L["status.disks." + disk.Kind.ToString().ToLowerInvariant()]"
+                   Value="@Quantities.Bytes(disk.UsedBytes)"
+                   Detail="@L["status.of", Quantities.Bytes(disk.TotalBytes)]"
+                   Share="@(100.0 * disk.UsedBytes / disk.TotalBytes)" />
+        }
+    </div>
+
+    <section class="page-section" aria-labelledby="services-title">
+        <h2 id="services-title">@L["titles.services"]</h2>
+        <div class="card">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>@L["status.service"]</th>
+                        <th>@L["status.cpu"]</th>
+                        <th>@L["status.memory"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (ServiceStatus status in Board.Statuses.Where(status => status.State == ServiceState.Running))
+                    {
+                        ServiceUsage? usage = Monitor.Services.GetValueOrDefault(status.Entry.Id);
+                        <tr @key="status.Entry.Id">
+                            <td>@L.ServiceName(status.Entry)</td>
+                            <td class="numeric">@(usage?.CpuPercent is double cpu ? Quantities.Percent(cpu) : "—")</td>
+                            <td class="numeric">@(usage?.MemoryBytes is long bytes ? Quantities.Bytes(bytes) : "—")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+}
+
+@code {
+    #region Fields
+
+    /// <summary>
+    /// The watch of the statistics while the page is open
+    /// </summary>
+    private IDisposable? _watch;
+
+    #endregion
+
+    #region Public methods
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        this.Monitor.Updated -= this.Refresh;
+        this._watch?.Dispose();
+    }
+
+    #endregion
+
+    #region Protected methods
+
+    /// <inheritdoc />
+    protected override void OnInitialized()
+    {
+        this.Monitor.Updated += this.Refresh;
+        this._watch = this.Monitor.Watch();
+    }
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// Draws the page again after a reading
+    /// </summary>
+    private void Refresh()
+    {
+        _ = this.InvokeAsync(this.StateHasChanged);
+    }
+
+    #endregion
+}

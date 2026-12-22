@@ -1,0 +1,79 @@
+@page "/setup"
+@using LuxOs.Panel.Setup
+@using LuxOs.Panel.Components.Setup
+@implements IDisposable
+@inject SetupWizard Wizard
+
+@* The first setup: a card per step, one under the other; the open one shows its answers, a step done shows its good dot *@
+<PageHeader Title="@L["setup.title"]" DocumentTitle="@L["setup.title"]" />
+
+<ol class="setup-steps" aria-label="@L["setup.stepsLabel"]">
+    @foreach (SetupStep step in Wizard.Steps)
+    {
+        int index = Wizard.Steps.IndexOf(step);
+        int current = Wizard.Steps.IndexOf(Wizard.Step);
+        <li @key="step" class="card setup-step @(index < current ? "done" : index > current ? "pending" : "current")" aria-current="@(index == current ? "step" : null)">
+            @switch (index == current ? step : (SetupStep?)null)
+            {
+                case SetupStep.Name: <NameStep />; break;
+                case SetupStep.Network: <NetworkStep />; break;
+                case SetupStep.Start: <StartStep />; break;
+                case SetupStep.Layout: <LayoutStep />; break;
+                case SetupStep.Music: <MusicStep />; break;
+                case SetupStep.MediaServer: <MediaServerStep />; break;
+                case SetupStep.Graphics: <GraphicsStep />; break;
+                case SetupStep.Summary: <SummaryStep />; break;
+                default:
+                    <div class="card-header">
+                        @if (index < current)
+                        {
+                            <Node Tone="LuxTone.Good" />
+                        }
+                        <h2>@L["setup.steps." + Camel(step)]</h2>
+                    </div>
+                    break;
+            }
+        </li>
+    }
+</ol>
+
+@code {
+    #region Public methods
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        this.Wizard.Changed -= this.Refresh;
+    }
+
+    #endregion
+
+    #region Protected methods
+
+    /// <inheritdoc />
+    protected override void OnInitialized()
+    {
+        this.Wizard.Changed += this.Refresh;
+    }
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// The key of a step among the texts
+    /// </summary>
+    /// <param name="step">The step</param>
+    /// <returns>Its name in camel case</returns>
+    private static string Camel(SetupStep step) => char.ToLowerInvariant(step.ToString()[0]) + step.ToString()[1..];
+
+    /// <summary>
+    /// Draws the steps again after the wizard changed
+    /// </summary>
+    private void Refresh()
+    {
+        _ = this.InvokeAsync(this.StateHasChanged);
+    }
+
+    #endregion
+}

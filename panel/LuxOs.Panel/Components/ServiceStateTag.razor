@@ -1,0 +1,26 @@
+@using LuxOs.Panel.Operations
+@* The state of a service as a tag with a node in the colour of the state *@
+<Tag Tone="@Tone" Dot>@L["states." + State.ToString().ToLowerInvariant()]</Tag>
+
+@code {
+    #region Properties
+
+    /// <summary>
+    /// The state
+    /// </summary>
+    [Parameter, EditorRequired]
+    public ServiceState State { get; set; }
+
+    /// <summary>
+    /// The colour of the state
+    /// </summary>
+    private LuxTone Tone => this.State switch
+    {
+        ServiceState.Running => LuxTone.Good,
+        ServiceState.Starting or ServiceState.Unknown => LuxTone.Warning,
+        ServiceState.Stopped => LuxTone.Error,
+        _ => LuxTone.Neutral,
+    };
+
+    #endregion
+}

@@ -1,0 +1,4 @@
+/* The state and the settings: header, data or form, then the action at the bottom of the card. */
+.remote { display: flex; flex-direction: column; gap: var(--lux-space-12); }
+.remote-actions { margin-block-start: auto; justify-content: flex-end; }
+.remote-grid { align-items: start; }

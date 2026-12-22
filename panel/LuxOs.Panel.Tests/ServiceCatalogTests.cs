@@ -1,0 +1,144 @@
+using Docker.DotNet.Models;
+using LuxOs.Panel.Catalog;
+using LuxOs.Panel.Configuration;
+using LuxOs.Panel.Graphics;
+using LuxOs.Panel.Setup;
+using Microsoft.Extensions.Options;
+
+namespace LuxOs.Panel.Tests;
+
+/// <summary>
+/// The rules of the catalog and the container Roon Server gets
+/// </summary>
+public sealed class ServiceCatalogTests
+{
+    #region Fields
+
+    /// <summary>
+    /// The catalog of an appliance
+    /// </summary>
+    private readonly ServiceCatalog _catalog = Catalog(new PanelOptions
+    {
+        DataRoot = "/var/lib/lux",
+        MusicPath = "/srv/music",
+        TimeZone = "Europe/Rome",
+    });
+
+    #endregion
+
+    #region Public methods
+
+    [Theory]
+    [InlineData(ServiceId.Caddy)]
+    [InlineData(ServiceId.Panel)]
+    public void CaddyAndPanelCannotBeUninstalled(ServiceId id)
+    {
+        Assert.False(this._catalog[id].Removable);
+    }
+
+    [Theory]
+    [InlineData(ServiceId.LuxDsp)]
+    [InlineData(ServiceId.LuxPlayer)]
+    [InlineData(ServiceId.Lms)]
+    [InlineData(ServiceId.Roon)]
+    public void OtherServicesCanBeUninstalled(ServiceId id)
+    {
+        Assert.True(this._catalog[id].Removable);
+    }
+
+    [Theory]
+    [InlineData(ServiceId.Roon, ServiceId.Lms)]
+    [InlineData(ServiceId.Lms, ServiceId.Roon)]
+    public void OneMediaServerBlocksTheOther(ServiceId wanted, ServiceId installed)
+    {
+        Assert.Equal(installed, this._catalog.Blocker(wanted, [ServiceId.LuxDsp, installed])?.Id);
+    }
+
+    [Fact]
+    public void MediaServerDoesNotBlockLux()
+    {
+        Assert.Null(this._catalog.Blocker(ServiceId.LuxDsp, [ServiceId.Lms]));
+        Assert.Null(this._catalog.Blocker(ServiceId.Lms, [ServiceId.LuxDsp, ServiceId.LuxPlayer, ServiceId.Caddy]));
+    }
+
+    [Fact]
+    public void RoonRunsTheImageOfRoonLabsOnTheHostNetwork()
+    {
+        ContainerBlueprint roon = this._catalog[ServiceId.Roon].Container!;
+        Docker.DotNet.Models.CreateContainerParameters parameters = roon.Parameters(ServiceId.Roon, roon.FixedTag!);
+
+        Assert.Equal("ghcr.io/roonlabs/roonserver:latest", parameters.Image);
+        Assert.Equal("host", parameters.HostConfig!.NetworkMode);
+        Assert.Equal(["/var/lib/lux/roon:/Roon", "/srv/music:/Music:ro,rslave"], parameters.HostConfig!.Binds);
+        Assert.Contains("TZ=Europe/Rome", parameters.Env!);
+        Assert.Equal(UpdatePolicy.Self, this._catalog[ServiceId.Roon].Update);
+    }
+
+    [Fact]
+    public void LuxDspWithoutGraphicsGetsNoDevice()
+    {
+        HostConfig host = LuxDspHost(null);
+
+        Assert.Null(host.DeviceRequests);
+        Assert.Null(host.Devices);
+    }
+
+    [Fact]
+    public void LuxDspGetsAnNvidiaCardThroughCdi()
+    {
+        HostConfig host = LuxDspHost(new GraphicsAssignment("NVIDIA GeForce RTX 3060", "nvidia.com/gpu=0", null, null));
+
+        DeviceRequest request = Assert.Single(host.DeviceRequests!);
+        Assert.Equal("cdi", request.Driver);
+        Assert.Equal(["nvidia.com/gpu=0"], request.DeviceIDs);
+        Assert.Null(host.Devices);
+    }
+
+    [Fact]
+    public void LuxDspGetsTheRenderNodeAndItsGroupForIntelAndAmd()
+    {
+        HostConfig host = LuxDspHost(new GraphicsAssignment("AMD Radeon RX 6600", null, "/dev/dri/renderD129", 993));
+
+        DeviceMapping device = Assert.Single(host.Devices!);
+        Assert.Equal("/dev/dri/renderD129", device.PathOnHost);
+        Assert.Equal("/dev/dri/renderD129", device.PathInContainer);
+        Assert.Equal(["993"], host.GroupAdd);
+        Assert.Null(host.DeviceRequests);
+    }
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// The catalog of an appliance with some settings
+    /// </summary>
+    /// <param name="options">The settings of the panel</param>
+    /// <returns>The catalog</returns>
+    private static ServiceCatalog Catalog(PanelOptions options) =>
+        new ServiceCatalog(Options.Create(options), new ApplianceStore(Options.Create(options)));
+
+    /// <summary>
+    /// The settings of the container of LuxDSP on the host on an appliance that gives it a graphics card
+    /// </summary>
+    /// <param name="graphics">The card, or <see langword="null"/> for none</param>
+    /// <returns>The settings</returns>
+    private static HostConfig LuxDspHost(GraphicsAssignment? graphics)
+    {
+        string root = Directory.CreateTempSubdirectory().FullName;
+        try
+        {
+            PanelOptions options = new PanelOptions { DataRoot = root };
+            ApplianceStore store = new ApplianceStore(Options.Create(options));
+            store.UpdateAsync(settings => settings with { Graphics = graphics }).GetAwaiter().GetResult();
+            ContainerBlueprint luxDsp = new ServiceCatalog(Options.Create(options), store)[ServiceId.LuxDsp].Container!;
+            return luxDsp.Parameters(ServiceId.LuxDsp, "0.4.0").HostConfig!;
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
+
+    #endregion
+}

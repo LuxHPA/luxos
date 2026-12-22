@@ -1,0 +1,371 @@
+@page "/updates"
+@using LuxOs.Panel.Releases
+@using LuxOs.Panel.SystemImage
+@implements IDisposable
+@inject UpdateCheck Check
+@inject ServiceBoard Board
+@inject ServiceOperations Operations
+@inject SystemUpdate OsUpdate
+@inject Toasts Toasts
+
+@*
+    The versions: Lux OS, with its slots, then Lux, which moves LuxDSP and LuxPlayer together, then each service updated
+    by its image, then Roon Server, which updates itself. Each row shows the version installed and the one available; an
+    update runs after a confirmation. The update of Lux OS shows its progress in its row and asks to restart when it
+    ends; its row offers the restart until the system runs the new slot
+*@
+<PageHeader Title="@L["titles.updates"]" DocumentTitle="@L["titles.updates"]">
+    <Actions>
+        <IconButton Icon="LuxIcons.Retry" Label="@L["updates.check"]" Loading="@Check.Checking" LoadingLabel="@L["updates.checking"]" OnClick="CheckAsync" />
+    </Actions>
+</PageHeader>
+
+<ul class="list card">
+    @{
+        SystemState? system = OsUpdate.State;
+        Available<SystemRelease?>? systemRelease = Check.Result?.System;
+    }
+    <li class="list-row update-row">
+        <div class="list-text">
+            <span class="list-headline">@SystemUpdate.Name</span>
+            <span class="list-supporting" data-marquee><span class="marquee-text">@SystemDetail(system)</span></span>
+        </div>
+        <AvailableVersion Checking="Check.Result is null" Error="@systemRelease?.Error" Version="@systemRelease?.Value?.Version" />
+        @if (system?.Slots.RestartPending == true)
+        {
+            <LuxButton Appearance="LuxButtonAppearance.Primary" OnClick="AskRestartAsync">@L["updates.restart"]</LuxButton>
+        }
+        else if (systemRelease?.Value is SystemRelease latest && system?.Version is SemanticVersion installed && installed < latest.Version)
+        {
+            <LuxButton Appearance="LuxButtonAppearance.Primary"
+                       Disabled="@Busy"
+                       Loading="@(OsUpdate.Step is not null)"
+                       LoadingLabel="@L["updates.updating"]"
+                       OnClick="@(() => AskSystemAsync(latest))">@L["updates.update"]</LuxButton>
+        }
+    </li>
+    @{
+        ServiceStatus dsp = Board[ServiceId.LuxDsp];
+        ServiceStatus player = Board[ServiceId.LuxPlayer];
+        Available<LuxRelease?>? lux = Check.Result?.Lux;
+    }
+    <li class="list-row update-row">
+        <div class="list-text">
+            <span class="list-headline">Lux</span>
+            <span class="list-supporting">@($"LuxDSP {dsp.Version ?? "—"} · LuxPlayer {player.Version ?? "—"}")</span>
+        </div>
+        <AvailableVersion Checking="Check.Result is null" Error="@lux?.Error" Version="@lux?.Value?.Version" />
+        @if (lux?.Value is LuxRelease release && LuxBehind(release.Version, dsp, player))
+        {
+            <LuxButton Appearance="LuxButtonAppearance.Primary"
+                       Disabled="@Busy"
+                       Loading="@(Operations.Running is { Service: null })"
+                       LoadingLabel="@L["updates.updating"]"
+                       OnClick="@(() => AskAsync("Lux", release.Version, () => Operations.UpdateLuxAsync(release)))">@L["updates.update"]</LuxButton>
+        }
+    </li>
+    @foreach (ServiceId id in s_images)
+    {
+        ServiceStatus status = Board[id];
+        Available<SemanticVersion?>? available = Check.Result?.Images.GetValueOrDefault(id);
+        <li @key="id" class="list-row update-row">
+            <div class="list-text">
+                <span class="list-headline">@L.ServiceName(status.Entry)</span>
+                <span class="list-supporting">@(status.Version ?? "—")</span>
+            </div>
+            <AvailableVersion Checking="Check.Result is null" Error="@available?.Error" Version="@available?.Value" />
+            @if (available?.Value is SemanticVersion version && ImageBehind(status, version))
+            {
+                <LuxButton Appearance="LuxButtonAppearance.Primary"
+                           Disabled="@Busy"
+                           Loading="@(Operations.Running?.Service == id)"
+                           LoadingLabel="@L["updates.updating"]"
+                           OnClick="@(() => AskAsync(L.ServiceName(status.Entry), version, () => Operations.UpdateImageAsync(id, version)))">@L["updates.update"]</LuxButton>
+            }
+        </li>
+    }
+    <li class="list-row update-row">
+        <div class="list-text">
+            <span class="list-headline">@L.ServiceName(Board[ServiceId.Roon].Entry)</span>
+            <span class="list-supporting">@L["updates.selfUpdating"]</span>
+        </div>
+    </li>
+</ul>
+@if (Check.Result is UpdateResult result)
+{
+    <p class="muted checked">@L["updates.checkedAt", result.Time.ToLocalTime().ToString("g", System.Globalization.CultureInfo.CurrentCulture)]</p>
+}
+
+<ConfirmDialog @ref="_dialog"
+               Title="@L["updates.confirmTitle", _target, _version]"
+               CancelLabel="@L["common.cancel"]"
+               ConfirmLabel="@L["updates.update"]"
+               Loading="@(Operations.Running is not null)"
+               LoadingLabel="@L["updates.updating"]"
+               Confirmed="UpdateAsync" />
+
+<ConfirmDialog @ref="_systemDialog"
+               Title="@L["updates.confirmTitle", SystemUpdate.Name, _systemRelease?.Version.ToString() ?? string.Empty]"
+               CancelLabel="@L["common.cancel"]"
+               ConfirmLabel="@L["updates.update"]"
+               Confirmed="UpdateSystemAsync" />
+
+<ConfirmDialog @ref="_restartDialog"
+               Title="@L["updates.system.restartTitle"]"
+               CancelLabel="@L["updates.later"]"
+               ConfirmLabel="@L["updates.restart"]"
+               Loading="_restarting"
+               LoadingLabel="@L["updates.restarting"]"
+               Confirmed="RestartAsync" />
+
+@code {
+    #region Static fields
+
+    /// <summary>
+    /// The services updated by their image, in the order shown
+    /// </summary>
+    private static readonly ServiceId[] s_images = [ServiceId.Lms, ServiceId.Caddy, ServiceId.Panel];
+
+    #endregion
+
+    #region Fields
+
+    /// <summary>
+    /// The confirmation of an update
+    /// </summary>
+    private ConfirmDialog? _dialog;
+
+    /// <summary>
+    /// What the open confirmation updates
+    /// </summary>
+    private string _target = string.Empty;
+
+    /// <summary>
+    /// The version the open confirmation updates to
+    /// </summary>
+    private string _version = string.Empty;
+
+    /// <summary>
+    /// The update of the open confirmation
+    /// </summary>
+    private Func<Task>? _update;
+
+    /// <summary>
+    /// The confirmation of the update of Lux OS
+    /// </summary>
+    private ConfirmDialog? _systemDialog;
+
+    /// <summary>
+    /// The release of Lux OS the open confirmation installs
+    /// </summary>
+    private SystemRelease? _systemRelease;
+
+    /// <summary>
+    /// The confirmation of the restart
+    /// </summary>
+    private ConfirmDialog? _restartDialog;
+
+    /// <summary>
+    /// Whether the restart was asked for
+    /// </summary>
+    private bool _restarting;
+
+    #endregion
+
+    #region Public methods
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        this.Check.Changed -= this.Refresh;
+        this.Board.Changed -= this.Refresh;
+        this.Operations.Changed -= this.Refresh;
+        this.OsUpdate.Changed -= this.Refresh;
+    }
+
+    #endregion
+
+    #region Protected methods
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        this.Check.Changed += this.Refresh;
+        this.Board.Changed += this.Refresh;
+        this.Operations.Changed += this.Refresh;
+        this.OsUpdate.Changed += this.Refresh;
+        if (this.OsUpdate.Step is null)
+            await this.OsUpdate.RefreshAsync(CancellationToken.None);
+        await this.Board.RefreshAsync(CancellationToken.None);
+        if (this.Check.Result is null && !this.Check.Checking)
+            _ = this.CheckAsync();
+    }
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// Whether an installed service of Lux runs a version older than <paramref name="latest"/>
+    /// </summary>
+    /// <param name="latest">The latest version of Lux</param>
+    /// <param name="services">LuxDSP and LuxPlayer</param>
+    /// <returns>Whether Lux can be updated</returns>
+    private static bool LuxBehind(SemanticVersion latest, params ServiceStatus[] services) =>
+        services.Any(status => SemanticVersion.TryParse(status.Version, out SemanticVersion installed) && installed < latest);
+
+    /// <summary>
+    /// Whether a service updated by its image runs a version older than <paramref name="latest"/>; the panel updates
+    /// itself only from its container
+    /// </summary>
+    /// <param name="status">The service</param>
+    /// <param name="latest">The latest release tag of its image</param>
+    /// <returns>Whether the service can be updated</returns>
+    private static bool ImageBehind(ServiceStatus status, SemanticVersion latest) =>
+        (status.Entry.Id != ServiceId.Panel || status.ContainerId is not null)
+        && SemanticVersion.TryParse(status.Version, out SemanticVersion installed) && installed < latest;
+
+    /// <summary>
+    /// What the row of Lux OS says under its name: the step of the update running, otherwise the version installed and
+    /// the slots
+    /// </summary>
+    /// <param name="system">The version and the slots of the system, when they could be read</param>
+    /// <returns>The text</returns>
+    private string SystemDetail(SystemState? system)
+    {
+        if (this.OsUpdate.Step is SystemUpdateStep step)
+        {
+            string name = L["updates.system.steps." + step.ToString().ToLowerInvariant()];
+            return this.OsUpdate.Percent is int percent ? $"{name} · {Quantities.Percent(percent)}" : name;
+        }
+        if (system is null)
+            return "—";
+
+        List<string> parts = [system.Version?.ToString() ?? "—", L["updates.system.booted", system.Slots.Booted]];
+        if (system.Slots.Other is string other)
+            parts.Add(L["updates.system.other." + system.Slots.OtherHealth.ToString().ToLowerInvariant(), other]);
+        return string.Join(" · ", parts);
+    }
+
+    /// <summary>
+    /// Opens the confirmation of the update of Lux OS
+    /// </summary>
+    /// <param name="release">The release it installs</param>
+    /// <returns>A task that completes when the confirmation is open</returns>
+    private async Task AskSystemAsync(SystemRelease release)
+    {
+        this._systemRelease = release;
+        await this._systemDialog!.ShowAsync();
+    }
+
+    /// <summary>
+    /// Runs the update of Lux OS, whose progress the row shows, then asks to restart, or shows the failure
+    /// </summary>
+    /// <returns>A task that completes when the update ended</returns>
+    private async Task UpdateSystemAsync()
+    {
+        SystemRelease release = this._systemRelease!;
+        await this._systemDialog!.HideAsync();
+        try
+        {
+            await this.OsUpdate.UpdateAsync(release);
+        }
+        catch (Exception error)
+        {
+            await this.Toasts.ErrorAsync(L["updates.failed", SystemUpdate.Name], error.Message);
+            return;
+        }
+        await this.AskRestartAsync();
+    }
+
+    /// <summary>
+    /// Opens the confirmation of the restart
+    /// </summary>
+    /// <returns>A task that completes when the confirmation is open</returns>
+    private async Task AskRestartAsync()
+    {
+        await this._restartDialog!.ShowAsync();
+    }
+
+    /// <summary>
+    /// Restarts the host; the page reconnects when the panel is back
+    /// </summary>
+    /// <returns>A task that completes when the restart started, or its failure is shown</returns>
+    private async Task RestartAsync()
+    {
+        this._restarting = true;
+        try
+        {
+            await this.OsUpdate.RebootAsync();
+        }
+        catch (Exception error)
+        {
+            this._restarting = false;
+            await this._restartDialog!.HideAsync();
+            await this.Toasts.ErrorAsync(L["updates.system.restartFailed"], error.Message);
+        }
+    }
+
+    /// <summary>
+    /// Checks the versions available again
+    /// </summary>
+    /// <returns>A task that completes when the check ended</returns>
+    private async Task CheckAsync()
+    {
+        await this.Check.CheckAsync(CancellationToken.None);
+    }
+
+    /// <summary>
+    /// Opens the confirmation of an update
+    /// </summary>
+    /// <param name="target">What it updates</param>
+    /// <param name="version">The version it updates to</param>
+    /// <param name="update">The update</param>
+    /// <returns>A task that completes when the confirmation is open</returns>
+    private async Task AskAsync(string target, SemanticVersion version, Func<Task> update)
+    {
+        this._target = target;
+        this._version = version.ToString();
+        this._update = update;
+        await this._dialog!.ShowAsync();
+    }
+
+    /// <summary>
+    /// Runs the update of the open confirmation and shows the outcome
+    /// </summary>
+    /// <returns>A task that completes when the outcome is shown</returns>
+    private async Task UpdateAsync()
+    {
+        string target = this._target;
+        try
+        {
+            await this._update!();
+            await this._dialog!.HideAsync();
+            await this.Toasts.SuccessAsync(L["updates.updated", target, this._version]);
+        }
+        catch (Exception error)
+        {
+            await this._dialog!.HideAsync();
+            await this.Toasts.ErrorAsync(L["updates.failed", target], error.Message);
+        }
+    }
+
+    /// <summary>
+    /// Draws the page again
+    /// </summary>
+    private void Refresh()
+    {
+        _ = this.InvokeAsync(this.StateHasChanged);
+    }
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>
+    /// An operation on the services or the update of Lux OS runs, and no other update can start
+    /// </summary>
+    private bool Busy => this.Operations.Running is not null || this.OsUpdate.Step is not null;
+
+    #endregion
+}

@@ -1,0 +1,169 @@
+@page "/ssh"
+@using LuxOs.Panel.Support
+@inject ISupportAccess Access
+@inject Toasts Toasts
+
+@* The SSH access for assistance: its state, then turning it on with a public key or a password, or off *@
+<PageHeader Title="@L["titles.ssh"]" DocumentTitle="@L["titles.ssh"]" />
+
+@if (_state is not SupportAccessState state)
+{
+    <LoadingThread />
+}
+else
+{
+    bool on = state is SupportAccessState.OnWithKey or SupportAccessState.OnWithPassword;
+    bool unavailable = state == SupportAccessState.Unavailable;
+    <div class="card-grid">
+        <section class="card ssh" aria-labelledby="ssh-state">
+            <div class="card-header">
+                <h2 id="ssh-state">@L["ssh.access"]</h2>
+                <Tag Tone="@(on ? LuxTone.Good : LuxTone.Neutral)" Dot>@L["ssh.states." + Camel(state)]</Tag>
+            </div>
+            @if (on)
+            {
+                <div class="actions ssh-actions">
+                    <LuxButton Appearance="LuxButtonAppearance.GhostDanger" Loading="_busy" LoadingLabel="@L["ssh.disabling"]" OnClick="DisableAsync">@L["ssh.disable"]</LuxButton>
+                </div>
+            }
+            else
+            {
+                <LuxTabs AriaLabel="@L["ssh.method"]" @bind-ActiveId="_method">
+                    <LuxTab Id="@KeyMethod" Header="@L["ssh.publicKey"]" />
+                    <LuxTab Id="@PasswordMethod" Header="@L["ssh.password"]" />
+                </LuxTabs>
+                <form class="stack" @onsubmit="EnableAsync">
+                    @if (_method == KeyMethod)
+                    {
+                        <LuxTextInput Label="@L["ssh.publicKey"]" Mono Disabled="unavailable" Immediate @bind-Value="_key" />
+                    }
+                    else
+                    {
+                        <LuxTextInput Label="@L["ssh.password"]" Type="password" AutoComplete="new-password" Disabled="unavailable" Immediate @bind-Value="_password" />
+                    }
+                    <div class="actions ssh-actions">
+                        <LuxButton Type="submit" Appearance="LuxButtonAppearance.Primary" Disabled="@(unavailable || string.IsNullOrWhiteSpace(_method == KeyMethod ? _key : _password))" Loading="_busy" LoadingLabel="@L["ssh.enabling"]">@L["ssh.enable"]</LuxButton>
+                    </div>
+                </form>
+            }
+        </section>
+    </div>
+}
+
+@code {
+    #region Constants
+
+    /// <summary>
+    /// The tab of the public key
+    /// </summary>
+    private const string KeyMethod = "key";
+
+    /// <summary>
+    /// The tab of the password
+    /// </summary>
+    private const string PasswordMethod = "password";
+
+    #endregion
+
+    #region Fields
+
+    /// <summary>
+    /// The state of the access, or <see langword="null"/> while it is read
+    /// </summary>
+    private SupportAccessState? _state;
+
+    /// <summary>
+    /// The tab chosen
+    /// </summary>
+    private string _method = KeyMethod;
+
+    /// <summary>
+    /// The public key typed
+    /// </summary>
+    private string? _key;
+
+    /// <summary>
+    /// The password typed
+    /// </summary>
+    private string? _password;
+
+    /// <summary>
+    /// Whether a request runs
+    /// </summary>
+    private bool _busy;
+
+    #endregion
+
+    #region Protected methods
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        this._state = await this.Access.StateAsync(CancellationToken.None);
+    }
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// The key of a state among the texts, as <c>onWithKey</c>
+    /// </summary>
+    /// <param name="state">The state</param>
+    /// <returns>The key</returns>
+    private static string Camel(SupportAccessState state)
+    {
+        string name = state.ToString();
+        return char.ToLowerInvariant(name[0]) + name[1..];
+    }
+
+    /// <summary>
+    /// Turns the access on with the key or the password of the chosen tab, then forgets what was typed
+    /// </summary>
+    /// <returns>A task that completes when the outcome is shown</returns>
+    private async Task EnableAsync()
+    {
+        await this.RunAsync(
+            this._method == KeyMethod
+                ? () => this.Access.EnableWithKeyAsync(this._key!.Trim(), CancellationToken.None)
+                : () => this.Access.EnableWithPasswordAsync(this._password!, CancellationToken.None),
+            L["ssh.enabled"],
+            L["ssh.enableFailed"]);
+        this._key = null;
+        this._password = null;
+    }
+
+    /// <summary>
+    /// Turns the access off
+    /// </summary>
+    /// <returns>A task that completes when the outcome is shown</returns>
+    private Task DisableAsync() => this.RunAsync(() => this.Access.DisableAsync(CancellationToken.None), L["ssh.disabled"], L["ssh.disableFailed"]);
+
+    /// <summary>
+    /// Runs a request, reads the state again and shows the outcome
+    /// </summary>
+    /// <param name="request">The request</param>
+    /// <param name="success">The outcome when it succeeds</param>
+    /// <param name="failure">The outcome when it fails</param>
+    /// <returns>A task that completes when the outcome is shown</returns>
+    private async Task RunAsync(Func<Task> request, string success, string failure)
+    {
+        this._busy = true;
+        try
+        {
+            await request();
+            await this.Toasts.SuccessAsync(success);
+        }
+        catch (Exception error)
+        {
+            await this.Toasts.ErrorAsync(failure, error.Message);
+        }
+        finally
+        {
+            this._busy = false;
+            this._state = await this.Access.StateAsync(CancellationToken.None);
+        }
+    }
+
+    #endregion
+}

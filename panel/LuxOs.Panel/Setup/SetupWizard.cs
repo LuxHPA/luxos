@@ -1,0 +1,610 @@
+using System.Net;
+using System.Net.Sockets;
+using LuxHPA.Api;
+using LuxOs.Panel.Backup;
+using LuxOs.Panel.Catalog;
+using LuxOs.Panel.Configuration;
+using LuxOs.Panel.Containers;
+using LuxOs.Panel.Graphics;
+using LuxOs.Panel.HostSystem;
+using LuxOs.Panel.Network;
+using LuxOs.Panel.Operations;
+using LuxOs.Panel.RemoteAccess;
+using LuxOs.Panel.Storage;
+using Microsoft.Extensions.Options;
+
+namespace LuxOs.Panel.Setup;
+
+/// <summary>
+/// The first setup of the appliance, one for the whole panel: the step shown and the answers outlive the pages, so a
+/// page that comes back, as after a change of the address of the appliance, finds the setup where it was. The name and
+/// the network apply at their step; the rest applies at the end, task by task, and a failed task runs again from itself
+/// </summary>
+public sealed class SetupWizard
+{
+    #region Fields
+
+    /// <summary>
+    /// The configuration of the appliance
+    /// </summary>
+    private readonly ApplianceStore _store;
+
+    /// <summary>
+    /// The name and time zone of the host
+    /// </summary>
+    private readonly IHostIdentity _identity;
+
+    /// <summary>
+    /// The network of the host
+    /// </summary>
+    private readonly INetworkSettings _network;
+
+    /// <summary>
+    /// The sources of the music
+    /// </summary>
+    private readonly MusicLibrary _library;
+
+    /// <summary>
+    /// The graphics cards of the host
+    /// </summary>
+    private readonly IGraphicsCards _graphics;
+
+    /// <summary>
+    /// The disks of the host
+    /// </summary>
+    private readonly IDiskInventory _disks;
+
+    /// <summary>
+    /// The operations on the services
+    /// </summary>
+    private readonly ServiceOperations _operations;
+
+    /// <summary>
+    /// The state of the services
+    /// </summary>
+    private readonly ServiceBoard _board;
+
+    /// <summary>
+    /// The API of LuxDSP
+    /// </summary>
+    private readonly LuxDspClient _luxDsp;
+
+    /// <summary>
+    /// The restore of backups
+    /// </summary>
+    private readonly BackupRestore _restore;
+
+    /// <summary>
+    /// The archives of the host
+    /// </summary>
+    private readonly IArchiveHost _archives;
+
+    /// <summary>
+    /// The remote access
+    /// </summary>
+    private readonly RemoteAccessService _remote;
+
+    /// <summary>
+    /// The settings of the panel
+    /// </summary>
+    private readonly PanelOptions _options;
+
+    #endregion
+
+    #region Constructor
+
+    /// <summary>
+    /// Creates the setup
+    /// </summary>
+    /// <param name="store">The configuration of the appliance</param>
+    /// <param name="identity">The name and time zone of the host</param>
+    /// <param name="network">The network of the host</param>
+    /// <param name="library">The sources of the music</param>
+    /// <param name="graphics">The graphics cards of the host</param>
+    /// <param name="disks">The disks of the host</param>
+    /// <param name="operations">The operations on the services</param>
+    /// <param name="board">The state of the services</param>
+    /// <param name="luxDsp">The API of LuxDSP</param>
+    /// <param name="restore">The restore of backups</param>
+    /// <param name="archives">The archives of the host</param>
+    /// <param name="remote">The remote access</param>
+    /// <param name="options">The settings of the panel</param>
+    public SetupWizard(
+        ApplianceStore store,
+        IHostIdentity identity,
+        INetworkSettings network,
+        MusicLibrary library,
+        IGraphicsCards graphics,
+        IDiskInventory disks,
+        ServiceOperations operations,
+        ServiceBoard board,
+        LuxDspClient luxDsp,
+        BackupRestore restore,
+        IArchiveHost archives,
+        RemoteAccessService remote,
+        IOptions<PanelOptions> options)
+    {
+        this._store = store;
+        this._identity = identity;
+        this._network = network;
+        this._library = library;
+        this._graphics = graphics;
+        this._disks = disks;
+        this._operations = operations;
+        this._board = board;
+        this._luxDsp = luxDsp;
+        this._restore = restore;
+        this._archives = archives;
+        this._remote = remote;
+        this._options = options.Value;
+    }
+
+    #endregion
+
+    #region Public methods
+
+    /// <summary>
+    /// Opens the next step
+    /// </summary>
+    public void Next()
+    {
+        this.Step = this.Steps[this.Steps.IndexOf(this.Step) + 1];
+        this.Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// Opens the previous step
+    /// </summary>
+    public void Back()
+    {
+        this.Step = this.Steps[this.Steps.IndexOf(this.Step) - 1];
+        this.Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// Gives the host the name typed and opens the next step
+    /// </summary>
+    /// <param name="hostName">The host name</param>
+    /// <returns>A task that completes when the host has the name</returns>
+    public async Task ApplyNameAsync(string hostName)
+    {
+        await this._identity.SetHostNameAsync(hostName, CancellationToken.None);
+        await this._store.UpdateAsync(settings => settings with { HostName = hostName });
+        this.Answers.HostName = hostName;
+        this.Next();
+    }
+
+    /// <summary>
+    /// Gives an interface new settings; the change goes on when the page that asked for it loses the appliance, as it
+    /// does when the address it used changes
+    /// </summary>
+    /// <param name="change">The settings</param>
+    /// <returns>The address the interface took</returns>
+    public Task<IPAddress> ApplyNetworkAsync(NetworkChange change)
+    {
+        this.NetworkChange = Task.Run(async () =>
+        {
+            IPAddress address = await this._network.ApplyAsync(change, CancellationToken.None);
+            this.Answers.NewAddress = address;
+            this.Changed?.Invoke();
+            return address;
+        });
+        return this.NetworkChange;
+    }
+
+    /// <summary>
+    /// Restores a backup and takes its configuration as the answers: its layout and media server; the sources of music
+    /// this host has are kept, and a missing one asks for the music again; the graphics card is detected again and the
+    /// network stays as it is
+    /// </summary>
+    /// <param name="destination">Where the backup is</param>
+    /// <param name="file">The backup</param>
+    /// <returns>A task that completes when the configuration is restored</returns>
+    public async Task RestoreAsync(BackupDestination destination, BackupFile file)
+    {
+        BackupManifest manifest = await this._restore.RestoreAsync(destination, file, CancellationToken.None);
+        ApplianceSettings restored = this._store.Current;
+        IReadOnlyList<Volume> volumes = (await this._disks.DisksAsync(CancellationToken.None)).SelectMany(disk => disk.Volumes).ToList();
+        IReadOnlyList<string> archives = await this._restore.ArchivesAsync(CancellationToken.None);
+        List<MusicLocation> found = (restored.Music ?? []).Where(location => location.Kind switch
+        {
+            MusicLocationKind.Archive => archives.Contains(location.Key),
+            MusicLocationKind.Volume => volumes.Any(volume => volume.Uuid == location.Key),
+            _ => true,
+        }).ToList();
+
+        this.Answers.Restored = manifest;
+        this.Answers.RestoredMusic = found;
+        this.Answers.MusicMissing = found.Count < (restored.Music?.Count ?? 0) || (restored.Music?.Count ?? 0) == 0;
+        this.Answers.Layout = restored.Layout is string layout ? ApplianceLayout.Of(layout) : this.Answers.Layout;
+        this.Answers.MediaServer = restored.MediaServer ?? this.Answers.MediaServer;
+        if (restored.HostName is string hostName)
+            this.Answers.HostName = hostName;
+        await this._store.UpdateAsync(settings => settings with { Music = found });
+        this.Next();
+    }
+
+    /// <summary>
+    /// Gives LuxDSP a graphics card, or none, installing LuxDSP or creating its container again, and reads what its
+    /// Vulkan check found
+    /// </summary>
+    /// <param name="card">The card, or <see langword="null"/> for the processor</param>
+    /// <param name="cards">All the cards of the host</param>
+    /// <returns>The outcome of the check</returns>
+    public async Task<VulkanReport> CheckGraphicsAsync(GraphicsCard? card, IReadOnlyList<GraphicsCard> cards)
+    {
+        await this.AssignGraphicsAsync(card, cards);
+        await this._board.RefreshAsync(CancellationToken.None);
+        if (this._board[ServiceId.LuxDsp].Installed)
+            await this._operations.ReconfigureAsync(ServiceId.LuxDsp);
+        else
+            await this._operations.InstallAsync(ServiceId.LuxDsp);
+
+        VulkanReport report = await this._luxDsp.VulkanAsync(await this.LuxDspAddressAsync(), CancellationToken.None);
+        this.Answers.GraphicsCheck = (card?.Slot, report);
+        this.Changed?.Invoke();
+        return report;
+    }
+
+    /// <summary>
+    /// Applies the answers task by task, from the first task not yet done, and completes the setup; the tasks go on when
+    /// the page that started them closes
+    /// </summary>
+    /// <param name="timeZone">The time zone of the browser</param>
+    /// <returns>A task that completes when the setup is complete or a task failed</returns>
+    public Task FinishAsync(string timeZone)
+    {
+        this.Tasks ??= this.PlanTasks(timeZone);
+        this.Finishing = Task.Run(this.RunTasksAsync);
+        return this.Finishing;
+    }
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// The tasks that apply the answers, in order
+    /// </summary>
+    /// <param name="timeZone">The time zone of the browser</param>
+    /// <returns>The tasks</returns>
+    private List<SetupTask> PlanTasks(string timeZone)
+    {
+        SetupAnswers answers = this.Answers;
+        ApplianceLayout layout = answers.Layout;
+        bool restored = answers.Restored is not null;
+        List<SetupTask> tasks = [];
+        if (restored)
+            tasks.Add(new SetupTask("hostName", answers.HostName, () => this._identity.SetHostNameAsync(answers.HostName!, CancellationToken.None)));
+        tasks.Add(new SetupTask("timeZone", timeZone, async () =>
+        {
+            await this._identity.SetTimeZoneAsync(timeZone, CancellationToken.None);
+            this._options.TimeZone = timeZone;
+            await this._store.UpdateAsync(settings => settings with { TimeZone = timeZone });
+        }));
+
+        if (layout.MediaServer)
+        {
+            if (restored)
+                tasks.AddRange(this.RestoredMusicTasks());
+            if (!restored || answers.MusicMissing)
+                tasks.AddRange(this.MusicTasks());
+        }
+        if (layout.LuxDsp)
+        {
+            tasks.Add(new SetupTask("graphics", null, async () =>
+            {
+                IReadOnlyList<GraphicsCard> cards = await this._graphics.CardsAsync(CancellationToken.None);
+                await this.AssignGraphicsAsync(cards.FirstOrDefault(card => card.Slot == answers.GraphicsSlot), cards);
+                await this._board.RefreshAsync(CancellationToken.None);
+                if (this._board[ServiceId.LuxDsp].Installed && answers.GraphicsCheck?.Slot != answers.GraphicsSlot)
+                    await this._operations.ReconfigureAsync(ServiceId.LuxDsp);
+            }));
+        }
+        foreach (ServiceId service in layout.Services(answers.MediaServer))
+        {
+            tasks.Add(new SetupTask("install", service.ToString(), async () =>
+            {
+                await this._board.RefreshAsync(CancellationToken.None);
+                if (!this._board[service].Installed)
+                    await this._operations.InstallAsync(service);
+            }));
+        }
+        // A restored LuxDSP keeps the source it had
+        if (layout.MediaServer && layout.LuxDsp && !restored)
+        {
+            tasks.Add(new SetupTask("luxDspSource", answers.MediaServer.ToString(), async () =>
+                await this._luxDsp.UseLocalSourceAsync(await this.LuxDspAddressAsync(), answers.MediaServer, CancellationToken.None)));
+        }
+        if (restored && this._remote.Settings is { Enabled: true } remote)
+            tasks.Add(new SetupTask("remoteAccess", remote.Domain, () => this._remote.EnableAsync(remote, CancellationToken.None)));
+        tasks.Add(new SetupTask("complete", null, () => this._store.UpdateAsync(settings => settings with
+        {
+            SetupComplete = true,
+            Layout = layout.Key,
+            MediaServer = layout.MediaServer ? answers.MediaServer : null,
+        })));
+        return tasks;
+    }
+
+    /// <summary>
+    /// Gives LuxDSP a graphics card, or none, in the configuration of the appliance
+    /// </summary>
+    /// <param name="card">The card, or <see langword="null"/> for the processor</param>
+    /// <param name="cards">All the cards of the host</param>
+    /// <returns>A task that completes when the configuration is written</returns>
+    private async Task AssignGraphicsAsync(GraphicsCard? card, IReadOnlyList<GraphicsCard> cards)
+    {
+        GraphicsAssignment? assignment = card is null
+            ? null
+            : GraphicsAssignment.For(card, cards, card.Nvidia ? null : await this._graphics.RenderGroupAsync(card, CancellationToken.None));
+        await this._store.UpdateAsync(settings => settings with { Graphics = assignment });
+    }
+
+    /// <summary>
+    /// The tasks that put the music in place
+    /// </summary>
+    /// <returns>The tasks</returns>
+    private IEnumerable<SetupTask> MusicTasks()
+    {
+        SetupAnswers answers = this.Answers;
+        if (answers.MusicSource == MusicSource.Network)
+        {
+            NetworkShare share = answers.Share;
+            yield return new SetupTask("mountShare", share.Address, () => this._library.AddShareAsync(share, answers.ShareTest?.Test.Version, CancellationToken.None));
+            yield break;
+        }
+
+        if (answers.KeepDisks)
+        {
+            if (answers.SystemDiskMusic)
+                yield return new SetupTask("systemFolder", null, this._library.UseSystemFolderAsync);
+            foreach (string uuid in answers.Volumes)
+            {
+                yield return new SetupTask("mountVolume", uuid, async () =>
+                {
+                    Volume volume = (await this._disks.DisksAsync(CancellationToken.None)).SelectMany(disk => disk.Volumes).Single(volume => volume.Uuid == uuid);
+                    await this._library.AddVolumeAsync(volume, CancellationToken.None);
+                });
+            }
+        }
+        else
+        {
+            yield return new SetupTask("createArchive", answers.ArchiveName, async () =>
+            {
+                IReadOnlyList<Disk> disks = (await this._disks.DisksAsync(CancellationToken.None)).Where(disk => answers.ArchiveDisks.Contains(disk.Path)).ToList();
+                await this._library.CreateArchiveAsync(answers.ArchiveName, answers.ArchiveMode!, disks, CancellationToken.None);
+            });
+        }
+
+        if (answers.ExportMusic)
+        {
+            ShareCredentials credentials = new ShareCredentials(answers.ExportUser!, answers.ExportPassword!);
+            yield return new SetupTask("shareMusic", credentials.User, () => this._library.ShareAsync(credentials, CancellationToken.None));
+        }
+    }
+
+    /// <summary>
+    /// The tasks that put back in place the sources of music of a restored configuration this host has, and its share of
+    /// the music
+    /// </summary>
+    /// <returns>The tasks</returns>
+    private IEnumerable<SetupTask> RestoredMusicTasks()
+    {
+        foreach (MusicLocation location in this.Answers.RestoredMusic.Where(location => location.Kind != MusicLocationKind.SystemFolder))
+        {
+            yield return new SetupTask("reattach", location.Label ?? location.Key, async () =>
+            {
+                IReadOnlyList<Volume> volumes = (await this._disks.DisksAsync(CancellationToken.None)).SelectMany(disk => disk.Volumes).ToList();
+                IReadOnlyList<string> importable = await this._archives.ImportableAsync(CancellationToken.None);
+                if (!await this._library.ReattachAsync(location, volumes, importable, CancellationToken.None))
+                    throw new InvalidOperationException($"{location.Label ?? location.Key} is not on this appliance");
+            });
+        }
+        if (this._store.Current.MusicShareUser is string user && !this.Answers.ExportMusic)
+            yield return new SetupTask("resumeShare", user, () => this._library.ResumeSharingAsync(user, CancellationToken.None));
+    }
+
+    /// <summary>
+    /// Runs the tasks not yet done, in order, and stops at the first that fails
+    /// </summary>
+    /// <returns>A task that completes when every task is done or one failed</returns>
+    private async Task RunTasksAsync()
+    {
+        foreach (SetupTask task in this.Tasks!.Where(task => task.State != SetupTaskState.Done))
+        {
+            task.State = SetupTaskState.Running;
+            task.Error = null;
+            this.Changed?.Invoke();
+            try
+            {
+                await task.Run();
+                task.State = SetupTaskState.Done;
+            }
+            catch (Exception error)
+            {
+                task.State = SetupTaskState.Failed;
+                task.Error = error.Message;
+                this.Changed?.Invoke();
+                return;
+            }
+            this.Changed?.Invoke();
+        }
+    }
+
+    /// <summary>
+    /// The address of LuxDSP on the home network: the first IPv4 address of a connected interface of the host
+    /// </summary>
+    /// <returns>The address</returns>
+    private async Task<Uri> LuxDspAddressAsync()
+    {
+        IReadOnlyList<HostInterface> interfaces = await this._network.InterfacesAsync(CancellationToken.None);
+        IPAddress address = interfaces.Where(entry => entry.Connected).SelectMany(entry => entry.Addresses).First(entry => entry.Address.AddressFamily == AddressFamily.InterNetwork).Address;
+        return new Uri($"http://{address}:{this._options.LuxDspPort}/");
+    }
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>
+    /// The steps the answers lead through, in order
+    /// </summary>
+    public List<SetupStep> Steps =>
+    [
+        SetupStep.Name,
+        SetupStep.Network,
+        SetupStep.Start,
+        .. this.Answers.Restored is null
+            ? [SetupStep.Layout, .. this.Answers.Layout.MediaServer ? [SetupStep.Music, SetupStep.MediaServer] : Array.Empty<SetupStep>()]
+            : this.Answers.Layout.MediaServer && this.Answers.MusicMissing ? [SetupStep.Music] : Array.Empty<SetupStep>(),
+        .. this.Answers.Layout.LuxDsp ? [SetupStep.Graphics] : Array.Empty<SetupStep>(),
+        SetupStep.Summary,
+    ];
+
+    /// <summary>
+    /// The step shown
+    /// </summary>
+    public SetupStep Step { get; private set; } = SetupStep.Name;
+
+    /// <summary>
+    /// The answers so far
+    /// </summary>
+    public SetupAnswers Answers { get; } = new SetupAnswers();
+
+    /// <summary>
+    /// The last change of the network, while it runs and after
+    /// </summary>
+    public Task<IPAddress>? NetworkChange { get; private set; }
+
+    /// <summary>
+    /// The tasks of the end of the setup, once started
+    /// </summary>
+    public IReadOnlyList<SetupTask>? Tasks { get; private set; }
+
+    /// <summary>
+    /// The run of the tasks, once started
+    /// </summary>
+    public Task? Finishing { get; private set; }
+
+    #endregion
+
+    #region Events
+
+    /// <summary>
+    /// Raised when the step, the answers applied or the tasks change
+    /// </summary>
+    public event Action? Changed;
+
+    #endregion
+}
+
+/// <summary>
+/// A step of the first setup
+/// </summary>
+public enum SetupStep
+{
+    /// <summary>
+    /// The name of the appliance
+    /// </summary>
+    Name,
+
+    /// <summary>
+    /// The network
+    /// </summary>
+    Network,
+
+    /// <summary>
+    /// A new configuration or one restored from a backup
+    /// </summary>
+    Start,
+
+    /// <summary>
+    /// The layout
+    /// </summary>
+    Layout,
+
+    /// <summary>
+    /// Where the music comes from
+    /// </summary>
+    Music,
+
+    /// <summary>
+    /// The media server
+    /// </summary>
+    MediaServer,
+
+    /// <summary>
+    /// The graphics card of LuxDSP
+    /// </summary>
+    Graphics,
+
+    /// <summary>
+    /// The summary, which applies the rest
+    /// </summary>
+    Summary,
+}
+
+/// <summary>
+/// A task of the end of the first setup
+/// </summary>
+/// <param name="key">Its key among the texts</param>
+/// <param name="subject">What it acts on, shown with it</param>
+/// <param name="run">The work</param>
+public sealed class SetupTask(string key, string? subject, Func<Task> run)
+{
+    #region Properties
+
+    /// <summary>
+    /// The key of the task among the texts
+    /// </summary>
+    public string Key { get; } = key;
+
+    /// <summary>
+    /// What the task acts on
+    /// </summary>
+    public string? Subject { get; } = subject;
+
+    /// <summary>
+    /// The work
+    /// </summary>
+    public Func<Task> Run { get; } = run;
+
+    /// <summary>
+    /// Where the task is
+    /// </summary>
+    public SetupTaskState State { get; set; }
+
+    /// <summary>
+    /// Why the task failed
+    /// </summary>
+    public string? Error { get; set; }
+
+    #endregion
+}
+
+/// <summary>
+/// Where a task of the end of the setup is
+/// </summary>
+public enum SetupTaskState
+{
+    /// <summary>
+    /// Not started
+    /// </summary>
+    Pending,
+
+    /// <summary>
+    /// Running
+    /// </summary>
+    Running,
+
+    /// <summary>
+    /// Done
+    /// </summary>
+    Done,
+
+    /// <summary>
+    /// Failed
+    /// </summary>
+    Failed,
+}

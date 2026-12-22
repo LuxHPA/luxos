@@ -1,0 +1,79 @@
+using System.Text.Json;
+
+namespace LuxOs.Panel.SystemImage;
+
+/// <summary>
+/// The two system slots as the user sees them: the one the system runs from, the other one with whether it boots, and
+/// whether the next boot moves to the other one
+/// </summary>
+/// <param name="Booted">The boot name of the slot the system runs from, as <c>A</c></param>
+/// <param name="Other">The boot name of the other slot, or <see langword="null"/> when the system has one slot</param>
+/// <param name="OtherHealth">Whether the other slot boots</param>
+/// <param name="RestartPending">The next boot starts the other slot, which holds a newly installed system</param>
+public sealed record SlotOverview(string Booted, string? Other, SlotHealth OtherHealth, bool RestartPending)
+{
+    #region Public methods
+
+    /// <summary>
+    /// Reads the output of <c>rauc status --output-format=json</c>: <c>booted</c> is the boot name of the slot the system
+    /// runs from, <c>boot_primary</c> the name of the slot the next boot starts, <c>slots</c> one object per slot, keyed
+    /// by its name, with its <c>bootname</c> and its <c>boot_status</c>
+    /// </summary>
+    /// <param name="json">The output</param>
+    /// <returns>The slots</returns>
+    /// <exception cref="JsonException">The output is not the status of RAUC</exception>
+    public static SlotOverview Parse(string json)
+    {
+        using JsonDocument document = JsonDocument.Parse(json);
+        JsonElement root = document.RootElement;
+        string booted = root.GetProperty("booted").GetString() ?? throw new JsonException("RAUC names no booted slot");
+        string? primary = root.TryGetProperty("boot_primary", out JsonElement primaryElement) ? primaryElement.GetString() : null;
+
+        string? other = null;
+        SlotHealth health = SlotHealth.Unknown;
+        string? primaryBootName = null;
+        foreach (JsonProperty slot in root.GetProperty("slots").EnumerateArray().SelectMany(entry => entry.EnumerateObject()))
+        {
+            string? bootName = slot.Value.TryGetProperty("bootname", out JsonElement bootNameElement) ? bootNameElement.GetString() : null;
+            if (bootName is null)
+                continue;
+
+            if (slot.Name == primary)
+                primaryBootName = bootName;
+            if (bootName == booted)
+                continue;
+
+            other = bootName;
+            health = (slot.Value.TryGetProperty("boot_status", out JsonElement status) ? status.GetString() : null) switch
+            {
+                "good" => SlotHealth.Good,
+                "bad" => SlotHealth.Bad,
+                _ => SlotHealth.Unknown,
+            };
+        }
+        return new SlotOverview(booted, other, health, primaryBootName is not null && primaryBootName != booted);
+    }
+
+    #endregion
+}
+
+/// <summary>
+/// Whether a slot boots, as the boot loader records it
+/// </summary>
+public enum SlotHealth
+{
+    /// <summary>
+    /// The boot loader has no record of the slot
+    /// </summary>
+    Unknown,
+
+    /// <summary>
+    /// The slot boots
+    /// </summary>
+    Good,
+
+    /// <summary>
+    /// The slot does not boot, as a slot whose system failed its check or that an installation left incomplete
+    /// </summary>
+    Bad,
+}

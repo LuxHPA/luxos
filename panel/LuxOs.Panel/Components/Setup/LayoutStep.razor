@@ -1,0 +1,30 @@
+@inject ServiceCatalog Catalog
+
+@* What the appliance runs, with the services of the layout chosen *@
+<div class="card-header"><h2>@L["setup.steps.layout"]</h2></div>
+<Yard TOption="ApplianceLayout"
+      TValue="ApplianceLayout"
+      AriaLabel="@L["setup.steps.layout"]"
+      Items="ApplianceLayout.All"
+      OptionText="@(layout => L["setup.layouts." + layout.Key])"
+      @bind-Value="Wizard.Answers.Layout" />
+<dl class="data-rows">
+    <KeyValue Key="@L["setup.layout.services"]">@string.Join(" · ", Services)</KeyValue>
+</dl>
+<StepActions />
+
+@code {
+    #region Properties
+
+    /// <summary>
+    /// The names of the services of the layout chosen, the media server not yet chosen by its role
+    /// </summary>
+    private IEnumerable<string> Services =>
+    [
+        .. Wizard.Answers.Layout.MediaServer ? [L["setup.layout.mediaServer"].Value] : Array.Empty<string>(),
+        .. Wizard.Answers.Layout.LuxDsp ? [Catalog[ServiceId.LuxDsp].Name] : Array.Empty<string>(),
+        .. Wizard.Answers.Layout.Player ? [Catalog[ServiceId.LuxPlayer].Name] : Array.Empty<string>(),
+    ];
+
+    #endregion
+}

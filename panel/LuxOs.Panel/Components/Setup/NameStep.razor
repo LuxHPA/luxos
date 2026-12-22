@@ -1,0 +1,60 @@
+@* The name of the appliance, with the address it takes on the home network *@
+<div class="card-header"><h2>@L["setup.steps.name"]</h2></div>
+<form class="stack" @onsubmit="ApplyAsync">
+    <LuxTextInput Label="@L["setup.name.name"]"
+                  Name="applianceName"
+                  AutoComplete="off"
+                  MaxLength="40"
+                  Immediate
+                  Autofocus
+                  @bind-Value="Wizard.Answers.Name"
+                  Message="@(HostName is string host ? $"{host}.local" : null)" />
+</form>
+<StepActions CanAdvance="@(HostName is not null)" Busy="_applying" Advancing="_applying" OnNext="ApplyAsync" />
+
+@code {
+    #region Fields
+
+    /// <summary>
+    /// Whether the name is being applied
+    /// </summary>
+    private bool _applying;
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// Gives the host its name and opens the next step
+    /// </summary>
+    /// <returns>A task that completes when the name is applied or refused</returns>
+    private async Task ApplyAsync()
+    {
+        if (this.HostName is not string host || this._applying)
+            return;
+        this._applying = true;
+        try
+        {
+            await this.Wizard.ApplyNameAsync(host);
+        }
+        catch (Exception error)
+        {
+            await this.Toasts.ErrorAsync(L["setup.name.failed"], error.Message);
+        }
+        finally
+        {
+            this._applying = false;
+        }
+    }
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>
+    /// The host name of the name typed
+    /// </summary>
+    private string? HostName => ApplianceName.HostName(this.Wizard.Answers.Name);
+
+    #endregion
+}

@@ -1,0 +1,121 @@
+@page "/alerts"
+@using LuxOs.Panel.Alerts
+@using LuxOs.Panel.Catalog
+@implements IDisposable
+@inject AlertBoard Board
+@inject ServiceCatalog Catalog
+
+@* The faults of the system and the outcomes of the updates, the most recent first; an outcome can be dismissed *@
+<PageHeader Title="@L["titles.alerts"]" DocumentTitle="@L["titles.alerts"]" />
+
+@if (_alerts is null)
+{
+    <LoadingThread />
+}
+else if (_alerts.Count == 0)
+{
+    <EmptyState Title="@L["alerts.none"]" />
+}
+else
+{
+    <ul class="list card">
+        @foreach (Alert alert in _alerts)
+        {
+            <li @key="alert.Id" class="list-row alert-row">
+                <Node Tone="@Tone(alert.Severity)" Filled />
+                <div class="list-text">
+                    <span class="alert-text">@L["alerts.codes." + Camel(alert.Code), Values(alert)]</span>
+                    <span class="list-supporting">@alert.Time.ToLocalTime().ToString("g", System.Globalization.CultureInfo.CurrentCulture)</span>
+                </div>
+                @if (alert.Dismissible)
+                {
+                    <IconButton Icon="LuxIcons.Clear" Label="@L["alerts.dismiss"]" OnClick="@(() => Board.Dismiss(alert.Id))" />
+                }
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    #region Fields
+
+    /// <summary>
+    /// The alerts in force, or <see langword="null"/> while they are read
+    /// </summary>
+    private IReadOnlyList<Alert>? _alerts;
+
+    #endregion
+
+    #region Public methods
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        this.Board.Changed -= this.Reload;
+    }
+
+    #endregion
+
+    #region Protected methods
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        this.Board.Changed += this.Reload;
+        this._alerts = await this.Board.ReadAsync(CancellationToken.None);
+    }
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// The colour of a severity
+    /// </summary>
+    /// <param name="severity">The severity</param>
+    /// <returns>The colour</returns>
+    private static LuxTone Tone(AlertSeverity severity) => severity switch
+    {
+        AlertSeverity.Success => LuxTone.Good,
+        _ => LuxTone.Error,
+    };
+
+    /// <summary>
+    /// The values of the text of an alert, with the service of an update by its name in the language of the page
+    /// </summary>
+    /// <param name="alert">The alert</param>
+    /// <returns>The values</returns>
+    private object[] Values(Alert alert)
+    {
+        object[] values = alert.Values.ToArray<object>();
+        if (alert.Code is AlertCode.UpdateSucceeded or AlertCode.UpdateFailed
+            && Enum.TryParse(alert.Values[0], out ServiceId id) && Enum.IsDefined(id))
+            values[0] = L.ServiceName(this.Catalog[id]);
+        return values;
+    }
+
+    /// <summary>
+    /// The key of a code among the texts, as <c>updateSucceeded</c>
+    /// </summary>
+    /// <param name="code">The code</param>
+    /// <returns>The key</returns>
+    private static string Camel(AlertCode code)
+    {
+        string name = code.ToString();
+        return char.ToLowerInvariant(name[0]) + name[1..];
+    }
+
+    /// <summary>
+    /// Reads the alerts again after one was recorded or dismissed
+    /// </summary>
+    private void Reload()
+    {
+        _ = this.InvokeAsync(async () =>
+        {
+            this._alerts = await this.Board.ReadAsync(CancellationToken.None);
+            this.StateHasChanged();
+        });
+    }
+
+    #endregion
+}

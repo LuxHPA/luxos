@@ -1,0 +1,3 @@
+/* A row: the service and its version, the version available, then the update. */
+.update-row { gap: var(--lux-space-16); min-height: var(--lux-row-2); padding-inline-end: var(--lux-space-16); }
+.checked { margin-block-start: var(--lux-space-12); }

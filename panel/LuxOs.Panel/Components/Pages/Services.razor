@@ -1,0 +1,227 @@
+@page "/services"
+@implements IDisposable
+@inject StatsMonitor Monitor
+@inject ServiceBoard Board
+@inject ServiceOperations Operations
+@inject ServiceCatalog Catalog
+@inject Toasts Toasts
+@inject NavigationManager Navigation
+
+@* The services of the catalog, each with its state, its version, its use and its address, installed and uninstalled after a confirmation *@
+<PageHeader Title="@L["titles.services"]" DocumentTitle="@L["titles.services"]" />
+
+@if (Board.DockerProblem is string problem)
+{
+    <p class="field-error" role="alert">@L["services.dockerUnreachable", problem]</p>
+}
+<div class="card-grid">
+    @foreach (ServiceStatus status in Board.Statuses)
+    {
+        CatalogEntry entry = status.Entry;
+        ServiceUsage? usage = Monitor.Services.GetValueOrDefault(entry.Id);
+        bool running = Operations.Running?.Service == entry.Id;
+        <section @key="entry.Id" class="card service" aria-labelledby="@($"service-{entry.Id}")">
+            <div class="card-header">
+                <h2 id="@($"service-{entry.Id}")">@L.ServiceName(entry)</h2>
+                <ServiceStateTag State="status.State" />
+            </div>
+            <dl class="data-rows">
+                <KeyValue Key="@L["services.version"]">@(status.Version ?? "—")</KeyValue>
+                @if (status.State == ServiceState.Running)
+                {
+                    <KeyValue Key="@L["status.cpu"]">@(usage?.CpuPercent is double cpu ? Quantities.Percent(cpu) : "—")</KeyValue>
+                    <KeyValue Key="@L["status.memory"]">@(usage?.MemoryBytes is long bytes ? Quantities.Bytes(bytes) : "—")</KeyValue>
+                }
+                @if (status.Installed && entry.WebPort is int port)
+                {
+                    string address = $"http://{new Uri(Navigation.BaseUri).Host}:{port}/";
+                    <KeyValue Key="@L["services.address"]"><a href="@address" target="_blank" rel="noopener">@address</a></KeyValue>
+                }
+            </dl>
+            @if (status.State == ServiceState.NotInstalled || (status.Installed && entry.Removable))
+            {
+                <div class="actions service-actions">
+                    @if (status.State == ServiceState.NotInstalled)
+                    {
+                        <LuxButton Appearance="LuxButtonAppearance.Primary"
+                                   Disabled="@(Operations.Running is not null || Blocked(entry))"
+                                   Loading="running"
+                                   LoadingLabel="@L["services.installing"]"
+                                   OnClick="@(() => AskInstallAsync(entry))">@L["services.install"]</LuxButton>
+                    }
+                    else
+                    {
+                        <LuxButton Appearance="LuxButtonAppearance.GhostDanger"
+                                   Disabled="@(Operations.Running is not null)"
+                                   Loading="running"
+                                   LoadingLabel="@L["services.uninstalling"]"
+                                   OnClick="@(() => AskUninstallAsync(entry))">@L["services.uninstall"]</LuxButton>
+                    }
+                </div>
+            }
+        </section>
+    }
+</div>
+
+<ConfirmDialog @ref="_installDialog"
+               Title="@L["services.installTitle", _chosen?.Name ?? string.Empty]"
+               CancelLabel="@L["common.cancel"]"
+               ConfirmLabel="@L["services.install"]"
+               Loading="@(Operations.Running is not null)"
+               LoadingLabel="@L["services.installing"]"
+               Confirmed="InstallAsync" />
+<ConfirmDialog @ref="_uninstallDialog"
+               Title="@L["services.uninstallTitle", _chosen?.Name ?? string.Empty]"
+               CancelLabel="@L["common.cancel"]"
+               ConfirmLabel="@L["services.uninstall"]"
+               Danger
+               Loading="@(Operations.Running is not null)"
+               LoadingLabel="@L["services.uninstalling"]"
+               Confirmed="UninstallAsync">
+    @if (_chosen?.Id != ServiceId.LuxPlayer)
+    {
+        <LuxCheckbox Label="@L["services.deleteData"]" @bind-Value="_deleteData" />
+    }
+</ConfirmDialog>
+
+@code {
+    #region Fields
+
+    /// <summary>
+    /// The confirmation of an installation
+    /// </summary>
+    private ConfirmDialog? _installDialog;
+
+    /// <summary>
+    /// The confirmation of an uninstallation
+    /// </summary>
+    private ConfirmDialog? _uninstallDialog;
+
+    /// <summary>
+    /// The service of the open confirmation
+    /// </summary>
+    private CatalogEntry? _chosen;
+
+    /// <summary>
+    /// Whether the uninstallation deletes the data too
+    /// </summary>
+    private bool _deleteData;
+
+    /// <summary>
+    /// The watch of the statistics while the page is open
+    /// </summary>
+    private IDisposable? _watch;
+
+    #endregion
+
+    #region Public methods
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        this.Monitor.Updated -= this.Refresh;
+        this.Operations.Changed -= this.Refresh;
+        this._watch?.Dispose();
+    }
+
+    #endregion
+
+    #region Protected methods
+
+    /// <inheritdoc />
+    protected override void OnInitialized()
+    {
+        this.Monitor.Updated += this.Refresh;
+        this.Operations.Changed += this.Refresh;
+        this._watch = this.Monitor.Watch();
+    }
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// Whether another installed service stops <paramref name="entry"/> from being installed
+    /// </summary>
+    /// <param name="entry">The service</param>
+    /// <returns>Whether it is blocked</returns>
+    private bool Blocked(CatalogEntry entry) =>
+        this.Catalog.Blocker(entry.Id, this.Board.Statuses.Where(status => status.Installed).Select(status => status.Entry.Id)) is not null;
+
+    /// <summary>
+    /// Opens the confirmation of the installation of a service
+    /// </summary>
+    /// <param name="entry">The service</param>
+    /// <returns>A task that completes when the confirmation is open</returns>
+    private async Task AskInstallAsync(CatalogEntry entry)
+    {
+        this._chosen = entry;
+        await this._installDialog!.ShowAsync();
+    }
+
+    /// <summary>
+    /// Opens the confirmation of the uninstallation of a service, with its data kept
+    /// </summary>
+    /// <param name="entry">The service</param>
+    /// <returns>A task that completes when the confirmation is open</returns>
+    private async Task AskUninstallAsync(CatalogEntry entry)
+    {
+        this._chosen = entry;
+        this._deleteData = false;
+        await this._uninstallDialog!.ShowAsync();
+    }
+
+    /// <summary>
+    /// Installs the chosen service
+    /// </summary>
+    /// <returns>A task that completes when the installation ended</returns>
+    private async Task InstallAsync()
+    {
+        CatalogEntry entry = this._chosen!;
+        await this.RunAsync(this._installDialog!, () => this.Operations.InstallAsync(entry.Id), L["services.installed", L.ServiceName(entry)], L["services.installFailed", L.ServiceName(entry)]);
+    }
+
+    /// <summary>
+    /// Uninstalls the chosen service
+    /// </summary>
+    /// <returns>A task that completes when the uninstallation ended</returns>
+    private async Task UninstallAsync()
+    {
+        CatalogEntry entry = this._chosen!;
+        bool deleteData = this._deleteData;
+        await this.RunAsync(this._uninstallDialog!, () => this.Operations.UninstallAsync(entry.Id, deleteData), L["services.uninstalled", L.ServiceName(entry)], L["services.uninstallFailed", L.ServiceName(entry)]);
+    }
+
+    /// <summary>
+    /// Runs an operation from its confirmation, closes the confirmation and shows the outcome
+    /// </summary>
+    /// <param name="dialog">The confirmation</param>
+    /// <param name="operation">The operation</param>
+    /// <param name="success">The outcome when it succeeds</param>
+    /// <param name="failure">The outcome when it fails</param>
+    /// <returns>A task that completes when the outcome is shown</returns>
+    private async Task RunAsync(ConfirmDialog dialog, Func<Task> operation, string success, string failure)
+    {
+        try
+        {
+            await operation();
+            await dialog.HideAsync();
+            await this.Toasts.SuccessAsync(success);
+        }
+        catch (Exception error)
+        {
+            await dialog.HideAsync();
+            await this.Toasts.ErrorAsync(failure, error.Message);
+        }
+    }
+
+    /// <summary>
+    /// Draws the page again after a reading or an operation
+    /// </summary>
+    private void Refresh()
+    {
+        _ = this.InvokeAsync(this.StateHasChanged);
+    }
+
+    #endregion
+}

@@ -1,0 +1,114 @@
+@implements IDisposable
+@using LuxOs.Panel.Setup
+@inject ApplianceStore Store
+@inject NavigationManager Navigation
+
+@*
+    The shell: the L frame, with the destinations once the first setup is complete and the command of the theme, then the
+    current page. Until the first setup is complete every address leads to it, and afterwards it leads to the status
+*@
+<LFrame NavigationLabel="@L["shell.navigation"]" Destinations="@(Store.Current.SetupComplete ? Destinations : null)" Commands="@Commands">
+    @if (_admitted)
+    {
+        @Body
+    }
+</LFrame>
+
+@code {
+    #region Constants
+
+    /// <summary>
+    /// The address of the first setup
+    /// </summary>
+    private const string SetupAddress = "setup";
+
+    #endregion
+
+    #region Fields
+
+    /// <summary>
+    /// Whether the page of the address is the one to show
+    /// </summary>
+    private bool _admitted;
+
+    #endregion
+
+    #region Public methods
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        this.Store.Changed -= this.Refresh;
+    }
+
+    #endregion
+
+    #region Protected methods
+
+    /// <inheritdoc />
+    protected override void OnInitialized()
+    {
+        this.Store.Changed += this.Refresh;
+    }
+
+    /// <inheritdoc />
+    protected override void OnParametersSet()
+    {
+        this.Admit();
+    }
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// Shows the page of the address, or leads to the setup while it is not complete and away from it once it is
+    /// </summary>
+    private void Admit()
+    {
+        bool onSetup = this.Navigation.ToBaseRelativePath(this.Navigation.Uri).Split('?', '#')[0] == SetupAddress;
+        bool complete = this.Store.Current.SetupComplete;
+        this._admitted = onSetup != complete;
+        if (!this._admitted)
+            this.Navigation.NavigateTo(complete ? string.Empty : SetupAddress, replace: true);
+    }
+
+    /// <summary>
+    /// Draws the shell again after the configuration of the appliance changed
+    /// </summary>
+    private void Refresh()
+    {
+        _ = this.InvokeAsync(this.StateHasChanged);
+    }
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>
+    /// The current page
+    /// </summary>
+    [Parameter]
+    public RenderFragment? Body { get; set; }
+
+    /// <summary>
+    /// The destinations of the navigation, in the order shown
+    /// </summary>
+    private RenderFragment Destinations => @<text>
+        <NavItem Href="" Match="NavLinkMatch.All" Label="@L["titles.status"]" Icon="LuxIcons.Diagnostics" />
+        <NavItem Href="services" Label="@L["titles.services"]" Icon="LuxIcons.Services" />
+        <NavItem Href="updates" Label="@L["titles.updates"]" Icon="LuxIcons.Download" />
+        <NavItem Href="storage" Label="@L["titles.storage"]" Icon="LuxIcons.Folder" />
+        <NavItem Href="remote" Label="@L["titles.remote"]" Icon="LuxIcons.OpensOutside" />
+        <NavItem Href="backup" Label="@L["titles.backup"]" Icon="LuxIcons.Save" />
+        <NavItem Href="alerts" Label="@L["titles.alerts"]" Icon="LuxIcons.Warning" />
+        <NavItem Href="ssh" Label="@L["titles.ssh"]" Icon="LuxIcons.Unlock" />
+    </text>;
+
+    /// <summary>
+    /// The commands at the bottom of the stem
+    /// </summary>
+    private static RenderFragment Commands => @<StemCommands />;
+
+    #endregion
+}

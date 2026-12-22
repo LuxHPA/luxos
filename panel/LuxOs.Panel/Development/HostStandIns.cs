@@ -1,0 +1,223 @@
+using System.Net;
+using LuxOs.Panel.Configuration;
+using LuxOs.Panel.Graphics;
+using LuxOs.Panel.HostSystem;
+using LuxOs.Panel.Network;
+using LuxOs.Panel.Releases;
+using LuxOs.Panel.Storage;
+using LuxOs.Panel.SystemImage;
+using Microsoft.Extensions.Options;
+
+namespace LuxOs.Panel.Development;
+
+/// <summary>
+/// Stand-ins of the host for a development run on a system that is not the appliance: a sample host with two network
+/// interfaces, four disks, two graphics cards and Lux OS in two slots, whose changes take a moment and change nothing.
+/// A release build does not contain them
+/// </summary>
+public static class HostStandIns
+{
+    #region Public methods
+
+    /// <summary>
+    /// Registers the stand-ins in place of the host
+    /// </summary>
+    /// <param name="services">The services of the panel</param>
+    public static void Add(IServiceCollection services)
+    {
+        services.AddSingleton<INetworkSettings, SampleNetwork>();
+        services.AddSingleton<IHostIdentity, SampleIdentity>();
+        services.AddSingleton<IDiskInventory, SampleDisks>();
+        services.AddSingleton<IMusicStorage, SampleStorage>();
+        services.AddSingleton<IGraphicsCards, SampleGraphics>();
+        services.AddSingleton<ISystemImage, SampleSystemImage>();
+        services.AddSingleton<ISystemReleases, SampleSystemReleases>();
+        StorageStandIns.Add(services);
+    }
+
+    #endregion
+
+    #region Nested types
+
+    /// <summary>
+    /// A cable connected by DHCP and a Wi-Fi interface not connected
+    /// </summary>
+    private sealed class SampleNetwork : INetworkSettings
+    {
+        /// <inheritdoc />
+        public Task<IReadOnlyList<HostInterface>> InterfacesAsync(CancellationToken cancellation) => Task.FromResult<IReadOnlyList<HostInterface>>(
+        [
+            new HostInterface("enp3s0", NetworkKind.Ethernet, true, Addressing.Automatic, [new InterfaceAddress(IPAddress.Parse("192.168.1.50"), 24)], IPAddress.Parse("192.168.1.1"), [IPAddress.Parse("192.168.1.1")], null),
+            new HostInterface("wlp2s0", NetworkKind.WiFi, false, null, [], null, [], null),
+        ]);
+
+        /// <inheritdoc />
+        public async Task<IReadOnlyList<WifiNetwork>> ScanAsync(string interfaceName, CancellationToken cancellation)
+        {
+            await Task.Delay(1500, cancellation);
+            return [new WifiNetwork("Casa", 82, WifiSecurity.Wpa), new WifiNetwork("Casa-5G", 64, WifiSecurity.Wpa3), new WifiNetwork("Ospiti", 41, WifiSecurity.Open)];
+        }
+
+        /// <inheritdoc />
+        public async Task<IPAddress> ApplyAsync(NetworkChange change, CancellationToken cancellation)
+        {
+            await Task.Delay(2000, cancellation);
+            return change.Static?.Address.Address ?? IPAddress.Parse("192.168.1.57");
+        }
+    }
+
+    /// <summary>
+    /// A name and a time zone that go nowhere
+    /// </summary>
+    private sealed class SampleIdentity : IHostIdentity
+    {
+        /// <inheritdoc />
+        public Task SetHostNameAsync(string hostName, CancellationToken cancellation) => Task.Delay(500, cancellation);
+
+        /// <inheritdoc />
+        public Task SetTimeZoneAsync(string timeZone, CancellationToken cancellation) => Task.Delay(500, cancellation);
+    }
+
+    /// <summary>
+    /// A disk with music on ext4, two empty disks, a USB disk on exFAT, the disks of two archives and the system disk
+    /// </summary>
+    private sealed class SampleDisks : IDiskInventory
+    {
+        /// <summary>
+        /// A terabyte, as disks count it
+        /// </summary>
+        private const long Terabyte = 1_000_000_000_000;
+
+        /// <inheritdoc />
+        public async Task<IReadOnlyList<Disk>> DisksAsync(CancellationToken cancellation) =>
+            (await this.AllDisksAsync(cancellation)).Where(disk => !disk.System).ToList();
+
+        /// <inheritdoc />
+        public Task<IReadOnlyList<Disk>> AllDisksAsync(CancellationToken cancellation) => Task.FromResult<IReadOnlyList<Disk>>(
+        [
+            new Disk("/dev/nvme0n1", "/dev/disk/by-id/nvme-Samsung_SSD_980_500GB_S64DNX0R", "Samsung SSD 980 500GB", "S64DNX0R", Terabyte / 2, false, [], true),
+            new Disk("/dev/sda", "/dev/disk/by-id/ata-WDC_WD20EFRX-68EUZN0_WD-WCC4M1", "WDC WD20EFRX-68EUZN0", "WD-WCC4M1", 2 * Terabyte, false, [new Volume("/dev/sda1", "ext4", "Music", "5f1c2a9e-8b0d-4d0e-9a51-0c6f7d2e1a11", 2 * Terabyte)]),
+            new Disk("/dev/sdb", "/dev/disk/by-id/ata-WDC_WD40EFPX-68C6CN0_WD-WX12", "WDC WD40EFPX-68C6CN0", "WD-WX12", 4 * Terabyte, false, []),
+            new Disk("/dev/sdc", "/dev/disk/by-id/ata-WDC_WD40EFPX-68C6CN0_WD-WX34", "WDC WD40EFPX-68C6CN0", "WD-WX34", 4 * Terabyte, false, []),
+            new Disk("/dev/sdd", "/dev/disk/by-id/usb-Samsung_Portable_SSD_T7_S5SX", "Samsung Portable SSD T7", "S5SX", 1 * Terabyte, true, [new Volume("/dev/sdd1", "exfat", "Archivio", "6A3B-1F20", 1 * Terabyte)]),
+            .. StorageStandIns.ArchiveDisks,
+        ]);
+    }
+
+    /// <summary>
+    /// Storage that takes a moment and changes nothing; every share answers on SMB 3.1.1
+    /// </summary>
+    private sealed class SampleStorage : IMusicStorage
+    {
+        /// <inheritdoc />
+        public Task MountAsync(MusicMount mount, ShareCredentials? credentials, CancellationToken cancellation) => Task.Delay(1000, cancellation);
+
+        /// <inheritdoc />
+        public Task CreateArchiveAsync(string name, ArchiveMode mode, IReadOnlyList<Disk> disks, CancellationToken cancellation) => Task.Delay(2000, cancellation);
+
+        /// <inheritdoc />
+        public async Task<ShareTest> TestShareAsync(NetworkShare share, CancellationToken cancellation)
+        {
+            await Task.Delay(1500, cancellation);
+            return new ShareTest(true, share.Protocol == ShareProtocol.Smb ? "3.1.1" : null, null);
+        }
+
+        /// <inheritdoc />
+        public Task ShareMusicAsync(ShareCredentials credentials, CancellationToken cancellation) => Task.Delay(1000, cancellation);
+
+        /// <inheritdoc />
+        public Task ResumeSharingAsync(string user, CancellationToken cancellation) => Task.Delay(1000, cancellation);
+
+        /// <inheritdoc />
+        public Task StopSharingAsync(CancellationToken cancellation) => Task.Delay(500, cancellation);
+
+        /// <inheritdoc />
+        public Task UnmountAsync(string unit, CancellationToken cancellation) => Task.Delay(500, cancellation);
+    }
+
+    /// <summary>
+    /// The graphics of an Intel processor and an NVIDIA card
+    /// </summary>
+    private sealed class SampleGraphics : IGraphicsCards
+    {
+        /// <inheritdoc />
+        public Task<IReadOnlyList<GraphicsCard>> CardsAsync(CancellationToken cancellation) => Task.FromResult<IReadOnlyList<GraphicsCard>>(
+        [
+            new GraphicsCard("0000:00:02.0", GraphicsCard.IntelVendor, 0x4680, "Intel AlderLake-S GT1", "/dev/dri/renderD128", null),
+            new GraphicsCard("0000:01:00.0", GraphicsCard.NvidiaVendor, 0x2504, "NVIDIA GeForce RTX 3060", "/dev/dri/renderD129", null),
+        ]);
+
+        /// <inheritdoc />
+        public Task<int> RenderGroupAsync(GraphicsCard card, CancellationToken cancellation) => Task.FromResult(993);
+    }
+
+
+    /// <summary>
+    /// Lux OS 0.3.0 from slot A, with slot B good; an installation reports the steps of RAUC over a few seconds, after
+    /// which the next boot starts slot B
+    /// </summary>
+    private sealed class SampleSystemImage : ISystemImage
+    {
+        /// <summary>
+        /// The steps of an installation, as <c>rauc install</c> prints them
+        /// </summary>
+        private static readonly string[] s_steps =
+        [
+            "installing", "  0% Installing", "  0% Determining slot states", " 20% Determining slot states done.",
+            " 20% Checking bundle", " 20% Verifying signature", " 40% Verifying signature done.", " 40% Checking bundle done.",
+            " 40% Checking manifest contents", " 60% Checking manifest contents done.", " 60% Determining target install group",
+            " 80% Determining target install group done.", " 80% Updating slots", " 80% Checking slot system.1",
+            " 85% Checking slot system.1 done.", " 85% Copying image to system.1", " 99% Copying image to system.1 done.",
+            " 99% Updating slots done.", "100% Installing done.", "idle",
+        ];
+
+        /// <summary>
+        /// Whether slot B holds a new system
+        /// </summary>
+        private bool _installed;
+
+        /// <inheritdoc />
+        public Task<SemanticVersion?> InstalledVersionAsync(CancellationToken cancellation) =>
+            Task.FromResult(OsRelease.ImageVersion("NAME=\"Lux OS\"\nID=luxos\nIMAGE_ID=luxos\nIMAGE_VERSION=0.3.0\n"));
+
+        /// <inheritdoc />
+        public Task<SlotOverview> SlotsAsync(CancellationToken cancellation) => Task.FromResult(SlotOverview.Parse(
+            $$$"""
+            {"compatible":"luxos-x86-64","variant":null,"system_version":null,"booted":"A","boot_primary":"{{{(this._installed ? "system.1" : "system.0")}}}","slots":[{"system.1":{"class":"system","device":"/dev/disk/by-partuuid/b","type":"raw","bootname":"B","state":"inactive","parent":null,"mountpoint":null,"boot_status":"good"}},{"system.0":{"class":"system","device":"/dev/disk/by-partuuid/a","type":"raw","bootname":"A","state":"booted","parent":null,"mountpoint":null,"boot_status":"good"}}]}
+            """));
+
+        /// <inheritdoc />
+        public async Task InstallAsync(string bundle, Action<int> progress, CancellationToken cancellation)
+        {
+            foreach (string line in s_steps)
+            {
+                await Task.Delay(400, cancellation);
+                if (RaucInstallOutput.TryProgress(line, out int percent))
+                    progress(percent);
+            }
+            this._installed = true;
+        }
+
+        /// <inheritdoc />
+        public Task RebootAsync(CancellationToken cancellation) => Task.Delay(500, cancellation);
+    }
+
+    /// <summary>
+    /// The latest release of LuxPlayer in place of one of Lux OS, with the LuxPlayer archive of this system as its bundle:
+    /// a real download, resumable and checked against real checksums
+    /// </summary>
+    /// <param name="github">The releases on GitHub</param>
+    /// <param name="options">The settings of the panel, with the LuxPlayer archive of this system</param>
+    private sealed class SampleSystemReleases(GitHubReleases github, IOptions<PanelOptions> options) : ISystemReleases
+    {
+        /// <inheritdoc />
+        public async Task<SystemRelease?> LatestAsync(CancellationToken cancellation)
+        {
+            GitHubRelease? latest = (await github.ListAsync("luxplayer", cancellation)).MaxBy(release => release.Version);
+            string asset = options.Value.LuxPlayerAsset;
+            return latest is null ? null : new SystemRelease(latest.Version, asset, latest.Assets[asset], latest.Assets[LuxReleases.ChecksumsAsset]);
+        }
+    }
+
+    #endregion
+}

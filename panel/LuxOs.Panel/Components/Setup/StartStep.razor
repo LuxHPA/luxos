@@ -1,0 +1,233 @@
+@using LuxOs.Panel.Backup
+@using LuxOs.Panel.Components.Backup
+@using LuxOs.Panel.Storage
+@inject BackupRestore Restore
+@inject IDiskInventory DiskInventory
+
+@*
+    A new configuration, or one restored from a backup: the destination where the backups are, the backups found there,
+    the newest first, and the restore of the one chosen
+*@
+<div class="card-header"><h2>@L["setup.steps.start"]</h2></div>
+@if (Wizard.Answers.Restored is BackupManifest restored)
+{
+    <dl class="data-rows">
+        <KeyValue Key="@L["setup.start.restored"]" Mono>@restored.HostName</KeyValue>
+        <KeyValue Key="@L["backup.created"]">@Quantities.Time(restored.Created)</KeyValue>
+        <KeyValue Key="@L["backup.version"]" Mono>@restored.Version</KeyValue>
+    </dl>
+    <StepActions />
+}
+else
+{
+    <Yard TOption="bool"
+          TValue="bool"
+          AriaLabel="@L["setup.steps.start"]"
+          Items="s_choices"
+          OptionText="@(restore => L[restore ? "setup.start.restore" : "setup.start.new"])"
+          Value="Wizard.Answers.Restore"
+          ValueChanged="ChooseAsync"
+          Disabled="Busy" />
+    @if (Wizard.Answers.Restore)
+    {
+        <LuxDivider />
+        @if (_disks is null)
+        {
+            <LoadingThread />
+        }
+        else
+        {
+            <BackupDestinationForm @bind-Value="_destination" Disks="_disks" Archives="_archives" Disabled="Busy" />
+            <div class="actions step-actions">
+                <LuxButton Disabled="@(!_destination.Complete || Busy)" Loading="_searching" LoadingLabel="@L["setup.start.searching"]" OnClick="SearchAsync">@L["setup.start.search"]</LuxButton>
+            </div>
+            @if (_error is string error)
+            {
+                <p class="field-error" role="alert">@error</p>
+            }
+            @if (_backups is not null && _searched == _destination)
+            {
+                @if (_backups.Count == 0)
+                {
+                    <EmptyState Title="@L["setup.start.noBackups"]" />
+                }
+                else
+                {
+                    <div class="form-grid">
+                        <LuxSelect TOption="BackupFile"
+                                   TValue="BackupFile"
+                                   Label="@L["setup.start.backup"]"
+                                   Items="_backups"
+                                   OptionText="@(file => $"{file.HostName} · {Quantities.Time(file.Created)} · {Quantities.Bytes(file.SizeBytes)}")"
+                                   @bind-Value="_chosen"
+                                   Disabled="Busy" />
+                    </div>
+                }
+            }
+        }
+    }
+    <StepActions CanAdvance="@(!Wizard.Answers.Restore || _chosen is not null)" Busy="_searching" Advancing="_restoring" OnNext="NextAsync" />
+}
+
+@code {
+    #region Static fields
+
+    /// <summary>
+    /// The choices: new, then restored
+    /// </summary>
+    private static readonly bool[] s_choices = [false, true];
+
+    #endregion
+
+    #region Fields
+
+    /// <summary>
+    /// The disks of the appliance, or <see langword="null"/> while they are read
+    /// </summary>
+    private IReadOnlyList<Disk>? _disks;
+
+    /// <summary>
+    /// The ZFS archives that can hold backups
+    /// </summary>
+    private IReadOnlyList<string> _archives = [];
+
+    /// <summary>
+    /// Where the backups are
+    /// </summary>
+    private BackupDestination _destination = new BackupDestination(BackupDestinationKind.Share, ShareProtocol.Smb);
+
+    /// <summary>
+    /// The destination the backups shown were found at
+    /// </summary>
+    private BackupDestination? _searched;
+
+    /// <summary>
+    /// The backups found, or <see langword="null"/> before a search
+    /// </summary>
+    private IReadOnlyList<BackupFile>? _backups;
+
+    /// <summary>
+    /// The backup chosen
+    /// </summary>
+    private BackupFile? _chosen;
+
+    /// <summary>
+    /// Why the search or the restore failed
+    /// </summary>
+    private string? _error;
+
+    /// <summary>
+    /// Whether the backups are looked for
+    /// </summary>
+    private bool _searching;
+
+    /// <summary>
+    /// Whether the chosen backup is restored
+    /// </summary>
+    private bool _restoring;
+
+    #endregion
+
+    #region Protected methods
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        if (this.Wizard.Answers.Restore && this.Wizard.Answers.Restored is null)
+            await this.ReadDisksAsync();
+    }
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// Chooses a new or a restored configuration, and reads the disks and archives for a restored one
+    /// </summary>
+    /// <param name="restore">Whether the configuration is restored</param>
+    /// <returns>A task that completes when the disks are read</returns>
+    private async Task ChooseAsync(bool restore)
+    {
+        this.Wizard.Answers.Restore = restore;
+        if (restore && this._disks is null)
+            await this.ReadDisksAsync();
+    }
+
+    /// <summary>
+    /// Reads the disks and the ZFS archives
+    /// </summary>
+    /// <returns>A task that completes when they are read</returns>
+    private async Task ReadDisksAsync()
+    {
+        this._disks = await this.DiskInventory.DisksAsync(CancellationToken.None);
+        this._archives = await this.Restore.ArchivesAsync(CancellationToken.None);
+    }
+
+    /// <summary>
+    /// Looks for the backups at the destination
+    /// </summary>
+    /// <returns>A task that completes when they are shown</returns>
+    private async Task SearchAsync()
+    {
+        this._searching = true;
+        this._error = null;
+        this._chosen = null;
+        try
+        {
+            this._backups = await this.Restore.FindAsync(this._destination, CancellationToken.None);
+            this._searched = this._destination;
+        }
+        catch (Exception error)
+        {
+            this._backups = null;
+            this._error = error.Message;
+        }
+        finally
+        {
+            this._searching = false;
+        }
+    }
+
+    /// <summary>
+    /// Opens the next step: at once for a new configuration, after the restore of the chosen backup otherwise
+    /// </summary>
+    /// <returns>A task that completes when the next step is open or the restore failed</returns>
+    private async Task NextAsync()
+    {
+        if (!this.Wizard.Answers.Restore)
+        {
+            this.Wizard.Next();
+            return;
+        }
+
+        this._restoring = true;
+        this._error = null;
+        try
+        {
+            await this.Wizard.RestoreAsync(this._searched!, this._chosen!);
+        }
+        catch (BackupTooNewException tooNew)
+        {
+            this._error = L["setup.start.tooNew", tooNew.Version];
+        }
+        catch (Exception error)
+        {
+            this._error = error.Message;
+        }
+        finally
+        {
+            this._restoring = false;
+        }
+    }
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>
+    /// Whether the step runs something
+    /// </summary>
+    private bool Busy => this._searching || this._restoring;
+
+    #endregion
+}

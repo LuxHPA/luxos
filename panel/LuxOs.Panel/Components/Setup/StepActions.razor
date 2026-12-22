@@ -1,0 +1,58 @@
+@* The commands at the bottom of a step: back to the previous step, except on the first, and on to the next *@
+<div class="wizard-actions">
+    @if (Wizard.Steps.IndexOf(Wizard.Step) > 0)
+    {
+        <LuxButton Disabled="Busy" OnClick="@(() => Wizard.Back())">@L["setup.back"]</LuxButton>
+    }
+    <LuxButton Appearance="LuxButtonAppearance.Primary"
+               Disabled="@(!CanAdvance || Busy)"
+               Loading="Advancing"
+               LoadingLabel="@L["setup.applying"]"
+               OnClick="NextAsync">@L["setup.next"]</LuxButton>
+</div>
+
+@code {
+    #region Private methods
+
+    /// <summary>
+    /// Opens the next step, through the step when it applies something first
+    /// </summary>
+    /// <returns>A task that completes when the next step is open</returns>
+    private async Task NextAsync()
+    {
+        if (this.OnNext.HasDelegate)
+            await this.OnNext.InvokeAsync();
+        else
+            this.Wizard.Next();
+    }
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>
+    /// Whether the answers of the step let the setup go on
+    /// </summary>
+    [Parameter]
+    public bool CanAdvance { get; set; } = true;
+
+    /// <summary>
+    /// Whether the step runs something, which holds both commands
+    /// </summary>
+    [Parameter]
+    public bool Busy { get; set; }
+
+    /// <summary>
+    /// Whether the step applies its answers on its way to the next one
+    /// </summary>
+    [Parameter]
+    public bool Advancing { get; set; }
+
+    /// <summary>
+    /// What the step does in place of opening the next one, which it opens itself
+    /// </summary>
+    [Parameter]
+    public EventCallback OnNext { get; set; }
+
+    #endregion
+}

@@ -1,0 +1,81 @@
+namespace LuxOs.Panel.Configuration;
+
+/// <summary>
+/// The settings of the panel, from the <c>Panel</c> section of the configuration. The panel sees the host paths at the
+/// same place as the host, so a path it writes is the path it hands to the containers it creates
+/// </summary>
+public sealed class PanelOptions
+{
+    #region Constants
+
+    /// <summary>
+    /// The section of the configuration that holds the settings
+    /// </summary>
+    public const string Section = "Panel";
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>
+    /// The folder of the persistent data: one folder per service, the native player included
+    /// </summary>
+    public string DataRoot { get; set; } = "/var/lib/lux";
+
+    /// <summary>
+    /// The folder of the music, mounted in the media servers
+    /// </summary>
+    public string MusicPath { get; set; } = "/srv/music";
+
+    /// <summary>
+    /// The address of the Docker Engine API
+    /// </summary>
+    public string DockerEndpoint { get; set; } = "unix:///var/run/docker.sock";
+
+    /// <summary>
+    /// The name of the container the panel runs in
+    /// </summary>
+    public string PanelContainer { get; set; } = "luxos-panel";
+
+    /// <summary>
+    /// The image repository of the panel
+    /// </summary>
+    public string PanelImage { get; set; } = "ghcr.io/luxhpa/luxos-panel";
+
+    /// <summary>
+    /// The archive of LuxPlayer in its releases
+    /// </summary>
+    public string LuxPlayerAsset { get; set; } = "luxplayer-linux-x64.tar.gz";
+
+    /// <summary>
+    /// The systemd unit of LuxPlayer
+    /// </summary>
+    public string LuxPlayerUnit { get; set; } = "luxplayer.service";
+
+    /// <summary>
+    /// The time zone handed to the media servers, by its IANA name
+    /// </summary>
+    public string TimeZone { get; set; } = TimeZoneInfo.Local.Id;
+
+    /// <summary>
+    /// The folder of the host where the panel writes the systemd units of the music mounts
+    /// </summary>
+    public string SystemdUnitFolder { get; set; } = "/etc/systemd/system";
+
+    /// <summary>
+    /// The configuration file of Samba on the host
+    /// </summary>
+    public string SambaConfig { get; set; } = "/etc/samba/smb.conf";
+
+    /// <summary>
+    /// The port of LuxDSP on the host
+    /// </summary>
+    public int LuxDspPort { get; set; } = 8790;
+
+    /// <summary>
+    /// The seconds between two readings of the statistics
+    /// </summary>
+    public int StatsIntervalSeconds { get; set; } = 3;
+
+    #endregion
+}

@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <AssemblyName>luxos-panel</AssemblyName>
+    <RootNamespace>LuxOs.Panel</RootNamespace>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Docker.DotNet.Enhanced" Version="4.6.0" />
+    <PackageReference Include="Tmds.DBus.Protocol" Version="0.95.2" />
+    <PackageReference Include="ZstdSharp.Port" Version="0.8.7" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\luxdesign\LuxHPA.Design\LuxHPA.Design.csproj" />
+    <ProjectReference Include="..\..\..\luxapi\LuxHPA.Api\LuxHPA.Api.csproj" />
+  </ItemGroup>
+
+  <!-- The web fonts of the design library, cloned next to this repository, served under fonts/. -->
+  <ItemGroup>
+    <Content Include="..\..\..\luxdesign\LuxHPA.Design\Fonts\*.woff2" Link="wwwroot\fonts\%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <!-- In a development run the pages read the fonts from where they are: their folder in the design library is their content root. -->
+  <Target Name="ServeDesignFontsFromTheirFolder" AfterTargets="ResolveProjectStaticWebAssets">
+    <ItemGroup>
+      <StaticWebAsset Update="@(StaticWebAsset)" Condition="$([System.String]::Copy('%(Identity)').Contains('LuxHPA.Design'))" ContentRoot="$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)\..\..\..\luxdesign\LuxHPA.Design\Fonts\'))" />
+    </ItemGroup>
+  </Target>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="LuxOs.Panel.Tests" />
+  </ItemGroup>
+
+  <!-- The stand-ins of the host for a development run on another system stay out of a release build. -->
+  <ItemGroup Condition="'$(Configuration)' != 'Debug'">
+    <Compile Remove="Development/**" />
+  </ItemGroup>
+
+</Project>

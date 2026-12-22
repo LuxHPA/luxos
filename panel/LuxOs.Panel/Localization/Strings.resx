@@ -1,0 +1,1092 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="common.cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="common.retry" xml:space="preserve">
+    <value>Retry</value>
+  </data>
+  <data name="shell.home" xml:space="preserve">
+    <value>Lux OS, go to the status</value>
+  </data>
+  <data name="shell.navigation" xml:space="preserve">
+    <value>Main navigation</value>
+  </data>
+  <data name="shell.theme" xml:space="preserve">
+    <value>Theme</value>
+  </data>
+  <data name="shell.themes.system" xml:space="preserve">
+    <value>System</value>
+  </data>
+  <data name="shell.themes.light" xml:space="preserve">
+    <value>Light</value>
+  </data>
+  <data name="shell.themes.dark" xml:space="preserve">
+    <value>Dark</value>
+  </data>
+  <data name="shell.menu" xml:space="preserve">
+    <value>Menu</value>
+  </data>
+  <data name="shell.reconnecting" xml:space="preserve">
+    <value>Reconnecting</value>
+  </data>
+  <data name="shell.disconnected" xml:space="preserve">
+    <value>Connection to Lux OS lost</value>
+  </data>
+  <data name="titles.status" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="titles.services" xml:space="preserve">
+    <value>Services</value>
+  </data>
+  <data name="titles.updates" xml:space="preserve">
+    <value>Updates</value>
+  </data>
+  <data name="titles.alerts" xml:space="preserve">
+    <value>Alerts</value>
+  </data>
+  <data name="titles.ssh" xml:space="preserve">
+    <value>SSH</value>
+  </data>
+  <data name="states.unknown" xml:space="preserve">
+    <value>Unknown</value>
+  </data>
+  <data name="states.notinstalled" xml:space="preserve">
+    <value>Not installed</value>
+  </data>
+  <data name="states.running" xml:space="preserve">
+    <value>Running</value>
+  </data>
+  <data name="states.starting" xml:space="preserve">
+    <value>Starting</value>
+  </data>
+  <data name="states.stopped" xml:space="preserve">
+    <value>Stopped</value>
+  </data>
+  <data name="states.unmanaged" xml:space="preserve">
+    <value>Not managed</value>
+  </data>
+  <data name="status.cpu" xml:space="preserve">
+    <value>CPU</value>
+  </data>
+  <data name="status.memory" xml:space="preserve">
+    <value>Memory</value>
+  </data>
+  <data name="status.of" xml:space="preserve">
+    <value>of {0}</value>
+  </data>
+  <data name="status.service" xml:space="preserve">
+    <value>Service</value>
+  </data>
+  <data name="status.disks.data" xml:space="preserve">
+    <value>System data</value>
+  </data>
+  <data name="status.disks.music" xml:space="preserve">
+    <value>Music</value>
+  </data>
+  <data name="services.version" xml:space="preserve">
+    <value>Version</value>
+  </data>
+  <data name="services.address" xml:space="preserve">
+    <value>Address</value>
+  </data>
+  <data name="services.install" xml:space="preserve">
+    <value>Install</value>
+  </data>
+  <data name="services.installing" xml:space="preserve">
+    <value>Installing…</value>
+  </data>
+  <data name="services.installTitle" xml:space="preserve">
+    <value>Install {0}?</value>
+  </data>
+  <data name="services.installed" xml:space="preserve">
+    <value>{0} installed</value>
+  </data>
+  <data name="services.installFailed" xml:space="preserve">
+    <value>{0} not installed</value>
+  </data>
+  <data name="services.uninstall" xml:space="preserve">
+    <value>Uninstall</value>
+  </data>
+  <data name="services.uninstalling" xml:space="preserve">
+    <value>Uninstalling…</value>
+  </data>
+  <data name="services.uninstallTitle" xml:space="preserve">
+    <value>Uninstall {0}?</value>
+  </data>
+  <data name="services.uninstalled" xml:space="preserve">
+    <value>{0} uninstalled</value>
+  </data>
+  <data name="services.uninstallFailed" xml:space="preserve">
+    <value>{0} not uninstalled</value>
+  </data>
+  <data name="services.deleteData" xml:space="preserve">
+    <value>Delete data too</value>
+  </data>
+  <data name="services.dockerUnreachable" xml:space="preserve">
+    <value>Docker unreachable: {0}</value>
+  </data>
+  <data name="updates.check" xml:space="preserve">
+    <value>Check for updates</value>
+  </data>
+  <data name="updates.checking" xml:space="preserve">
+    <value>Checking…</value>
+  </data>
+  <data name="updates.checkedAt" xml:space="preserve">
+    <value>Checked {0}</value>
+  </data>
+  <data name="updates.update" xml:space="preserve">
+    <value>Update</value>
+  </data>
+  <data name="updates.updating" xml:space="preserve">
+    <value>Updating…</value>
+  </data>
+  <data name="updates.confirmTitle" xml:space="preserve">
+    <value>Update {0} to {1}?</value>
+  </data>
+  <data name="updates.updated" xml:space="preserve">
+    <value>{0} updated to {1}</value>
+  </data>
+  <data name="updates.failed" xml:space="preserve">
+    <value>{0} not updated</value>
+  </data>
+  <data name="updates.selfUpdating" xml:space="preserve">
+    <value>Updates itself</value>
+  </data>
+  <data name="updates.unreachable" xml:space="preserve">
+    <value>Not reachable</value>
+  </data>
+  <data name="services.names.panel" xml:space="preserve">
+    <value>Panel</value>
+  </data>
+  <data name="updates.system.booted" xml:space="preserve">
+    <value>Slot {0} in use</value>
+  </data>
+  <data name="updates.system.other.good" xml:space="preserve">
+    <value>Slot {0} ready</value>
+  </data>
+  <data name="updates.system.other.bad" xml:space="preserve">
+    <value>Slot {0} not bootable</value>
+  </data>
+  <data name="updates.system.other.unknown" xml:space="preserve">
+    <value>Slot {0} not verified</value>
+  </data>
+  <data name="updates.system.steps.downloading" xml:space="preserve">
+    <value>Downloading</value>
+  </data>
+  <data name="updates.system.steps.verifying" xml:space="preserve">
+    <value>Verifying</value>
+  </data>
+  <data name="updates.system.steps.installing" xml:space="preserve">
+    <value>Installing</value>
+  </data>
+  <data name="updates.restart" xml:space="preserve">
+    <value>Restart</value>
+  </data>
+  <data name="updates.restarting" xml:space="preserve">
+    <value>Restarting…</value>
+  </data>
+  <data name="updates.system.restartTitle" xml:space="preserve">
+    <value>Restart Lux OS now?</value>
+  </data>
+  <data name="updates.later" xml:space="preserve">
+    <value>Later</value>
+  </data>
+  <data name="updates.system.restartFailed" xml:space="preserve">
+    <value>Lux OS did not restart</value>
+  </data>
+  <data name="alerts.none" xml:space="preserve">
+    <value>No alerts</value>
+  </data>
+  <data name="alerts.dismiss" xml:space="preserve">
+    <value>Dismiss</value>
+  </data>
+  <data name="alerts.codes.updateSucceeded" xml:space="preserve">
+    <value>{0} updated to {1}</value>
+  </data>
+  <data name="alerts.codes.updateFailed" xml:space="preserve">
+    <value>{0} not updated to {1}: {2}</value>
+  </data>
+  <data name="alerts.codes.archiveUnprotected" xml:space="preserve">
+    <value>Archive {0} is not protected</value>
+  </data>
+  <data name="alerts.codes.diskHealth" xml:space="preserve">
+    <value>Disk {0} reports a fault</value>
+  </data>
+  <data name="alerts.codes.scrubErrors" xml:space="preserve">
+    <value>Check of {0}: {1} errors</value>
+  </data>
+  <data name="alerts.codes.backupSucceeded" xml:space="preserve">
+    <value>Backup to {0} completed</value>
+  </data>
+  <data name="alerts.codes.backupFailed" xml:space="preserve">
+    <value>Backup to {0} failed: {1}</value>
+  </data>
+  <data name="ssh.access" xml:space="preserve">
+    <value>SSH access</value>
+  </data>
+  <data name="ssh.states.unavailable" xml:space="preserve">
+    <value>Not available</value>
+  </data>
+  <data name="ssh.states.off" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="ssh.states.onWithKey" xml:space="preserve">
+    <value>On with key</value>
+  </data>
+  <data name="ssh.states.onWithPassword" xml:space="preserve">
+    <value>On with password</value>
+  </data>
+  <data name="ssh.method" xml:space="preserve">
+    <value>Access with</value>
+  </data>
+  <data name="ssh.publicKey" xml:space="preserve">
+    <value>Public key</value>
+  </data>
+  <data name="ssh.password" xml:space="preserve">
+    <value>Password</value>
+  </data>
+  <data name="ssh.enable" xml:space="preserve">
+    <value>Turn on</value>
+  </data>
+  <data name="ssh.enabling" xml:space="preserve">
+    <value>Turning on…</value>
+  </data>
+  <data name="ssh.enabled" xml:space="preserve">
+    <value>SSH access on</value>
+  </data>
+  <data name="ssh.enableFailed" xml:space="preserve">
+    <value>SSH access not turned on</value>
+  </data>
+  <data name="ssh.disable" xml:space="preserve">
+    <value>Turn off</value>
+  </data>
+  <data name="ssh.disabling" xml:space="preserve">
+    <value>Turning off…</value>
+  </data>
+  <data name="ssh.disabled" xml:space="preserve">
+    <value>SSH access off</value>
+  </data>
+  <data name="ssh.disableFailed" xml:space="preserve">
+    <value>SSH access not turned off</value>
+  </data>
+  <data name="setup.title" xml:space="preserve">
+    <value>First setup of Lux OS</value>
+  </data>
+  <data name="setup.stepsLabel" xml:space="preserve">
+    <value>Steps</value>
+  </data>
+  <data name="setup.back" xml:space="preserve">
+    <value>Back</value>
+  </data>
+  <data name="setup.next" xml:space="preserve">
+    <value>Next</value>
+  </data>
+  <data name="setup.applying" xml:space="preserve">
+    <value>Applying…</value>
+  </data>
+  <data name="setup.install" xml:space="preserve">
+    <value>Install</value>
+  </data>
+  <data name="setup.installing" xml:space="preserve">
+    <value>Installing…</value>
+  </data>
+  <data name="setup.retry" xml:space="preserve">
+    <value>Try again</value>
+  </data>
+  <data name="setup.open" xml:space="preserve">
+    <value>Open Lux OS</value>
+  </data>
+  <data name="setup.steps.name" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="setup.steps.network" xml:space="preserve">
+    <value>Network</value>
+  </data>
+  <data name="setup.steps.start" xml:space="preserve">
+    <value>Configuration</value>
+  </data>
+  <data name="setup.steps.layout" xml:space="preserve">
+    <value>Layout</value>
+  </data>
+  <data name="setup.steps.music" xml:space="preserve">
+    <value>Music</value>
+  </data>
+  <data name="setup.steps.mediaServer" xml:space="preserve">
+    <value>Media server</value>
+  </data>
+  <data name="setup.steps.graphics" xml:space="preserve">
+    <value>Graphics card</value>
+  </data>
+  <data name="setup.steps.summary" xml:space="preserve">
+    <value>Summary</value>
+  </data>
+  <data name="setup.name.name" xml:space="preserve">
+    <value>Appliance name</value>
+  </data>
+  <data name="setup.name.failed" xml:space="preserve">
+    <value>Name not applied</value>
+  </data>
+  <data name="setup.network.reload" xml:space="preserve">
+    <value>Read again</value>
+  </data>
+  <data name="setup.network.kinds.ethernet" xml:space="preserve">
+    <value>Ethernet</value>
+  </data>
+  <data name="setup.network.kinds.wifi" xml:space="preserve">
+    <value>Wi-Fi</value>
+  </data>
+  <data name="setup.network.connected" xml:space="preserve">
+    <value>Connected</value>
+  </data>
+  <data name="setup.network.disconnected" xml:space="preserve">
+    <value>Not connected</value>
+  </data>
+  <data name="setup.network.wifi" xml:space="preserve">
+    <value>Wi-Fi network</value>
+  </data>
+  <data name="setup.network.address" xml:space="preserve">
+    <value>Address</value>
+  </data>
+  <data name="setup.network.prefix" xml:space="preserve">
+    <value>Prefix length</value>
+  </data>
+  <data name="setup.network.addressing" xml:space="preserve">
+    <value>Address assignment</value>
+  </data>
+  <data name="setup.network.addressings.automatic" xml:space="preserve">
+    <value>Automatic (DHCP)</value>
+  </data>
+  <data name="setup.network.addressings.static" xml:space="preserve">
+    <value>Static</value>
+  </data>
+  <data name="setup.network.gateway" xml:space="preserve">
+    <value>Gateway</value>
+  </data>
+  <data name="setup.network.dns" xml:space="preserve">
+    <value>DNS</value>
+  </data>
+  <data name="setup.network.change" xml:space="preserve">
+    <value>Change</value>
+  </data>
+  <data name="setup.network.interface" xml:space="preserve">
+    <value>Interface</value>
+  </data>
+  <data name="setup.network.scan" xml:space="preserve">
+    <value>Search networks</value>
+  </data>
+  <data name="setup.network.scanning" xml:space="preserve">
+    <value>Searching…</value>
+  </data>
+  <data name="setup.network.scanFailed" xml:space="preserve">
+    <value>Search not completed</value>
+  </data>
+  <data name="setup.network.password" xml:space="preserve">
+    <value>Password</value>
+  </data>
+  <data name="setup.network.hidden" xml:space="preserve">
+    <value>Hidden network</value>
+  </data>
+  <data name="setup.network.ssid" xml:space="preserve">
+    <value>Network name</value>
+  </data>
+  <data name="setup.network.security" xml:space="preserve">
+    <value>Security</value>
+  </data>
+  <data name="setup.network.securities.open" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="setup.network.securities.wpa" xml:space="preserve">
+    <value>WPA/WPA2</value>
+  </data>
+  <data name="setup.network.securities.wpa3" xml:space="preserve">
+    <value>WPA3</value>
+  </data>
+  <data name="setup.network.addressAfter" xml:space="preserve">
+    <value>Address after the change</value>
+  </data>
+  <data name="setup.network.apply" xml:space="preserve">
+    <value>Apply</value>
+  </data>
+  <data name="setup.network.applyFailed" xml:space="preserve">
+    <value>Network not changed</value>
+  </data>
+  <data name="setup.network.newAddress" xml:space="preserve">
+    <value>New address</value>
+  </data>
+  <data name="setup.start.new" xml:space="preserve">
+    <value>New configuration</value>
+  </data>
+  <data name="setup.start.restore" xml:space="preserve">
+    <value>Restore from backup</value>
+  </data>
+  <data name="setup.start.noBackups" xml:space="preserve">
+    <value>No backups found</value>
+  </data>
+  <data name="setup.layouts.allInOne" xml:space="preserve">
+    <value>All in one</value>
+  </data>
+  <data name="setup.layouts.serverOnly" xml:space="preserve">
+    <value>Server only</value>
+  </data>
+  <data name="setup.layouts.dspOnly" xml:space="preserve">
+    <value>DSP only</value>
+  </data>
+  <data name="setup.layouts.luxOnly" xml:space="preserve">
+    <value>Lux only</value>
+  </data>
+  <data name="setup.layouts.playerOnly" xml:space="preserve">
+    <value>Player only</value>
+  </data>
+  <data name="setup.layout.services" xml:space="preserve">
+    <value>Services</value>
+  </data>
+  <data name="setup.layout.mediaServer" xml:space="preserve">
+    <value>Media server</value>
+  </data>
+  <data name="setup.music.sources.local" xml:space="preserve">
+    <value>Local disks</value>
+  </data>
+  <data name="setup.music.sources.network" xml:space="preserve">
+    <value>Network share</value>
+  </data>
+  <data name="setup.music.disks" xml:space="preserve">
+    <value>Disks</value>
+  </data>
+  <data name="setup.music.disksFailed" xml:space="preserve">
+    <value>Disks not read</value>
+  </data>
+  <data name="setup.music.keep" xml:space="preserve">
+    <value>Disks as they are</value>
+  </data>
+  <data name="setup.music.archive" xml:space="preserve">
+    <value>New archive</value>
+  </data>
+  <data name="setup.music.systemDisk" xml:space="preserve">
+    <value>Music folder of the system disk</value>
+  </data>
+  <data name="setup.music.noDisks" xml:space="preserve">
+    <value>No disks available</value>
+  </data>
+  <data name="setup.music.archiveName" xml:space="preserve">
+    <value>Archive name</value>
+  </data>
+  <data name="setup.music.mode" xml:space="preserve">
+    <value>Mode</value>
+  </data>
+  <data name="setup.music.modes.single" xml:space="preserve">
+    <value>Single disk</value>
+  </data>
+  <data name="setup.music.modes.mirror" xml:space="preserve">
+    <value>Mirror</value>
+  </data>
+  <data name="setup.music.modes.raidz1" xml:space="preserve">
+    <value>Single parity (RAIDZ1)</value>
+  </data>
+  <data name="setup.music.modes.raidz2" xml:space="preserve">
+    <value>Double parity (RAIDZ2)</value>
+  </data>
+  <data name="setup.music.capacity" xml:space="preserve">
+    <value>Capacity</value>
+  </data>
+  <data name="setup.music.failures" xml:space="preserve">
+    <value>Disks that can fail</value>
+  </data>
+  <data name="setup.music.export" xml:space="preserve">
+    <value>Share the music on the home network</value>
+  </data>
+  <data name="setup.music.user" xml:space="preserve">
+    <value>User</value>
+  </data>
+  <data name="setup.music.password" xml:space="preserve">
+    <value>Password</value>
+  </data>
+  <data name="setup.music.protocol" xml:space="preserve">
+    <value>Protocol</value>
+  </data>
+  <data name="setup.music.server" xml:space="preserve">
+    <value>Server</value>
+  </data>
+  <data name="setup.music.share" xml:space="preserve">
+    <value>Share</value>
+  </data>
+  <data name="setup.music.exportPath" xml:space="preserve">
+    <value>Exported path</value>
+  </data>
+  <data name="setup.music.test" xml:space="preserve">
+    <value>Test</value>
+  </data>
+  <data name="setup.music.testing" xml:space="preserve">
+    <value>Testing…</value>
+  </data>
+  <data name="setup.music.testFailed" xml:space="preserve">
+    <value>Test not completed</value>
+  </data>
+  <data name="setup.music.reached" xml:space="preserve">
+    <value>Share reached</value>
+  </data>
+  <data name="setup.music.reachedSmb" xml:space="preserve">
+    <value>Share reached · SMB {0}</value>
+  </data>
+  <data name="setup.music.unreached" xml:space="preserve">
+    <value>Share not reached</value>
+  </data>
+  <data name="setup.graphics.check" xml:space="preserve">
+    <value>Check</value>
+  </data>
+  <data name="setup.graphics.checking" xml:space="preserve">
+    <value>Checking…</value>
+  </data>
+  <data name="setup.graphics.checkFailed" xml:space="preserve">
+    <value>Check not completed</value>
+  </data>
+  <data name="setup.graphics.readFailed" xml:space="preserve">
+    <value>Graphics cards not read</value>
+  </data>
+  <data name="setup.graphics.none" xml:space="preserve">
+    <value>No graphics card: LuxDSP runs on the processor</value>
+  </data>
+  <data name="setup.graphics.processor" xml:space="preserve">
+    <value>Processor</value>
+  </data>
+  <data name="setup.graphics.unsupported" xml:space="preserve">
+    <value>Not supported</value>
+  </data>
+  <data name="setup.graphics.vulkan" xml:space="preserve">
+    <value>Vulkan</value>
+  </data>
+  <data name="setup.graphics.state" xml:space="preserve">
+    <value>State</value>
+  </data>
+  <data name="setup.graphics.ready" xml:space="preserve">
+    <value>Ready</value>
+  </data>
+  <data name="setup.graphics.unavailable" xml:space="preserve">
+    <value>Not available</value>
+  </data>
+  <data name="setup.graphics.device" xml:space="preserve">
+    <value>Device</value>
+  </data>
+  <data name="setup.graphics.api" xml:space="preserve">
+    <value>Vulkan API</value>
+  </data>
+  <data name="setup.graphics.yes" xml:space="preserve">
+    <value>Yes</value>
+  </data>
+  <data name="setup.graphics.no" xml:space="preserve">
+    <value>No</value>
+  </data>
+  <data name="setup.summary.name" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="setup.summary.timeZone" xml:space="preserve">
+    <value>Time zone</value>
+  </data>
+  <data name="setup.summary.export" xml:space="preserve">
+    <value>Music share</value>
+  </data>
+  <data name="setup.summary.keptVolumes" xml:space="preserve">
+    <value>{0} sources as they are</value>
+  </data>
+  <data name="setup.summary.newArchive" xml:space="preserve">
+    <value>Archive {0} · {1} · {2} disks</value>
+  </data>
+  <data name="setup.summary.services" xml:space="preserve">
+    <value>Services</value>
+  </data>
+  <data name="setup.summary.roonApp" xml:space="preserve">
+    <value>From the Roon app</value>
+  </data>
+  <data name="setup.summary.progress" xml:space="preserve">
+    <value>Progress</value>
+  </data>
+  <data name="setup.summary.eraseTitle" xml:space="preserve">
+    <value>Erase these disks?</value>
+  </data>
+  <data name="setup.summary.erase" xml:space="preserve">
+    <value>Erase and install</value>
+  </data>
+  <data name="setup.tasks.timeZone" xml:space="preserve">
+    <value>Time zone {0}</value>
+  </data>
+  <data name="setup.tasks.mountShare" xml:space="preserve">
+    <value>Share {0}</value>
+  </data>
+  <data name="setup.tasks.mountVolume" xml:space="preserve">
+    <value>Disk {0}</value>
+  </data>
+  <data name="setup.tasks.createArchive" xml:space="preserve">
+    <value>Archive {0}</value>
+  </data>
+  <data name="setup.tasks.shareMusic" xml:space="preserve">
+    <value>Music share for {0}</value>
+  </data>
+  <data name="setup.tasks.graphics" xml:space="preserve">
+    <value>Graphics card of LuxDSP</value>
+  </data>
+  <data name="setup.tasks.install" xml:space="preserve">
+    <value>Installation of {0}</value>
+  </data>
+  <data name="setup.tasks.luxDspSource" xml:space="preserve">
+    <value>LuxDSP connected to {0}</value>
+  </data>
+  <data name="setup.tasks.complete" xml:space="preserve">
+    <value>Setup complete</value>
+  </data>
+  <data name="titles.storage" xml:space="preserve">
+    <value>Storage</value>
+  </data>
+  <data name="titles.remote" xml:space="preserve">
+    <value>Remote access</value>
+  </data>
+  <data name="titles.backup" xml:space="preserve">
+    <value>Backup</value>
+  </data>
+  <data name="alerts.codes.archiveFaulted" xml:space="preserve">
+    <value>Archive {0} is unavailable</value>
+  </data>
+  <data name="alerts.codes.diskHot" xml:space="preserve">
+    <value>Disk {0} at {1} °C</value>
+  </data>
+  <data name="setup.tasks.systemFolder" xml:space="preserve">
+    <value>Music folder of the system disk</value>
+  </data>
+  <data name="setup.tasks.hostName" xml:space="preserve">
+    <value>Name {0}</value>
+  </data>
+  <data name="setup.tasks.reattach" xml:space="preserve">
+    <value>Music source {0}</value>
+  </data>
+  <data name="setup.tasks.resumeShare" xml:space="preserve">
+    <value>Music share for {0}</value>
+  </data>
+  <data name="setup.tasks.remoteAccess" xml:space="preserve">
+    <value>Remote access {0}</value>
+  </data>
+  <data name="setup.start.search" xml:space="preserve">
+    <value>Search</value>
+  </data>
+  <data name="setup.start.searching" xml:space="preserve">
+    <value>Searching…</value>
+  </data>
+  <data name="setup.start.backup" xml:space="preserve">
+    <value>Backup</value>
+  </data>
+  <data name="setup.start.restored" xml:space="preserve">
+    <value>Restored backup</value>
+  </data>
+  <data name="setup.start.tooNew" xml:space="preserve">
+    <value>This backup comes from Lux OS {0}, newer than this one</value>
+  </data>
+  <data name="storage.archives" xml:space="preserve">
+    <value>Archives</value>
+  </data>
+  <data name="storage.states.protected" xml:space="preserve">
+    <value>Protected</value>
+  </data>
+  <data name="storage.states.online" xml:space="preserve">
+    <value>Online</value>
+  </data>
+  <data name="storage.states.unprotected" xml:space="preserve">
+    <value>Not protected</value>
+  </data>
+  <data name="storage.states.restoring" xml:space="preserve">
+    <value>Restoring protection</value>
+  </data>
+  <data name="storage.states.expanding" xml:space="preserve">
+    <value>Adding a disk</value>
+  </data>
+  <data name="storage.states.lost" xml:space="preserve">
+    <value>Unavailable</value>
+  </data>
+  <data name="storage.space" xml:space="preserve">
+    <value>Space</value>
+  </data>
+  <data name="storage.spaceOf" xml:space="preserve">
+    <value>{0} of {1}</value>
+  </data>
+  <data name="storage.lastCheck" xml:space="preserve">
+    <value>Last check</value>
+  </data>
+  <data name="storage.checking" xml:space="preserve">
+    <value>Checking · {0}</value>
+  </data>
+  <data name="storage.errors" xml:space="preserve">
+    <value>{0} errors</value>
+  </data>
+  <data name="storage.restoringRisk" xml:space="preserve">
+    <value>Until it ends the archive is not protected. The music stays playable.</value>
+  </data>
+  <data name="storage.restoring" xml:space="preserve">
+    <value>Restoring protection</value>
+  </data>
+  <data name="storage.expanding" xml:space="preserve">
+    <value>Adding a disk</value>
+  </data>
+  <data name="storage.left" xml:space="preserve">
+    <value>{0} left</value>
+  </data>
+  <data name="storage.disks" xml:space="preserve">
+    <value>Disks</value>
+  </data>
+  <data name="storage.disk" xml:space="preserve">
+    <value>Disk</value>
+  </data>
+  <data name="storage.serial" xml:space="preserve">
+    <value>Serial number</value>
+  </data>
+  <data name="storage.size" xml:space="preserve">
+    <value>Size</value>
+  </data>
+  <data name="storage.temperature" xml:space="preserve">
+    <value>Temperature</value>
+  </data>
+  <data name="storage.reallocated" xml:space="preserve">
+    <value>Reallocated sectors</value>
+  </data>
+  <data name="storage.wear" xml:space="preserve">
+    <value>Wear</value>
+  </data>
+  <data name="storage.smart" xml:space="preserve">
+    <value>SMART</value>
+  </data>
+  <data name="storage.lastTest" xml:space="preserve">
+    <value>Last self-test</value>
+  </data>
+  <data name="storage.use" xml:space="preserve">
+    <value>Use</value>
+  </data>
+  <data name="storage.testPassed" xml:space="preserve">
+    <value>passed</value>
+  </data>
+  <data name="storage.testFailed" xml:space="preserve">
+    <value>failed</value>
+  </data>
+  <data name="storage.health.good" xml:space="preserve">
+    <value>Good</value>
+  </data>
+  <data name="storage.health.failing" xml:space="preserve">
+    <value>Failing</value>
+  </data>
+  <data name="storage.health.hot" xml:space="preserve">
+    <value>Too hot</value>
+  </data>
+  <data name="storage.health.asleep" xml:space="preserve">
+    <value>Asleep</value>
+  </data>
+  <data name="storage.health.unknown" xml:space="preserve">
+    <value>Unknown</value>
+  </data>
+  <data name="storage.members.online" xml:space="preserve">
+    <value>Online</value>
+  </data>
+  <data name="storage.members.degraded" xml:space="preserve">
+    <value>Degraded</value>
+  </data>
+  <data name="storage.members.faulted" xml:space="preserve">
+    <value>Faulted</value>
+  </data>
+  <data name="storage.members.offline" xml:space="preserve">
+    <value>Offline</value>
+  </data>
+  <data name="storage.members.removed" xml:space="preserve">
+    <value>Removed</value>
+  </data>
+  <data name="storage.members.unavail" xml:space="preserve">
+    <value>Missing</value>
+  </data>
+  <data name="storage.members.unknown" xml:space="preserve">
+    <value>Unknown</value>
+  </data>
+  <data name="storage.members.joining" xml:space="preserve">
+    <value>Rebuilding</value>
+  </data>
+  <data name="storage.replace" xml:space="preserve">
+    <value>Replace disk</value>
+  </data>
+  <data name="storage.replaceTitle" xml:space="preserve">
+    <value>Replace a disk of {0}?</value>
+  </data>
+  <data name="storage.replacing" xml:space="preserve">
+    <value>Replacing…</value>
+  </data>
+  <data name="storage.failedDisk" xml:space="preserve">
+    <value>Failed disk</value>
+  </data>
+  <data name="storage.newDisk" xml:space="preserve">
+    <value>New disk</value>
+  </data>
+  <data name="storage.noNewDisk" xml:space="preserve">
+    <value>No free disk as large as this one</value>
+  </data>
+  <data name="storage.addDisk" xml:space="preserve">
+    <value>Add disk</value>
+  </data>
+  <data name="storage.addTitle" xml:space="preserve">
+    <value>Add a disk to {0}?</value>
+  </data>
+  <data name="storage.adding" xml:space="preserve">
+    <value>Adding…</value>
+  </data>
+  <data name="storage.sources" xml:space="preserve">
+    <value>Music sources</value>
+  </data>
+  <data name="storage.noSources" xml:space="preserve">
+    <value>No music sources</value>
+  </data>
+  <data name="storage.kinds.systemfolder" xml:space="preserve">
+    <value>System disk</value>
+  </data>
+  <data name="storage.kinds.volume" xml:space="preserve">
+    <value>Disk</value>
+  </data>
+  <data name="storage.kinds.share" xml:space="preserve">
+    <value>Network share</value>
+  </data>
+  <data name="storage.kinds.archive" xml:space="preserve">
+    <value>Archive</value>
+  </data>
+  <data name="storage.volume" xml:space="preserve">
+    <value>Volume</value>
+  </data>
+  <data name="storage.addSource" xml:space="preserve">
+    <value>Add a source</value>
+  </data>
+  <data name="storage.add" xml:space="preserve">
+    <value>Add</value>
+  </data>
+  <data name="storage.added" xml:space="preserve">
+    <value>Source added</value>
+  </data>
+  <data name="storage.removeSource" xml:space="preserve">
+    <value>Remove source</value>
+  </data>
+  <data name="storage.removeTitle" xml:space="preserve">
+    <value>Remove {0}?</value>
+  </data>
+  <data name="storage.removing" xml:space="preserve">
+    <value>Removing…</value>
+  </data>
+  <data name="storage.failed" xml:space="preserve">
+    <value>Storage not changed</value>
+  </data>
+  <data name="storage.unreachable" xml:space="preserve">
+    <value>Storage not readable</value>
+  </data>
+  <data name="storage.musicShare" xml:space="preserve">
+    <value>Music share</value>
+  </data>
+  <data name="storage.address" xml:space="preserve">
+    <value>Address</value>
+  </data>
+  <data name="storage.apply" xml:space="preserve">
+    <value>Apply</value>
+  </data>
+  <data name="storage.shared" xml:space="preserve">
+    <value>Music shared</value>
+  </data>
+  <data name="remote.state" xml:space="preserve">
+    <value>Remote access</value>
+  </data>
+  <data name="remote.on" xml:space="preserve">
+    <value>On</value>
+  </data>
+  <data name="remote.off" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="remote.publicAddress" xml:space="preserve">
+    <value>Public address</value>
+  </data>
+  <data name="remote.resolves" xml:space="preserve">
+    <value>Name resolves to</value>
+  </data>
+  <data name="remote.notResolved" xml:space="preserve">
+    <value>Does not resolve</value>
+  </data>
+  <data name="remote.certificate" xml:space="preserve">
+    <value>Certificate</value>
+  </data>
+  <data name="remote.expires" xml:space="preserve">
+    <value>Valid until {0}</value>
+  </data>
+  <data name="remote.ddns" xml:space="preserve">
+    <value>Dynamic DNS</value>
+  </data>
+  <data name="remote.running" xml:space="preserve">
+    <value>Running</value>
+  </data>
+  <data name="remote.stopped" xml:space="preserve">
+    <value>Stopped</value>
+  </data>
+  <data name="remote.settings" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="remote.domain" xml:space="preserve">
+    <value>Public name</value>
+  </data>
+  <data name="remote.provider" xml:space="preserve">
+    <value>Provider</value>
+  </data>
+  <data name="remote.fields.login" xml:space="preserve">
+    <value>User</value>
+  </data>
+  <data name="remote.fields.password" xml:space="preserve">
+    <value>Password</value>
+  </data>
+  <data name="remote.fields.zone" xml:space="preserve">
+    <value>Zone</value>
+  </data>
+  <data name="remote.fields.apiKey" xml:space="preserve">
+    <value>API key</value>
+  </data>
+  <data name="remote.fields.secretApiKey" xml:space="preserve">
+    <value>Secret API key</value>
+  </data>
+  <data name="remote.fields.dynUrl" xml:space="preserve">
+    <value>Update URL</value>
+  </data>
+  <data name="remote.kept" xml:space="preserve">
+    <value>Saved</value>
+  </data>
+  <data name="remote.challenge" xml:space="preserve">
+    <value>Certificate check</value>
+  </data>
+  <data name="remote.challenges.dns" xml:space="preserve">
+    <value>DNS</value>
+  </data>
+  <data name="remote.challenges.tlsAlpn" xml:space="preserve">
+    <value>TLS on port 443</value>
+  </data>
+  <data name="remote.dnsProvider" xml:space="preserve">
+    <value>DNS provider</value>
+  </data>
+  <data name="remote.enable" xml:space="preserve">
+    <value>Turn on</value>
+  </data>
+  <data name="remote.enabling" xml:space="preserve">
+    <value>Turning on…</value>
+  </data>
+  <data name="remote.enabled" xml:space="preserve">
+    <value>Remote access on</value>
+  </data>
+  <data name="remote.disable" xml:space="preserve">
+    <value>Turn off</value>
+  </data>
+  <data name="remote.disabling" xml:space="preserve">
+    <value>Turning off…</value>
+  </data>
+  <data name="remote.failed" xml:space="preserve">
+    <value>Remote access not changed</value>
+  </data>
+  <data name="backup.last" xml:space="preserve">
+    <value>Last backup</value>
+  </data>
+  <data name="backup.outcomes.running" xml:space="preserve">
+    <value>Running</value>
+  </data>
+  <data name="backup.outcomes.never" xml:space="preserve">
+    <value>Never run</value>
+  </data>
+  <data name="backup.outcomes.succeeded" xml:space="preserve">
+    <value>Completed</value>
+  </data>
+  <data name="backup.outcomes.failed" xml:space="preserve">
+    <value>Failed</value>
+  </data>
+  <data name="backup.lastRun" xml:space="preserve">
+    <value>Ended</value>
+  </data>
+  <data name="backup.nextRun" xml:space="preserve">
+    <value>Next</value>
+  </data>
+  <data name="backup.destination" xml:space="preserve">
+    <value>Destination</value>
+  </data>
+  <data name="backup.now" xml:space="preserve">
+    <value>Back up now</value>
+  </data>
+  <data name="backup.running" xml:space="preserve">
+    <value>Backing up…</value>
+  </data>
+  <data name="backup.done" xml:space="preserve">
+    <value>Backup completed</value>
+  </data>
+  <data name="backup.settings" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="backup.kinds.share" xml:space="preserve">
+    <value>Network share</value>
+  </data>
+  <data name="backup.kinds.usb" xml:space="preserve">
+    <value>USB disk</value>
+  </data>
+  <data name="backup.kinds.archive" xml:space="preserve">
+    <value>Archive</value>
+  </data>
+  <data name="backup.noUsb" xml:space="preserve">
+    <value>No USB disks</value>
+  </data>
+  <data name="backup.usbDisk" xml:space="preserve">
+    <value>USB disk</value>
+  </data>
+  <data name="backup.noArchives" xml:space="preserve">
+    <value>No archives</value>
+  </data>
+  <data name="backup.archive" xml:space="preserve">
+    <value>Archive</value>
+  </data>
+  <data name="backup.schedule" xml:space="preserve">
+    <value>Schedule</value>
+  </data>
+  <data name="backup.frequencies.daily" xml:space="preserve">
+    <value>Every day</value>
+  </data>
+  <data name="backup.frequencies.weekly" xml:space="preserve">
+    <value>Every week</value>
+  </data>
+  <data name="backup.day" xml:space="preserve">
+    <value>Day</value>
+  </data>
+  <data name="backup.hour" xml:space="preserve">
+    <value>Time</value>
+  </data>
+  <data name="backup.keep" xml:space="preserve">
+    <value>Backups kept</value>
+  </data>
+  <data name="backup.save" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="backup.saved" xml:space="preserve">
+    <value>Settings saved</value>
+  </data>
+  <data name="backup.notSaved" xml:space="preserve">
+    <value>Settings not saved</value>
+  </data>
+  <data name="backup.list" xml:space="preserve">
+    <value>Backups</value>
+  </data>
+  <data name="backup.created" xml:space="preserve">
+    <value>Made</value>
+  </data>
+  <data name="backup.none" xml:space="preserve">
+    <value>No backups</value>
+  </data>
+  <data name="backup.unreachable" xml:space="preserve">
+    <value>Destination not reachable</value>
+  </data>
+  <data name="backup.version" xml:space="preserve">
+    <value>Version</value>
+  </data>
+</root>

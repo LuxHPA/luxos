@@ -1,0 +1,402 @@
+@page "/remote"
+@using System.Net
+@using LuxOs.Panel.Player
+@using LuxOs.Panel.RemoteAccess
+@inject RemoteAccessService Remote
+@inject Toasts Toasts
+
+@*
+    The remote access to LuxDSP: its state, with the public address, the addresses the public name resolves to, the
+    expiry of the certificate and the dynamic DNS; then the public name, the dynamic DNS provider with its account, and
+    how Let's Encrypt checks the name, with the account of the DNS provider for the DNS challenge
+*@
+<PageHeader Title="@L["titles.remote"]" DocumentTitle="@L["titles.remote"]" />
+
+<div class="card-grid remote-grid">
+    <section class="card remote" aria-labelledby="remote-state">
+        <div class="card-header">
+            <h2 id="remote-state">@L["remote.state"]</h2>
+            <Tag Tone="@(Remote.Settings.Enabled ? LuxTone.Good : LuxTone.Neutral)" Dot>@L[Remote.Settings.Enabled ? "remote.on" : "remote.off"]</Tag>
+        </div>
+        @if (_status is not RemoteAccessStatus status)
+        {
+            <LoadingThread />
+        }
+        else
+        {
+            <dl class="data-rows">
+                <KeyValue Key="@L["remote.publicAddress"]" Mono>@(status.PublicAddress?.ToString() ?? "—")</KeyValue>
+                <KeyValue Key="@L["remote.resolves"]">
+                    @if (Remote.Settings.Domain is null)
+                    {
+                        <span>—</span>
+                    }
+                    else
+                    {
+                        <Tag Tone="@(status.Resolves ? LuxTone.Good : LuxTone.Error)" Dot>@(status.Resolved.Count == 0 ? L["remote.notResolved"] : string.Join(" · ", status.Resolved))</Tag>
+                    }
+                </KeyValue>
+                <KeyValue Key="@L["remote.certificate"]">@(status.CertificateExpiry is DateTimeOffset expiry ? L["remote.expires", Quantities.Time(expiry)] : "—")</KeyValue>
+                <KeyValue Key="@L["remote.ddns"]">
+                    <Tag Tone="@(status.Ddns == UnitState.Active ? LuxTone.Good : LuxTone.Neutral)" Dot>@L[status.Ddns == UnitState.Active ? "remote.running" : "remote.stopped"]</Tag>
+                </KeyValue>
+            </dl>
+        }
+        @if (Remote.Settings.Enabled)
+        {
+            <div class="actions remote-actions">
+                <LuxButton Appearance="LuxButtonAppearance.GhostDanger" Disabled="Busy" Loading="_disabling" LoadingLabel="@L["remote.disabling"]" OnClick="DisableAsync">@L["remote.disable"]</LuxButton>
+            </div>
+        }
+    </section>
+
+    <section class="card remote" aria-labelledby="remote-settings">
+        <div class="card-header"><h2 id="remote-settings">@L["remote.settings"]</h2></div>
+        <form class="stack" @onsubmit="EnableAsync">
+            <div class="form-grid">
+                <LuxTextInput Class="wide" Label="@L["remote.domain"]" Mono Immediate AutoComplete="off" spellcheck="false" Disabled="Busy"
+                              @bind-Value="_domain" Invalid="@(_domain is { Length: > 0 } && !Certificates.ValidDomain(_domain.Trim().ToLowerInvariant()))" />
+            </div>
+
+            <h3 class="data-rows-title">@L["remote.ddns"]</h3>
+            <div class="form-grid">
+                <LuxSelect TOption="DdnsProvider"
+                           TValue="string"
+                           Class="wide"
+                           Label="@L["remote.provider"]"
+                           Items="DdnsProvider.All"
+                           OptionText="@(provider => provider.Name)"
+                           OptionValue="@(provider => provider.Protocol)"
+                           @bind-Value="_ddnsProtocol"
+                           Disabled="Busy" />
+                @if (DdnsProvider.Of(_ddnsProtocol) is DdnsProvider ddns)
+                {
+                    @foreach (DdnsField field in ddns.Fields)
+                    {
+                        <LuxTextInput @key="field"
+                                      Label="@L["remote.fields." + Camel(field.ToString())]"
+                                      Type="@(Secret(field) ? "password" : "text")"
+                                      AutoComplete="off"
+                                      spellcheck="false"
+                                      Immediate
+                                      Disabled="Busy"
+                                      Placeholder="@(Secret(field) && Remote.Settings.DdnsValues.ContainsKey(field) ? L["remote.kept"].Value : null)"
+                                      Value="@_ddnsValues.GetValueOrDefault(field)"
+                                      ValueChanged="@((string value) => _ddnsValues[field] = value)" />
+                    }
+                }
+            </div>
+
+            <h3 class="data-rows-title">@L["remote.challenge"]</h3>
+            <Yard TOption="AcmeChallenge"
+                  TValue="AcmeChallenge"
+                  AriaLabel="@L["remote.challenge"]"
+                  Items="s_challenges"
+                  OptionText="@(challenge => L["remote.challenges." + Camel(challenge.ToString())])"
+                  @bind-Value="_challenge"
+                  Disabled="Busy" />
+            @if (_challenge == AcmeChallenge.Dns)
+            {
+                @if (_dnsProviders is null)
+                {
+                    <LoadingThread />
+                }
+                else
+                {
+                    <div class="form-grid">
+                        <LuxSelect TOption="AcmeDnsProvider"
+                                   TValue="string"
+                                   Class="wide"
+                                   Label="@L["remote.dnsProvider"]"
+                                   Items="_dnsProviders"
+                                   OptionText="@(provider => provider.Name)"
+                                   OptionValue="@(provider => provider.Hook)"
+                                   Value="_dnsHook"
+                                   ValueChanged="ChooseDnsProvider"
+                                   Disabled="Busy" />
+                    </div>
+                    @if (DnsProvider is AcmeDnsProvider provider)
+                    {
+                        @if (provider.Variants.Count > 1)
+                        {
+                            <Yard TOption="int"
+                                  TValue="int"
+                                  AriaLabel="@L["remote.dnsProvider"]"
+                                  Items="@Enumerable.Range(0, provider.Variants.Count).ToList()"
+                                  OptionText="@(variant => string.Join(" · ", provider.Variants[variant].Where(variable => !variable.Optional).Select(variable => variable.Description)))"
+                                  @bind-Value="_variant"
+                                  Disabled="Busy" />
+                        }
+                        <div class="form-grid">
+                            @foreach (AcmeVariable variable in provider.Variants[Math.Min(_variant, provider.Variants.Count - 1)])
+                            {
+                                <LuxTextInput @key="variable.Name"
+                                              Label="@variable.Description"
+                                              Type="password"
+                                              AutoComplete="off"
+                                              spellcheck="false"
+                                              Immediate
+                                              Disabled="Busy"
+                                              Placeholder="@(Remote.Settings.DnsValues.ContainsKey(variable.Name) ? L["remote.kept"].Value : null)"
+                                              Value="@_dnsValues.GetValueOrDefault(variable.Name)"
+                                              ValueChanged="@((string value) => _dnsValues[variable.Name] = value)" />
+                            }
+                        </div>
+                    }
+                }
+            }
+            @if (_error is string error)
+            {
+                <p class="field-error" role="alert">@error</p>
+            }
+            <div class="actions remote-actions">
+                <LuxButton Type="submit"
+                           Appearance="LuxButtonAppearance.Primary"
+                           Disabled="@(!Complete || Busy)"
+                           Loading="_enabling"
+                           LoadingLabel="@L["remote.enabling"]">@L[Remote.Settings.Enabled ? "storage.apply" : "remote.enable"]</LuxButton>
+            </div>
+        </form>
+    </section>
+</div>
+
+@code {
+    #region Static fields
+
+    /// <summary>
+    /// The challenges, the one that needs no open port first
+    /// </summary>
+    private static readonly AcmeChallenge[] s_challenges = [AcmeChallenge.Dns, AcmeChallenge.TlsAlpn];
+
+    #endregion
+
+    #region Fields
+
+    /// <summary>
+    /// The state, or <see langword="null"/> while it is read
+    /// </summary>
+    private RemoteAccessStatus? _status;
+
+    /// <summary>
+    /// The DNS providers of acme.sh, or <see langword="null"/> while they are read
+    /// </summary>
+    private IReadOnlyList<AcmeDnsProvider>? _dnsProviders;
+
+    /// <summary>
+    /// The public name
+    /// </summary>
+    private string? _domain;
+
+    /// <summary>
+    /// The protocol of the dynamic DNS provider
+    /// </summary>
+    private string? _ddnsProtocol;
+
+    /// <summary>
+    /// The values typed for the dynamic DNS provider; a secret left empty keeps the one stored
+    /// </summary>
+    private readonly Dictionary<DdnsField, string> _ddnsValues = [];
+
+    /// <summary>
+    /// The challenge
+    /// </summary>
+    private AcmeChallenge _challenge;
+
+    /// <summary>
+    /// The DNS hook of acme.sh
+    /// </summary>
+    private string? _dnsHook;
+
+    /// <summary>
+    /// The set of variables of the DNS provider chosen
+    /// </summary>
+    private int _variant;
+
+    /// <summary>
+    /// The values typed for the DNS provider; a value left empty keeps the one stored
+    /// </summary>
+    private readonly Dictionary<string, string> _dnsValues = [];
+
+    /// <summary>
+    /// Why the last change failed
+    /// </summary>
+    private string? _error;
+
+    /// <summary>
+    /// Whether the remote access is turned on
+    /// </summary>
+    private bool _enabling;
+
+    /// <summary>
+    /// Whether the remote access is turned off
+    /// </summary>
+    private bool _disabling;
+
+    #endregion
+
+    #region Protected methods
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        RemoteAccessSettings settings = this.Remote.Settings;
+        this._domain = settings.Domain;
+        this._ddnsProtocol = settings.DdnsProtocol;
+        foreach ((DdnsField field, string value) in settings.DdnsValues.Where(entry => !Secret(entry.Key)))
+            this._ddnsValues[field] = value;
+        this._challenge = settings.Challenge;
+        this._dnsHook = settings.DnsHook;
+        Task status = this.ReadStatusAsync();
+        try
+        {
+            this._dnsProviders = await this.Remote.DnsProvidersAsync(CancellationToken.None);
+        }
+        catch (Exception error)
+        {
+            this._dnsProviders = [];
+            this._error = error.Message;
+        }
+        if (this.DnsProvider is AcmeDnsProvider provider)
+            this._variant = Math.Max(0, provider.Variants.ToList().FindIndex(variant => variant.Any(variable => settings.DnsValues.ContainsKey(variable.Name))));
+        await status;
+    }
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// Reads the state
+    /// </summary>
+    /// <returns>A task that completes when the state is shown</returns>
+    private async Task ReadStatusAsync()
+    {
+        this._status = await this.Remote.StatusAsync(CancellationToken.None);
+        this.StateHasChanged();
+    }
+
+    /// <summary>
+    /// Chooses a DNS provider, with its first set of variables
+    /// </summary>
+    /// <param name="hook">The DNS hook</param>
+    private void ChooseDnsProvider(string? hook)
+    {
+        this._dnsHook = hook;
+        this._variant = 0;
+    }
+
+    /// <summary>
+    /// Turns the remote access on with the settings of the form, or applies them again
+    /// </summary>
+    /// <returns>A task that completes when Caddy serves the public name or a step failed</returns>
+    private async Task EnableAsync()
+    {
+        RemoteAccessSettings stored = this.Remote.Settings;
+        DdnsProvider ddns = DdnsProvider.Of(this._ddnsProtocol)!;
+        Dictionary<DdnsField, string> ddnsValues = ddns.Fields.ToDictionary(field => field, field => Typed(this._ddnsValues, field) ?? stored.DdnsValues.GetValueOrDefault(field) ?? string.Empty);
+        Dictionary<string, string> dnsValues = [];
+        if (this._challenge == AcmeChallenge.Dns && this.DnsProvider is AcmeDnsProvider provider)
+        {
+            foreach (AcmeVariable variable in provider.Variants[this._variant])
+            {
+                if ((Typed(this._dnsValues, variable.Name) ?? stored.DnsValues.GetValueOrDefault(variable.Name)) is string value)
+                    dnsValues[variable.Name] = value;
+            }
+        }
+
+        this._enabling = true;
+        this._error = null;
+        try
+        {
+            await this.Remote.EnableAsync(new RemoteAccessSettings(false, this._domain!.Trim().ToLowerInvariant(), this._ddnsProtocol, ddnsValues, this._challenge, this._challenge == AcmeChallenge.Dns ? this._dnsHook : null, dnsValues), CancellationToken.None);
+            this._ddnsValues.Clear();
+            foreach ((DdnsField field, string value) in ddnsValues.Where(entry => !Secret(entry.Key)))
+                this._ddnsValues[field] = value;
+            this._dnsValues.Clear();
+            await this.Toasts.SuccessAsync(L["remote.enabled"]);
+        }
+        catch (Exception error)
+        {
+            this._error = error.Message;
+        }
+        finally
+        {
+            this._enabling = false;
+        }
+        await this.ReadStatusAsync();
+    }
+
+    /// <summary>
+    /// Turns the remote access off
+    /// </summary>
+    /// <returns>A task that completes when nothing is served outside or the change failed</returns>
+    private async Task DisableAsync()
+    {
+        this._disabling = true;
+        try
+        {
+            await this.Remote.DisableAsync(CancellationToken.None);
+        }
+        catch (Exception error)
+        {
+            await this.Toasts.ErrorAsync(L["remote.failed"], error.Message);
+        }
+        finally
+        {
+            this._disabling = false;
+        }
+        await this.ReadStatusAsync();
+    }
+
+    /// <summary>
+    /// A value typed in the form, none when the field was left empty
+    /// </summary>
+    /// <typeparam name="TKey">The key of the fields</typeparam>
+    /// <param name="values">The values typed</param>
+    /// <param name="key">The field</param>
+    /// <returns>The value</returns>
+    private static string? Typed<TKey>(Dictionary<TKey, string> values, TKey key) where TKey : notnull =>
+        values.GetValueOrDefault(key) is { Length: > 0 } value ? value.Trim() : null;
+
+    /// <summary>
+    /// Whether a field of a dynamic DNS provider is a secret, which the form never shows
+    /// </summary>
+    /// <param name="field">The field</param>
+    /// <returns>Whether it is a secret</returns>
+    private static bool Secret(DdnsField field) => field is DdnsField.Password or DdnsField.ApiKey or DdnsField.SecretApiKey or DdnsField.DynUrl;
+
+    /// <summary>
+    /// A name with its first letter in lower case, as the keys of the texts
+    /// </summary>
+    /// <param name="name">The name</param>
+    /// <returns>The key</returns>
+    private static string Camel(string name) => char.ToLowerInvariant(name[0]) + name[1..];
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>
+    /// The DNS provider chosen
+    /// </summary>
+    private AcmeDnsProvider? DnsProvider => this._dnsProviders?.FirstOrDefault(provider => provider.Hook == this._dnsHook);
+
+    /// <summary>
+    /// Whether the form has what the remote access needs: a valid name, a provider with its fields, and for the DNS
+    /// challenge a DNS provider with its required variables, typed or stored
+    /// </summary>
+    private bool Complete =>
+        Certificates.ValidDomain(this._domain?.Trim().ToLowerInvariant())
+        && DdnsProvider.Of(this._ddnsProtocol) is DdnsProvider ddns
+        && ddns.Fields.All(entry => Typed(this._ddnsValues, entry) is not null || this.Remote.Settings.DdnsValues.ContainsKey(entry))
+        && (this._challenge != AcmeChallenge.Dns
+            || (this.DnsProvider is AcmeDnsProvider provider
+                && provider.Variants[Math.Min(this._variant, provider.Variants.Count - 1)].All(variable => variable.Optional || Typed(this._dnsValues, variable.Name) is not null || this.Remote.Settings.DnsValues.ContainsKey(variable.Name))));
+
+    /// <summary>
+    /// Whether a change runs
+    /// </summary>
+    private bool Busy => this._enabling || this._disabling;
+
+    #endregion
+}

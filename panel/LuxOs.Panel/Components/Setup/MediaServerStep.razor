@@ -1,0 +1,22 @@
+@inject ServiceCatalog Catalog
+
+@* The media server, LMS or Roon Server *@
+<div class="card-header"><h2>@L["setup.steps.mediaServer"]</h2></div>
+<Yard TOption="ServiceId"
+      TValue="ServiceId"
+      AriaLabel="@L["setup.steps.mediaServer"]"
+      Items="s_servers"
+      OptionText="@(server => Catalog[server].Name)"
+      @bind-Value="Wizard.Answers.MediaServer" />
+<StepActions />
+
+@code {
+    #region Static fields
+
+    /// <summary>
+    /// The media servers
+    /// </summary>
+    private static readonly ServiceId[] s_servers = [ServiceId.Lms, ServiceId.Roon];
+
+    #endregion
+}

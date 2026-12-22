@@ -1,0 +1,6 @@
+/* An archive: its header, its data, its disks, then its action at the bottom of the card; the archives one under the other. */
+.archive { display: flex; flex-direction: column; gap: var(--lux-space-12); }
+.archive-actions { margin-block-start: auto; justify-content: flex-end; }
+.card-grid + .card-grid { margin-block-start: var(--lux-space-24); }
+/* The progress of a rebuild beside its archive keeps its own height. */
+.archive-grid { align-items: start; }

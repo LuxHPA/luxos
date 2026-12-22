@@ -1,0 +1,239 @@
+@using System.Net
+@using LuxOs.Panel.Storage
+@implements IDisposable
+@inject ServiceCatalog Catalog
+@inject PageScript Script
+@inject NavigationManager Navigation
+@inject IDiskInventory DiskInventory
+
+@*
+    What the setup does, then doing it: the name and the addresses, the time zone of the browser, the layout, the music
+    and the services with their addresses; the tasks one under the other while they run, the failed one with its reason
+    and the command to go on from it
+*@
+<div class="card-header"><h2>@L["setup.steps.summary"]</h2></div>
+<dl class="data-rows">
+    <KeyValue Key="@L["setup.summary.name"]" Mono>@($"{Answers.HostName}.local")</KeyValue>
+    @if (Answers.NewAddress is IPAddress address)
+    {
+        <KeyValue Key="@L["setup.network.newAddress"]" Mono>@address</KeyValue>
+    }
+    <KeyValue Key="@L["setup.summary.timeZone"]">@(_timeZone ?? "—")</KeyValue>
+    <KeyValue Key="@L["setup.steps.layout"]">@L["setup.layouts." + Answers.Layout.Key]</KeyValue>
+    @if (Answers.Layout.MediaServer)
+    {
+        <KeyValue Key="@L["setup.steps.music"]">@MusicText</KeyValue>
+        @if (Answers.MusicSource == MusicSource.Local && Answers.ExportMusic)
+        {
+            <KeyValue Key="@L["setup.summary.export"]" Mono>\\@(Answers.HostName).local\@SambaConfig.ShareName · @Answers.ExportUser</KeyValue>
+        }
+    }
+</dl>
+<h3 class="data-rows-title">@L["setup.summary.services"]</h3>
+<dl class="data-rows">
+    @foreach (ServiceAddress service in Addresses)
+    {
+        <KeyValue @key="service.Service" Key="@L.ServiceName(Catalog[service.Service])" Mono="@(service.Address is not null)">@(service.Address ?? (service.Service == ServiceId.Roon ? L["setup.summary.roonApp"] : "—"))</KeyValue>
+    }
+</dl>
+@if (Wizard.Tasks is IReadOnlyList<SetupTask> tasks)
+{
+    <h3 class="data-rows-title">@L["setup.summary.progress"]</h3>
+    <ol class="setup-tasks">
+        @foreach (SetupTask task in tasks)
+        {
+            <li @key="task" class="setup-task @task.State.ToString().ToLowerInvariant()">
+                <span class="task-line">
+                    <Node Tone="@Tone(task.State)" Filled="@(task.State == SetupTaskState.Done)" />
+                    <span data-marquee><span class="marquee-text">@L["setup.tasks." + task.Key, TaskSubject(task)]</span></span>
+                </span>
+                @if (task.Error is string error)
+                {
+                    <span class="data-reason">@error</span>
+                }
+            </li>
+        }
+    </ol>
+}
+<div class="wizard-actions">
+    @if (Wizard.Tasks is null)
+    {
+        <LuxButton Disabled="@(_timeZone is null)" OnClick="@(() => Wizard.Back())">@L["setup.back"]</LuxButton>
+    }
+    @if (Complete)
+    {
+        <LuxButton Appearance="LuxButtonAppearance.Primary" OnClick="@(() => Navigation.NavigateTo(string.Empty))">@L["setup.open"]</LuxButton>
+    }
+    else
+    {
+        <LuxButton Appearance="LuxButtonAppearance.Primary"
+                   Disabled="@(_timeZone is null)"
+                   Loading="Running"
+                   LoadingLabel="@L["setup.installing"]"
+                   OnClick="InstallAsync">@L[Failed ? "setup.retry" : "setup.install"]</LuxButton>
+    }
+</div>
+<ConfirmDialog @ref="_erase"
+               Title="@L["setup.summary.eraseTitle"]"
+               Text="@string.Join(" · ", ErasedDisks)"
+               CancelLabel="@L["common.cancel"]"
+               ConfirmLabel="@L["setup.summary.erase"]"
+               Danger
+               Confirmed="StartAsync" />
+
+@code {
+    #region Fields
+
+    /// <summary>
+    /// The time zone of the browser, or <see langword="null"/> until it is read
+    /// </summary>
+    private string? _timeZone;
+
+    /// <summary>
+    /// The disks of the appliance, read for the archive they make
+    /// </summary>
+    private IReadOnlyList<Disk> _disks = [];
+
+    /// <summary>
+    /// The confirmation of the erasure of the disks of the new archive
+    /// </summary>
+    private ConfirmDialog? _erase;
+
+    #endregion
+
+    #region Public methods
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        this.Wizard.Changed -= this.Refresh;
+    }
+
+    #endregion
+
+    #region Protected methods
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        this.Wizard.Changed += this.Refresh;
+        if (this.ErasesDisks)
+            this._disks = await this.DiskInventory.DisksAsync(CancellationToken.None);
+    }
+
+    /// <inheritdoc />
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+        this._timeZone = await this.Script.TimeZoneAsync();
+        this.StateHasChanged();
+    }
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// Starts the tasks, after the confirmation of the erasure when the setup formats disks
+    /// </summary>
+    /// <returns>A task that completes when the tasks started or the confirmation opened</returns>
+    private async Task InstallAsync()
+    {
+        if (this.Wizard.Tasks is null && this.ErasesDisks)
+            await this._erase!.ShowAsync();
+        else
+            await this.StartAsync();
+    }
+
+    /// <summary>
+    /// Runs the tasks from the first not done
+    /// </summary>
+    /// <returns>A task that completes when the tasks are done or one failed</returns>
+    private async Task StartAsync()
+    {
+        if (this.ErasesDisks)
+            await this._erase!.HideAsync();
+        await this.Wizard.FinishAsync(this._timeZone!);
+    }
+
+    /// <summary>
+    /// The tone of the node of a task
+    /// </summary>
+    /// <param name="state">Where the task is</param>
+    /// <returns>The tone</returns>
+    private static LuxTone Tone(SetupTaskState state) => state switch
+    {
+        SetupTaskState.Done => LuxTone.Good,
+        SetupTaskState.Running => LuxTone.Accent,
+        SetupTaskState.Failed => LuxTone.Error,
+        _ => LuxTone.Neutral,
+    };
+
+    /// <summary>
+    /// What a task acts on, as the person reads it
+    /// </summary>
+    /// <param name="task">The task</param>
+    /// <returns>The text</returns>
+    private string TaskSubject(SetupTask task) => task.Key is "install" or "luxDspSource" ? this.Catalog[Enum.Parse<ServiceId>(task.Subject!)].Name : task.Subject ?? string.Empty;
+
+    /// <summary>
+    /// Draws the step again after the wizard changed
+    /// </summary>
+    private void Refresh()
+    {
+        _ = this.InvokeAsync(this.StateHasChanged);
+    }
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>
+    /// The answers
+    /// </summary>
+    private SetupAnswers Answers => this.Wizard.Answers;
+
+    /// <summary>
+    /// The services of the layout with their addresses, the panel first
+    /// </summary>
+    private IReadOnlyList<ServiceAddress> Addresses => ServiceAddress.Of(this.Answers.Layout, this.Answers.MediaServer, $"{this.Answers.HostName}.local", this.Catalog);
+
+    /// <summary>
+    /// Where the music comes from, in a line
+    /// </summary>
+    private string MusicText => this.Answers.MusicSource == MusicSource.Network
+        ? this.Answers.Share.Address
+        : this.Answers.KeepDisks
+            ? L["setup.summary.keptVolumes", this.Answers.Volumes.Count + (this.Answers.SystemDiskMusic ? 1 : 0)]
+            : L["setup.summary.newArchive", this.Answers.ArchiveName, L["setup.music.modes." + this.Answers.ArchiveMode!.Key], this.Answers.ArchiveDisks.Count];
+
+    /// <summary>
+    /// Whether the setup formats disks into a new archive
+    /// </summary>
+    private bool ErasesDisks => this.Answers.Layout.MediaServer && this.Answers.MusicSource == MusicSource.Local && !this.Answers.KeepDisks;
+
+    /// <summary>
+    /// The disks the new archive erases
+    /// </summary>
+    private IEnumerable<string> ErasedDisks => this._disks
+        .Where(disk => this.Answers.ArchiveDisks.Contains(disk.Path))
+        .Select(disk => $"{disk.Model} {disk.Serial} ({disk.Path})");
+
+    /// <summary>
+    /// Whether the tasks run
+    /// </summary>
+    private bool Running => this.Wizard.Finishing is { IsCompleted: false };
+
+    /// <summary>
+    /// Whether a task failed
+    /// </summary>
+    private bool Failed => this.Wizard.Tasks?.Any(task => task.State == SetupTaskState.Failed) == true;
+
+    /// <summary>
+    /// Whether every task is done
+    /// </summary>
+    private bool Complete => this.Wizard.Tasks?.All(task => task.State == SetupTaskState.Done) == true;
+
+    #endregion
+}
