@@ -22,6 +22,11 @@ public sealed class BundleUpload : BackgroundService
     public const long MaxSize = 4L << 30;
 
     /// <summary>
+    /// The space of the data partition a bundle leaves free, so that it never fills the partition the services use
+    /// </summary>
+    public const long SpareSpace = 1L << 30;
+
+    /// <summary>
     /// The file of the bundle while it arrives
     /// </summary>
     internal const string PartName = "bundle.part";
@@ -248,7 +253,7 @@ public sealed class BundleUpload : BackgroundService
     internal static UploadRefusal? Refusal(long size, long free) =>
         size <= 0 ? new UploadRefusal(UploadRefusalReason.Unverified)
         : size > MaxSize ? new UploadRefusal(UploadRefusalReason.TooLarge)
-        : size > free ? new UploadRefusal(UploadRefusalReason.NoSpace, null, free)
+        : size > free - SpareSpace ? new UploadRefusal(UploadRefusalReason.NoSpace, null, free)
         : null;
 
     /// <summary>
@@ -470,7 +475,7 @@ public enum UploadRefusalReason
     TooLarge,
 
     /// <summary>
-    /// The bundle does not fit in the free space of the data partition
+    /// The bundle does not fit in the free space of the data partition with <see cref="BundleUpload.SpareSpace"/> left over
     /// </summary>
     NoSpace,
 

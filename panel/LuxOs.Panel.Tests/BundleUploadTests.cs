@@ -112,15 +112,16 @@ public sealed class BundleUploadTests : IDisposable
     [InlineData(0L, 10_000_000L, UploadRefusalReason.Unverified)]
     [InlineData(BundleUpload.MaxSize + 1, long.MaxValue, UploadRefusalReason.TooLarge)]
     [InlineData(900_000_000L, 899_999_999L, UploadRefusalReason.NoSpace)]
+    [InlineData(900_000_000L, 900_000_000L + BundleUpload.SpareSpace - 1, UploadRefusalReason.NoSpace)]
     public void BundleThatCannotArriveIsRefused(long size, long free, UploadRefusalReason reason)
     {
         Assert.Equal(reason, BundleUpload.Refusal(size, free)?.Reason);
     }
 
     [Fact]
-    public void BundleThatFitsArrives()
+    public void BundleThatFitsWithTheSpareSpaceArrives()
     {
-        Assert.Null(BundleUpload.Refusal(900_000_000, 900_000_000));
+        Assert.Null(BundleUpload.Refusal(900_000_000, 900_000_000 + BundleUpload.SpareSpace));
     }
 
     [Theory]
