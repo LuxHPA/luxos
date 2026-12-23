@@ -4,7 +4,6 @@
            id="@_id"
            type="@Type"
            name="@Name"
-           value="@Value"
            disabled="@Disabled"
            maxlength="@MaxLength"
            autocomplete="@AutoComplete"
@@ -13,8 +12,9 @@
            aria-label="@AriaLabel"
            aria-invalid="@(Invalid ? "true" : null)"
            aria-describedby="@DescribedByIds"
-           @oninput="Typed"
-           @onchange="Left"
+           @bind-value="Value"
+           @bind-value:event="@(Immediate ? "oninput" : "onchange")"
+           @bind-value:after="Changed"
            @attributes="AdditionalAttributes" />
 </LuxField>
 
@@ -46,26 +46,10 @@
     #region Private methods
 
     /// <summary>
-    /// Takes the text at each key, for an immediate input
+    /// Passes on the text the input took: at each key for an immediate input, otherwise when the input is left
     /// </summary>
-    /// <param name="args">The input</param>
-    private Task Typed(ChangeEventArgs args) => this.Immediate ? this.Take(args) : Task.CompletedTask;
-
-    /// <summary>
-    /// Takes the text when the input is left, for an input that is not immediate
-    /// </summary>
-    /// <param name="args">The change</param>
-    private Task Left(ChangeEventArgs args) => this.Immediate ? Task.CompletedTask : this.Take(args);
-
-    /// <summary>
-    /// Takes the text of the input
-    /// </summary>
-    /// <param name="args">The input or the change</param>
-    private Task Take(ChangeEventArgs args)
-    {
-        this.Value = args.Value as string ?? string.Empty;
-        return this.ValueChanged.InvokeAsync(this.Value);
-    }
+    /// <returns>A task that completes when the owner has the text</returns>
+    private Task Changed() => this.ValueChanged.InvokeAsync(this.Value ?? string.Empty);
 
     #endregion
 
