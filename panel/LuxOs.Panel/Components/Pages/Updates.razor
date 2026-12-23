@@ -27,7 +27,7 @@
     }
     <li class="list-row update-row">
         <div class="list-text">
-            <span class="list-headline">@SystemUpdate.Name</span>
+            <span class="list-headline" data-marquee><span class="marquee-text">@SystemUpdate.Name</span></span>
             <span class="list-supporting" data-marquee><span class="marquee-text">@SystemDetail(system)</span></span>
         </div>
         <AvailableVersion Checking="Check.Result is null" Error="@systemRelease?.Error" Version="@systemRelease?.Value?.Version" />
@@ -51,8 +51,8 @@
     }
     <li class="list-row update-row">
         <div class="list-text">
-            <span class="list-headline">Lux</span>
-            <span class="list-supporting">@($"LuxDSP {dsp.Version ?? "—"} · LuxPlayer {player.Version ?? "—"}")</span>
+            <span class="list-headline" data-marquee><span class="marquee-text">Lux</span></span>
+            <span class="list-supporting" data-marquee><span class="marquee-text">@($"LuxDSP {dsp.Version ?? "—"} · LuxPlayer {player.Version ?? "—"}")</span></span>
         </div>
         <AvailableVersion Checking="Check.Result is null" Error="@lux?.Error" Version="@lux?.Value?.Version" />
         @if (lux?.Value is LuxRelease release && LuxBehind(release.Version, dsp, player))
@@ -70,8 +70,8 @@
         Available<SemanticVersion?>? available = Check.Result?.Images.GetValueOrDefault(id);
         <li @key="id" class="list-row update-row">
             <div class="list-text">
-                <span class="list-headline">@L.ServiceName(status.Entry)</span>
-                <span class="list-supporting">@(status.Version ?? "—")</span>
+                <span class="list-headline" data-marquee><span class="marquee-text">@L.ServiceName(status.Entry)</span></span>
+                <span class="list-supporting" data-marquee><span class="marquee-text">@(status.Version ?? "—")</span></span>
             </div>
             <AvailableVersion Checking="Check.Result is null" Error="@available?.Error" Version="@available?.Value" />
             @if (available?.Value is SemanticVersion version && ImageBehind(status, version))
@@ -86,8 +86,8 @@
     }
     <li class="list-row update-row">
         <div class="list-text">
-            <span class="list-headline">@L.ServiceName(Board[ServiceId.Roon].Entry)</span>
-            <span class="list-supporting">@L["updates.selfUpdating"]</span>
+            <span class="list-headline" data-marquee><span class="marquee-text">@L.ServiceName(Board[ServiceId.Roon].Entry)</span></span>
+            <span class="list-supporting" data-marquee><span class="marquee-text">@L["updates.selfUpdating"]</span></span>
         </div>
     </li>
 </ul>

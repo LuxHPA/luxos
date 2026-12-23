@@ -97,8 +97,8 @@ code { font: var(--lux-type-mono); overflow-wrap: anywhere; }
 }
 .list-row:first-child { border-top: 0; }
 .list-text { display: grid; flex: 1 1 auto; min-width: 0; text-align: start; }
-.list-headline { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--lux-type-body-strong); color: var(--lux-text-1); }
-.list-supporting { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--lux-type-caption); color: var(--lux-text-2); }
+.list-headline { overflow: hidden; white-space: nowrap; font: var(--lux-type-body-strong); color: var(--lux-text-1); }
+.list-supporting { overflow: hidden; white-space: nowrap; font: var(--lux-type-caption); color: var(--lux-text-2); }
 /* A row that opens something: the whole row is the button. */
 .list-row > .row-button { display: flex; flex: 1 1 auto; align-self: stretch; align-items: center; min-width: 0; height: auto; min-height: var(--lux-row-2); margin-block: -1px; padding: 0; justify-content: flex-start; border: 0; border-radius: 0; background: none; color: inherit; font: var(--lux-type-body-strong); text-align: start; cursor: pointer; }
 /* A row that opens a page: the whole row is the link. */
@@ -120,11 +120,6 @@ code { font: var(--lux-type-mono); overflow-wrap: anywhere; }
 .list-row > .add-row { gap: var(--lux-space-12); color: var(--lux-accent); }
 .list-row > .add-row .lux-icon { width: var(--lux-icon-field); height: var(--lux-icon-field); }
 .list-row > .row-button:disabled { opacity: .38; cursor: default; }
-
-@media (width < 600px) {
-  /* The data of a row wraps rather than being cut. */
-  .list-supporting { white-space: normal; }
-}
 
 /* The response under the element of a profile, on the rule. */
 .inspector .response-panel { border-block-start: 1px solid var(--lux-rule); }
@@ -168,7 +163,7 @@ code { font: var(--lux-type-mono); overflow-wrap: anywhere; }
 /* A panel within a card, as a form that opens in it. */
 .sub-panel { padding: var(--lux-space-12) var(--lux-space-16); background: var(--lux-surface-2); border-radius: var(--lux-radius-12); }
 
-.stack { display: grid; gap: var(--lux-space-16); min-width: 0; }
+.stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--lux-space-16); min-width: 0; }
 
 .field-help, .muted { margin: 0; color: var(--lux-text-2); font: var(--lux-type-caption); }
 .field-error { margin: 0; color: var(--lux-error); font: var(--lux-type-caption); }
