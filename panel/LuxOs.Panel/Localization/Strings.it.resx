@@ -642,6 +642,9 @@
   <data name="setup.tasks.importArchive" xml:space="preserve">
     <value>Archivio {0}</value>
   </data>
+  <data name="setup.tasks.libraryScan" xml:space="preserve">
+    <value>Libreria di {0}</value>
+  </data>
   <data name="setup.tasks.createArchive" xml:space="preserve">
     <value>Archivio {0}</value>
   </data>

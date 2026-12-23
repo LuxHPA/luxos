@@ -114,6 +114,7 @@ builder.Services.AddSingleton<StatsMonitor>();
 // The first setup, with the host it configures: its network, its name and time zone, its disks and its graphics cards.
 // A development run on another system gets stand-ins of the host, which a release build does not contain
 builder.Services.AddSingleton<LuxDspClient>();
+builder.Services.AddSingleton<LmsClient>();
 builder.Services.AddSingleton<SetupWizard>();
 
 // The storage, with its alerts; the remote access; the backups on their schedule and their restore; Lux OS, with its

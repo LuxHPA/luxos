@@ -69,6 +69,11 @@ public sealed class SetupWizard
     private readonly LuxDspClient _luxDsp;
 
     /// <summary>
+    /// The commands of LMS
+    /// </summary>
+    private readonly LmsClient _lms;
+
+    /// <summary>
     /// The restore of backups
     /// </summary>
     private readonly BackupRestore _restore;
@@ -104,6 +109,7 @@ public sealed class SetupWizard
     /// <param name="operations">The operations on the services</param>
     /// <param name="board">The state of the services</param>
     /// <param name="luxDsp">The API of LuxDSP</param>
+    /// <param name="lms">The commands of LMS</param>
     /// <param name="restore">The restore of backups</param>
     /// <param name="archives">The archives of the host</param>
     /// <param name="remote">The remote access</param>
@@ -118,6 +124,7 @@ public sealed class SetupWizard
         ServiceOperations operations,
         ServiceBoard board,
         LuxDspClient luxDsp,
+        LmsClient lms,
         BackupRestore restore,
         IArchiveHost archives,
         RemoteAccessService remote,
@@ -132,6 +139,7 @@ public sealed class SetupWizard
         this._operations = operations;
         this._board = board;
         this._luxDsp = luxDsp;
+        this._lms = lms;
         this._restore = restore;
         this._archives = archives;
         this._remote = remote;
@@ -310,6 +318,9 @@ public sealed class SetupWizard
                     await this._operations.InstallAsync(service, false);
             }));
         }
+        // A restored LMS has its settings and playlists, and builds its library again from the music
+        if (restored && layout.MediaServer && answers.MediaServer == ServiceId.Lms)
+            tasks.Add(new SetupTask("libraryScan", "LMS", () => this._lms.RebuildLibraryAsync(CancellationToken.None)));
         // A restored LuxDSP keeps the source it had
         if (layout.MediaServer && layout.LuxDsp && !restored)
         {
