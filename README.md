@@ -62,8 +62,10 @@ host PID namespace, with the Docker socket, `/run/dbus`, `/var/lib/lux` and
 (`/usr/lib/lux/panel/luxos-panel.tar`, tagged as `/usr/lib/lux/panel/image`
 names it, `ghcr.io/luxhpa/luxos-panel:<version>`), which the first boot loads
 into Docker on the data partition and runs. From then on the container lives on:
-Docker restarts it and the panel replaces it with its own updates. The health
-check of the slot waits for the panel to answer.
+Docker restarts it and the panel replaces it with its own updates. A slot whose
+panel is newer than the one of the container, as after a system update, replaces
+the container with its own at boot; an older one leaves the container as it is.
+The health check of the slot waits for the panel to answer.
 
 ### LuxPlayer
 

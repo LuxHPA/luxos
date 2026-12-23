@@ -1,7 +1,8 @@
 [Unit]
 Description=Confirm the booted system slot
 Wants=docker.service
-After=docker.service lux-rauc-config.service
+# After the panel of the slot replaced an older one, so the check is on the panel the slot brings
+After=docker.service lux-rauc-config.service lux-panel.service
 
 [Service]
 Type=exec

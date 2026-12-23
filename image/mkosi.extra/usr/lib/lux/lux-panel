@@ -1,18 +1,31 @@
 #!/bin/bash
 # Starts the panel in its container, created from the image of the slot when there is none yet. The container then
-# lives on: Docker restarts it at every boot, and the panel replaces it with its own updates.
+# lives on: Docker restarts it at every boot, and the panel replaces it with its own updates. A slot that carries a
+# newer panel than the one of the container, as a system update brings, replaces the container with its own; an older
+# one never does, so a panel updated on its own stays.
 set -euo pipefail
 
 folder=/usr/lib/lux/panel
 image=$(<"$folder/image")
 container=luxos-panel
 
+version_of() {
+    docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' "$1"
+}
+
+previous=
 if docker container inspect "$container" >/dev/null 2>&1; then
-    docker start "$container" >/dev/null
-    exit 0
+    previous=$(docker container inspect --format '{{.Image}}' "$container")
+    running=$(version_of "$previous")
+    slot=${image##*:}
+    if [[ -z $running || $running == "$slot" || $(printf '%s\n' "$running" "$slot" | sort -V | tail -n 1) != "$slot" ]]; then
+        docker start "$container" >/dev/null
+        exit 0
+    fi
 fi
 
 docker image inspect "$image" >/dev/null 2>&1 || docker load --quiet --input "$folder/luxos-panel.tar"
+docker rm --force "$container" >/dev/null 2>&1 || true
 # The host network gives the panel port 80 and the addresses of the appliance, the host PID namespace the /proc of the
 # host and nsenter into its init, the privileges /sys, the disks and the namespaces of init
 docker run --detach --name "$container" --restart unless-stopped --privileged --pid host --network host \
@@ -21,3 +34,7 @@ docker run --detach --name "$container" --restart unless-stopped --privileged --
     --volume /var/lib/lux:/var/lib/lux \
     --volume /srv/music:/srv/music:rslave \
     "$image" >/dev/null
+# The panel the slot replaced is of no more use; it stays only if something else uses it
+if [[ -n $previous && $previous != "$(docker image inspect --format '{{.Id}}' "$image")" ]]; then
+    docker image rm "$previous" >/dev/null 2>&1 || true
+fi
