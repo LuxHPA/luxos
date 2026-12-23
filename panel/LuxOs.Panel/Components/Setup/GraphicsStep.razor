@@ -8,7 +8,7 @@
     check gives LuxDSP the card and shows what its Vulkan probe found
 *@
 <div class="card-header">
-    <h2>@L["setup.steps.graphics"]</h2>
+    <h2 data-marquee><span class="marquee-text">@L["setup.steps.graphics"]</span></h2>
     @if (_cards is { Count: > 0 })
     {
         <IconButton Icon="LuxIcons.Retry" Label="@L["setup.graphics.check"]" Loading="_checking" LoadingLabel="@L["setup.graphics.checking"]" OnClick="CheckAsync" />
@@ -35,7 +35,7 @@ else
     @foreach (GraphicsCard card in _cards.Where(card => !card.Supported))
     {
         <div class="card-header" @key="card.Slot">
-            <span>@card.Name</span>
+            <span data-marquee><span class="marquee-text">@card.Name</span></span>
             <Tag>@L["setup.graphics.unsupported"]</Tag>
         </div>
     }

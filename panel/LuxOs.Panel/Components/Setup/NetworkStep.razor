@@ -8,7 +8,7 @@
     name and security, DHCP or a static address, and the address of the appliance after the change
 *@
 <div class="card-header">
-    <h2>@L["setup.steps.network"]</h2>
+    <h2 data-marquee><span class="marquee-text">@L["setup.steps.network"]</span></h2>
     <IconButton Icon="LuxIcons.Retry" Label="@L["setup.network.reload"]" Disabled="Applying" OnClick="LoadAsync" />
 </div>
 @if (_interfaces is null)
@@ -20,7 +20,7 @@ else
     @foreach (HostInterface entry in _interfaces)
     {
         <div class="card-header" @key="entry.Interface">
-            <h3 class="data-rows-title">@entry.Interface · @L["setup.network.kinds." + entry.Kind.ToString().ToLowerInvariant()]</h3>
+            <h3 class="data-rows-title" data-marquee><span class="marquee-text">@entry.Interface · @L["setup.network.kinds." + entry.Kind.ToString().ToLowerInvariant()]</span></h3>
             <Tag Tone="@(entry.Connected ? LuxTone.Good : LuxTone.Neutral)" Dot>@L[entry.Connected ? "setup.network.connected" : "setup.network.disconnected"]</Tag>
         </div>
         <dl class="data-rows">

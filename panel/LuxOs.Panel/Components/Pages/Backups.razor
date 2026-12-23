@@ -18,7 +18,7 @@
 <div class="card-grid backup-grid">
     <section class="card backup" aria-labelledby="backup-state">
         <div class="card-header">
-            <h2 id="backup-state">@L["backup.last"]</h2>
+            <h2 id="backup-state" data-marquee><span class="marquee-text">@L["backup.last"]</span></h2>
             <Tag Tone="@OutcomeTone" Dot>@L["backup.outcomes." + OutcomeKey]</Tag>
         </div>
         <dl class="data-rows">
@@ -28,7 +28,7 @@
         </dl>
         @if (Service.Settings.LastError is string lastError && !Service.Running)
         {
-            <p class="field-error">@lastError</p>
+            <p class="field-error" data-marquee><span class="marquee-text">@lastError</span></p>
         }
         <div class="actions backup-actions">
             <LuxButton Appearance="LuxButtonAppearance.Primary"
@@ -40,7 +40,7 @@
     </section>
 
     <section class="card backup" aria-labelledby="backup-settings">
-        <div class="card-header"><h2 id="backup-settings">@L["backup.settings"]</h2></div>
+        <div class="card-header"><h2 id="backup-settings" data-marquee><span class="marquee-text">@L["backup.settings"]</span></h2></div>
         @if (_disks is null)
         {
             <LoadingThread />

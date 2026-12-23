@@ -74,10 +74,10 @@
                     StepState state = Board.StateOf(step);
                     <li @key="step" class="list-row step">
                         <span class="list-text">
-                            <span class="list-headline">@L["steps." + step.ToString().ToLowerInvariant()]</span>
+                            <span class="list-headline" data-marquee><span class="marquee-text">@L["steps." + step.ToString().ToLowerInvariant()]</span></span>
                             @if (state == StepState.Failed)
                             {
-                                <span class="field-error step-error">@Board.Error</span>
+                                <span class="field-error" data-marquee><span class="marquee-text">@Board.Error</span></span>
                             }
                         </span>
                         @switch (state)

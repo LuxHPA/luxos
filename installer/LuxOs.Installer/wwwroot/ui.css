@@ -73,7 +73,7 @@ code { font: var(--lux-type-mono); overflow-wrap: anywhere; }
 .card-header { display: flex; align-items: center; gap: var(--lux-space-8); min-height: var(--lux-touch); margin-block: calc(-1 * var(--lux-space-4)); }
 .card-header > h2, .card-header > h3 { flex: 1 1 auto; min-width: 0; margin: 0; overflow: hidden; white-space: nowrap; font: var(--lux-type-body-strong); color: var(--lux-text-1); text-transform: none; letter-spacing: 0; }
 /* A name written in a field in the header of a card. */
-.card-header .title-input .field-control input { font: var(--lux-type-body-strong); text-overflow: ellipsis; }
+.card-header .title-input .field-control input { font: var(--lux-type-body-strong); }
 .card-actions { display: flex; align-items: center; gap: 0; flex: none; margin-inline-end: calc(-1 * var(--lux-space-8)); }
 .page-section { display: grid; gap: var(--lux-space-12); margin-block-start: var(--lux-space-36); }
 
@@ -97,8 +97,8 @@ code { font: var(--lux-type-mono); overflow-wrap: anywhere; }
 }
 .list-row:first-child { border-top: 0; }
 .list-text { display: grid; flex: 1 1 auto; min-width: 0; text-align: start; }
-.list-headline { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--lux-type-body-strong); color: var(--lux-text-1); }
-.list-supporting { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--lux-type-caption); color: var(--lux-text-2); }
+.list-headline { overflow: hidden; white-space: nowrap; font: var(--lux-type-body-strong); color: var(--lux-text-1); }
+.list-supporting { overflow: hidden; white-space: nowrap; font: var(--lux-type-caption); color: var(--lux-text-2); }
 /* A row that opens something: the whole row is the button. */
 .list-row > .row-button { display: flex; flex: 1 1 auto; align-self: stretch; align-items: center; min-width: 0; height: auto; min-height: var(--lux-row-2); margin-block: -1px; padding: 0; justify-content: flex-start; border: 0; border-radius: 0; background: none; color: inherit; font: var(--lux-type-body-strong); text-align: start; cursor: pointer; }
 /* A row that opens a page: the whole row is the link. */
@@ -120,11 +120,6 @@ code { font: var(--lux-type-mono); overflow-wrap: anywhere; }
 .list-row > .add-row { gap: var(--lux-space-12); color: var(--lux-accent); }
 .list-row > .add-row .lux-icon { width: var(--lux-icon-field); height: var(--lux-icon-field); }
 .list-row > .row-button:disabled { opacity: .38; cursor: default; }
-
-@media (width < 600px) {
-  /* The data of a row wraps rather than being cut. */
-  .list-supporting { white-space: normal; }
-}
 
 /* The response under the element of a profile, on the rule. */
 .inspector .response-panel { border-block-start: 1px solid var(--lux-rule); }
@@ -277,7 +272,7 @@ code { font: var(--lux-type-mono); overflow-wrap: anywhere; }
   outline: none;
   user-select: none;
 }
-.lux-option .option-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.lux-option .option-text { flex: 1 1 auto; min-width: 0; }
 .lux-option .item-icon { width: var(--lux-icon-small); height: var(--lux-icon-small); color: var(--lux-text-2); }
 .lux-option:is([aria-selected="true"], [aria-checked="true"]) { font-weight: 600; }
 .lux-option[data-marked], .lux-option:focus-visible { outline: none; background: var(--lux-surface-2); }

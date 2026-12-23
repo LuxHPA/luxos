@@ -93,7 +93,7 @@
 </ul>
 @if (Check.Result is UpdateResult result)
 {
-    <p class="muted checked">@L["updates.checkedAt", result.Time.ToLocalTime().ToString("g", System.Globalization.CultureInfo.CurrentCulture)]</p>
+    <p class="muted checked" data-marquee><span class="marquee-text">@L["updates.checkedAt", result.Time.ToLocalTime().ToString("g", System.Globalization.CultureInfo.CurrentCulture)]</span></p>
 }
 
 <ConfirmDialog @ref="_dialog"

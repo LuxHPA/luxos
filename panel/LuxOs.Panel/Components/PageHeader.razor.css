@@ -31,7 +31,7 @@
 */
 .title-field { position: relative; min-width: 0; }
 .title-field ::deep .field-control { min-height: 0; }
-.title-field ::deep .field-control input { height: auto; text-overflow: ellipsis; }
+.title-field ::deep .field-control input { height: auto; }
 .title-field ::deep .taper-title { position: absolute; inset: 0 0 auto; pointer-events: none; }
 .title-field:not(:focus-within) ::deep .field-control::after { visibility: hidden; }
 .title-field:focus-within ::deep .taper-title, .title-field:not(.filled) ::deep .taper-title { visibility: hidden; }

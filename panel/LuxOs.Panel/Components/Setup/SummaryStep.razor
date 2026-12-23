@@ -12,7 +12,7 @@
     the sources of a restored configuration first, and the services with their addresses; the tasks one under the other while they run, the failed one with its reason
     and the command to go on from it
 *@
-<div class="card-header"><h2>@L["setup.steps.summary"]</h2></div>
+<div class="card-header"><h2 data-marquee><span class="marquee-text">@L["setup.steps.summary"]</span></h2></div>
 <dl class="data-rows">
     <KeyValue Key="@L["setup.summary.name"]" Mono>@($"{Answers.HostName}.local")</KeyValue>
     @if (Answers.NewAddress is IPAddress address)
@@ -50,7 +50,7 @@
                 </span>
                 @if (task.Error is string error)
                 {
-                    <span class="data-reason">@error</span>
+                    <span class="data-reason" data-marquee><span class="marquee-text">@error</span></span>
                 }
             </li>
         }

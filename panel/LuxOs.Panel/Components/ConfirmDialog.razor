@@ -3,7 +3,7 @@
     <ChildContent>
         @if (!string.IsNullOrEmpty(Text))
         {
-            <p>@Text</p>
+            <p data-marquee><span class="marquee-text">@Text</span></p>
         }
         @ChildContent
     </ChildContent>

@@ -17,7 +17,7 @@ else
     <div class="card-grid">
         <section class="card ssh" aria-labelledby="ssh-state">
             <div class="card-header">
-                <h2 id="ssh-state">@L["ssh.access"]</h2>
+                <h2 id="ssh-state" data-marquee><span class="marquee-text">@L["ssh.access"]</span></h2>
                 <Tag Tone="@(on ? LuxTone.Good : LuxTone.Neutral)" Dot>@L["ssh.states." + Camel(state)]</Tag>
             </div>
             @if (on)

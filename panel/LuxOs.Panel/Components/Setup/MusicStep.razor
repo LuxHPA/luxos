@@ -8,7 +8,7 @@
     the number of disks suggests, then shared on the home network or not; or a share on the network, tested before the
     setup goes on
 *@
-<div class="card-header"><h2>@L["setup.steps.music"]</h2></div>
+<div class="card-header"><h2 data-marquee><span class="marquee-text">@L["setup.steps.music"]</span></h2></div>
 <Yard TOption="MusicSource"
       TValue="MusicSource"
       AriaLabel="@L["setup.steps.music"]"
@@ -138,7 +138,7 @@ else
     </div>
     @if (Tested is { Reached: false, Error: string error })
     {
-        <p class="field-error" role="alert">@L.ShareError(error)</p>
+        <p class="field-error" role="alert" data-marquee><span class="marquee-text">@L.ShareError(error)</span></p>
     }
 }
 <StepActions CanAdvance="CanAdvance" Busy="_testing" />

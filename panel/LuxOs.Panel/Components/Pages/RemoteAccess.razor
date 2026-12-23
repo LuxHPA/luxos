@@ -16,7 +16,7 @@
 <div class="card-grid remote-grid">
     <section class="card remote" aria-labelledby="remote-state">
         <div class="card-header">
-            <h2 id="remote-state">@L["remote.state"]</h2>
+            <h2 id="remote-state" data-marquee><span class="marquee-text">@L["remote.state"]</span></h2>
             <Tag Tone="@(Remote.Settings.Enabled ? LuxTone.Good : LuxTone.Neutral)" Dot>@L[Remote.Settings.Enabled ? "remote.on" : "remote.off"]</Tag>
         </div>
         @if (_status is not RemoteAccessStatus status)
@@ -52,7 +52,7 @@
     </section>
 
     <section class="card remote" aria-labelledby="remote-settings">
-        <div class="card-header"><h2 id="remote-settings">@L["remote.settings"]</h2></div>
+        <div class="card-header"><h2 id="remote-settings" data-marquee><span class="marquee-text">@L["remote.settings"]</span></h2></div>
         <form class="stack" @onsubmit="EnableAsync">
             <div class="form-grid">
                 <LuxTextInput Class="wide" Label="@L["remote.domain"]" Mono Immediate AutoComplete="off" spellcheck="false" Disabled="Busy"
@@ -148,7 +148,7 @@
             }
             @if ((_error ?? Remote.Error) is string error && Remote.Running is null)
             {
-                <p class="field-error" role="alert">@error</p>
+                <p class="field-error" role="alert" data-marquee><span class="marquee-text">@error</span></p>
             }
             <div class="actions remote-actions">
                 <LuxButton Type="submit"

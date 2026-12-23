@@ -1,8 +1,10 @@
 /*
-    One line in the size the fitting chose, the last weight on the line and on its ellipsis; the letters carry their own
-    weights. Before the fitting runs the title takes the size of the window class.
+    One line in the size the fitting chose, the last weight on the line; the letters carry their own weights. A title
+    longer than the line at the last size scrolls. Before the fitting runs the title takes the size of the window class.
+    The text for screen readers stays inside the line.
 */
 .taper-title {
+  position: relative;
   display: block;
   min-width: 0;
   margin: 0;
@@ -12,6 +14,5 @@
   letter-spacing: var(--taper-tracking, var(--lux-type-display-tracking));
   color: var(--lux-text-1);
   white-space: nowrap;
-  text-overflow: ellipsis;
   text-transform: none;
 }

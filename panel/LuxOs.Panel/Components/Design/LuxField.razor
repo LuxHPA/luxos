@@ -2,12 +2,12 @@
 <div class="lux-field @(Invalid ? "invalid" : null) @(Disabled ? "disabled" : null) @(Mono ? "mono" : null) @Class">
     @if (!string.IsNullOrEmpty(Label))
     {
-        <label class="field-label" id="@LabelId" for="@For">@Label</label>
+        <label class="field-label" id="@LabelId" for="@For" data-marquee><span class="marquee-text">@Label</span></label>
     }
     <div class="field-control">@ChildContent</div>
     @if (!string.IsNullOrEmpty(Message))
     {
-        <p class="field-message" id="@MessageId" role="@(Invalid ? "alert" : null)">@Message</p>
+        <p class="field-message" id="@MessageId" role="@(Invalid ? "alert" : null)" data-marquee><span class="marquee-text">@Message</span></p>
     }
 </div>
 

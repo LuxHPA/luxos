@@ -36,7 +36,7 @@ else
                 <div @key="archive.Guid" class="card-grid archive-grid">
                     <section class="card archive" aria-labelledby="@($"archive-{archive.Guid}")">
                         <div class="card-header">
-                            <h2 id="@($"archive-{archive.Guid}")">@archive.Name</h2>
+                            <h2 id="@($"archive-{archive.Guid}")" data-marquee><span class="marquee-text">@archive.Name</span></h2>
                             <Tag Tone="@StateTone(archive)" Dot>@L["storage.states." + StateKey(archive)]</Tag>
                         </div>
                         <dl class="data-rows">
@@ -47,7 +47,7 @@ else
                         </dl>
                         @if (archive.Resilvering)
                         {
-                            <p class="muted">@L["storage.restoringRisk"]</p>
+                            <p class="muted" data-marquee><span class="marquee-text">@L["storage.restoringRisk"]</span></p>
                         }
                         <h3 class="data-rows-title">@L["storage.disks"]</h3>
                         <ul class="list">
@@ -157,7 +157,7 @@ else
                 }
             </div>
             <section class="card stack" aria-labelledby="add-source-title">
-                <div class="card-header"><h2 id="add-source-title">@L["storage.addSource"]</h2></div>
+                <div class="card-header"><h2 id="add-source-title" data-marquee><span class="marquee-text">@L["storage.addSource"]</span></h2></div>
                 <Yard TOption="MusicLocationKind"
                       TValue="MusicLocationKind"
                       AriaLabel="@L["storage.addSource"]"
@@ -206,7 +206,7 @@ else
                         </div>
                         @if (_shareTest is { Reached: false, Error: string testError } && _tested == Share)
                         {
-                            <p class="field-error" role="alert">@L.ShareError(testError)</p>
+                            <p class="field-error" role="alert" data-marquee><span class="marquee-text">@L.ShareError(testError)</span></p>
                         }
                         break;
                     default:

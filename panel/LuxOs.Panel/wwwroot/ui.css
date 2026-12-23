@@ -71,9 +71,11 @@ code { font: var(--lux-type-mono); overflow-wrap: anywhere; }
 /* The cards share the width of the page, as the lists under them do, as many per row as fit. */
 .card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: var(--lux-space-24); align-items: stretch; }
 .card-header { display: flex; align-items: center; gap: var(--lux-space-8); min-height: var(--lux-touch); margin-block: calc(-1 * var(--lux-space-4)); }
-.card-header > h2, .card-header > h3 { flex: 1 1 auto; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--lux-type-body-strong); color: var(--lux-text-1); text-transform: none; letter-spacing: 0; }
+.card-header > h2, .card-header > h3 { flex: 1 1 auto; min-width: 0; margin: 0; overflow: hidden; white-space: nowrap; font: var(--lux-type-body-strong); color: var(--lux-text-1); text-transform: none; letter-spacing: 0; }
+/* A name in the header of a card beside its tags takes the room they leave, scrolling when it does not fit. */
+.card-header > span[data-marquee] { flex: 1 1 auto; min-width: 0; }
 /* A name written in a field in the header of a card. */
-.card-header .title-input .field-control input { font: var(--lux-type-body-strong); text-overflow: ellipsis; }
+.card-header .title-input .field-control input { font: var(--lux-type-body-strong); }
 .card-actions { display: flex; align-items: center; gap: 0; flex: none; margin-inline-end: calc(-1 * var(--lux-space-8)); }
 .page-section { display: grid; gap: var(--lux-space-12); margin-block-start: var(--lux-space-36); }
 
@@ -272,7 +274,7 @@ code { font: var(--lux-type-mono); overflow-wrap: anywhere; }
   outline: none;
   user-select: none;
 }
-.lux-option .option-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.lux-option .option-text { flex: 1 1 auto; min-width: 0; }
 .lux-option .item-icon { width: var(--lux-icon-small); height: var(--lux-icon-small); color: var(--lux-text-2); }
 .lux-option:is([aria-selected="true"], [aria-checked="true"]) { font-weight: 600; }
 .lux-option[data-marked], .lux-option:focus-visible { outline: none; background: var(--lux-surface-2); }

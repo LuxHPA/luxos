@@ -8,7 +8,7 @@
     A new configuration, or one restored from a backup: the destination where the backups are, the backups found there,
     the newest first, and the restore of the one chosen
 *@
-<div class="card-header"><h2>@L["setup.steps.start"]</h2></div>
+<div class="card-header"><h2 data-marquee><span class="marquee-text">@L["setup.steps.start"]</span></h2></div>
 @if (Wizard.Answers.Restored is BackupManifest restored)
 {
     <dl class="data-rows">
@@ -43,7 +43,7 @@ else
             </div>
             @if (_error is string error)
             {
-                <p class="field-error" role="alert">@error</p>
+                <p class="field-error" role="alert" data-marquee><span class="marquee-text">@error</span></p>
             }
             @if (_backups is not null && _searched == _destination)
             {

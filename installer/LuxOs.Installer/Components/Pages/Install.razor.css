@@ -3,5 +3,4 @@
 .disk-actions { margin-block-start: auto; justify-content: flex-end; }
 /* A step: its name, the error under it when it failed, and its state at the end. */
 .step { padding-inline-end: var(--lux-space-16); }
-.step-error { white-space: normal; overflow-wrap: anywhere; }
 .failed-actions { margin-block-start: var(--lux-space-24); justify-content: flex-end; }

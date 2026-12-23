@@ -15,5 +15,5 @@
 .lux-yard ::deep .yard-chip { width: var(--lux-chip-option); margin-inline-start: calc(-1 * var(--lux-stroke-hair)); }
 .lux-yard:has(input:disabled) { opacity: .38; }
 .lux-yard:has(input:disabled) .yard-option { cursor: default; }
-.yard-label, .yard-message { margin: 0; font: var(--lux-type-caption); color: var(--lux-text-2); overflow-wrap: anywhere; }
+.yard-label, .yard-message { margin: 0; font: var(--lux-type-caption); color: var(--lux-text-2); }
 .invalid .yard-message { color: var(--lux-error); }

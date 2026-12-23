@@ -12,7 +12,7 @@
 
 @if (Board.DockerProblem is string problem)
 {
-    <p class="field-error" role="alert">@L["services.dockerUnreachable", problem]</p>
+    <p class="field-error" role="alert" data-marquee><span class="marquee-text">@L["services.dockerUnreachable", problem]</span></p>
 }
 <div class="card-grid">
     @foreach (ServiceStatus status in Board.Statuses)
@@ -22,7 +22,7 @@
         bool running = Operations.Running?.Service == entry.Id;
         <section @key="entry.Id" class="card service" aria-labelledby="@($"service-{entry.Id}")">
             <div class="card-header">
-                <h2 id="@($"service-{entry.Id}")">@L.ServiceName(entry)</h2>
+                <h2 id="@($"service-{entry.Id}")" data-marquee><span class="marquee-text">@L.ServiceName(entry)</span></h2>
                 <ServiceStateTag State="status.State" />
             </div>
             <dl class="data-rows">
