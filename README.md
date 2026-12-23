@@ -41,8 +41,9 @@ snapshot of snapshot.debian.org, plus the Docker and NVIDIA Debian repositories
   there persists (machine ID, hostname, time zone, mount units, Samba, users,
   ZFS cache, NetworkManager connections), while the files nobody changed come
   from the booted slot. The users and groups of the image are added again at
-  every boot by systemd-sysusers. ZFS imports the pools from
-  `/etc/zfs/zpool.cache`, and scans the disks when there is none.
+  every boot by systemd-sysusers. ZFS imports the pools of
+  `/etc/zfs/zpool.cache` whose disks are there, and a pool that does not open never
+  fails the start; a pool found on other disks is imported only from the panel.
 - Every Ethernet interface connects with DHCP through the profile of the image
   (`/usr/lib/NetworkManager/system-connections/lux-ethernet.nmconnection`), active on any number of interfaces at
   once; a profile of the installer or of the panel for an interface comes first.
