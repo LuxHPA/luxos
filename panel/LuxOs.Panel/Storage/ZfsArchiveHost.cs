@@ -51,8 +51,9 @@ public sealed partial class ZfsArchiveHost(HostShell shell) : IArchiveHost, IDis
         shell.RunAsync("zpool", ["import", "-d", "/dev/disk/by-id", name], null, cancellation);
 
     /// <inheritdoc />
+    /// <remarks>The empty folder the archive was mounted on goes too, or it would stay among the music as an empty one</remarks>
     public Task ExportAsync(string name, CancellationToken cancellation) =>
-        shell.RunAsync("zpool", ["export", name], null, cancellation);
+        shell.RunAsync("sh", ["-c", "folder=$(zfs get -H -o value mountpoint \"$1\") && zpool export \"$1\" && { rmdir \"$folder\" 2>/dev/null || true; }", "sh", name], null, cancellation);
 
     /// <inheritdoc />
     public async Task<DiskHealth> ReadAsync(string device, CancellationToken cancellation) =>
