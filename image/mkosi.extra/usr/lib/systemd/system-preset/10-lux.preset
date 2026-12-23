@@ -32,5 +32,6 @@ disable nvidia-cdi-refresh.path
 enable lux-rauc-config.service
 enable lux-health.service
 enable lux-panel.service
+enable luxplayer.service
 disable ssh.service
 disable ssh.socket

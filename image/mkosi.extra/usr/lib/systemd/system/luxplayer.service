@@ -1,0 +1,28 @@
+# LuxPlayer, installed by the panel in /var/lib/lux/luxplayer: the unit starts it once the panel installed it. The ID of
+# the player stays in /var/lib/lux/luxplayer-state, outside the folder the panel replaces at every installation, so
+# media servers and LuxDSP keep knowing the player across updates, uninstallations and backups.
+[Unit]
+Description=LuxPlayer network audio player
+ConditionPathExists=/var/lib/lux/luxplayer/luxplayer
+RequiresMountsFor=/var/lib/lux
+After=network-online.target sound.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=luxplayer
+Group=luxplayer
+SupplementaryGroups=audio
+ExecStart=/var/lib/lux/luxplayer/luxplayer
+Restart=always
+RestartSec=5s
+# The output thread runs at the real-time priority LuxDSP sets for the player
+LimitRTPRIO=99
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+StateDirectory=lux/luxplayer-state
+
+[Install]
+WantedBy=multi-user.target
