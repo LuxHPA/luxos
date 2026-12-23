@@ -73,6 +73,11 @@ public sealed class RemoteAccessService
     /// </summary>
     private readonly string _file;
 
+    /// <summary>
+    /// Lets one change of the remote access run at a time
+    /// </summary>
+    private readonly SemaphoreSlim _changing = new SemaphoreSlim(1, 1);
+
     #endregion
 
     #region Constructor
@@ -117,7 +122,7 @@ public sealed class RemoteAccessService
     /// <param name="settings">The settings</param>
     /// <param name="cancellation">Cancels the work</param>
     /// <returns>A task that completes when Caddy serves the public name</returns>
-    public async Task EnableAsync(RemoteAccessSettings settings, CancellationToken cancellation)
+    public Task EnableAsync(RemoteAccessSettings settings, CancellationToken cancellation) => this.ChangeAsync(RemoteAccessChange.Enable, async () =>
     {
         string domain = settings.Domain!.Trim().ToLowerInvariant();
         DdnsProvider provider = DdnsProvider.Of(settings.DdnsProtocol) ?? throw new InvalidOperationException("no dynamic DNS provider");
@@ -127,19 +132,19 @@ public sealed class RemoteAccessService
         await this._host.CertifyAsync(new CertificateRequest(domain, settings.Challenge, settings.DnsHook, settings.DnsValues, this._caddy.CertificateFolder), cancellation);
         await this.ServeAsync(Caddyfile.WithSite(domain, this._options.LuxDspPort));
         await this.SaveAsync(settings with { Enabled = true, Domain = domain });
-    }
+    });
 
     /// <summary>
     /// Turns the remote access off: Caddy serves nothing and ddclient stops; the settings and the certificate stay
     /// </summary>
     /// <param name="cancellation">Cancels the work</param>
     /// <returns>A task that completes when nothing of the appliance is served outside</returns>
-    public async Task DisableAsync(CancellationToken cancellation)
+    public Task DisableAsync(CancellationToken cancellation) => this.ChangeAsync(RemoteAccessChange.Disable, async () =>
     {
         await this.ServeAsync(Caddyfile.Empty());
         await this._host.StopDdnsAsync(cancellation);
         await this.SaveAsync(this.Settings with { Enabled = false });
-    }
+    });
 
     /// <summary>
     /// Reads the state of the remote access: the public address, the addresses the public name resolves to, the expiry
@@ -189,6 +194,37 @@ public sealed class RemoteAccessService
     #endregion
 
     #region Private methods
+
+    /// <summary>
+    /// Runs a change of the remote access, refused while another one runs; the pages follow it while it runs, and the
+    /// reason it failed, until the next change
+    /// </summary>
+    /// <param name="kind">The change</param>
+    /// <param name="change">The work</param>
+    /// <returns>A task that completes when the change is done or failed</returns>
+    private async Task ChangeAsync(RemoteAccessChange kind, Func<Task> change)
+    {
+        if (!await this._changing.WaitAsync(0))
+            throw new InvalidOperationException("the remote access is already changing");
+        try
+        {
+            this.Running = kind;
+            this.Error = null;
+            this.Changed?.Invoke();
+            await change();
+        }
+        catch (Exception error)
+        {
+            this.Error = error.Message;
+            throw;
+        }
+        finally
+        {
+            this.Running = null;
+            this._changing.Release();
+            this.Changed?.Invoke();
+        }
+    }
 
     /// <summary>
     /// Reads the file of the settings
@@ -250,6 +286,25 @@ public sealed class RemoteAccessService
     /// </summary>
     public RemoteAccessSettings Settings { get; private set; }
 
+    /// <summary>
+    /// The change that runs, none when the remote access is still
+    /// </summary>
+    public RemoteAccessChange? Running { get; private set; }
+
+    /// <summary>
+    /// Why the last change failed, none when it succeeded
+    /// </summary>
+    public string? Error { get; private set; }
+
+    #endregion
+
+    #region Events
+
+    /// <summary>
+    /// Raised when a change starts and when it ends
+    /// </summary>
+    public event Action? Changed;
+
     #endregion
 }
 
@@ -299,4 +354,20 @@ public sealed record RemoteAccessStatus(IPAddress? PublicAddress, IReadOnlyList<
     public bool Resolves => this.PublicAddress is IPAddress address && this.Resolved.Contains(address);
 
     #endregion
+}
+
+/// <summary>
+/// A change of the remote access
+/// </summary>
+public enum RemoteAccessChange
+{
+    /// <summary>
+    /// Turning it on, or applying its settings again
+    /// </summary>
+    Enable,
+
+    /// <summary>
+    /// Turning it off
+    /// </summary>
+    Disable,
 }

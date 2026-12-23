@@ -2,6 +2,7 @@
 @using System.Net
 @using LuxOs.Panel.Player
 @using LuxOs.Panel.RemoteAccess
+@implements IDisposable
 @inject RemoteAccessService Remote
 @inject Toasts Toasts
 
@@ -45,7 +46,7 @@
         @if (Remote.Settings.Enabled)
         {
             <div class="actions remote-actions">
-                <LuxButton Appearance="LuxButtonAppearance.GhostDanger" Disabled="Busy" Loading="_disabling" LoadingLabel="@L["remote.disabling"]" OnClick="DisableAsync">@L["remote.disable"]</LuxButton>
+                <LuxButton Appearance="LuxButtonAppearance.GhostDanger" Disabled="Busy" Loading="@(Remote.Running == RemoteAccessChange.Disable)" LoadingLabel="@L["remote.disabling"]" OnClick="DisableAsync">@L["remote.disable"]</LuxButton>
             </div>
         }
     </section>
@@ -145,7 +146,7 @@
                     }
                 }
             }
-            @if (_error is string error)
+            @if ((_error ?? Remote.Error) is string error && Remote.Running is null)
             {
                 <p class="field-error" role="alert">@error</p>
             }
@@ -153,7 +154,7 @@
                 <LuxButton Type="submit"
                            Appearance="LuxButtonAppearance.Primary"
                            Disabled="@(!Complete || Busy)"
-                           Loading="_enabling"
+                           Loading="@(Remote.Running == RemoteAccessChange.Enable)"
                            LoadingLabel="@L["remote.enabling"]">@L[Remote.Settings.Enabled ? "storage.apply" : "remote.enable"]</LuxButton>
             </div>
         </form>
@@ -218,19 +219,19 @@
     private readonly Dictionary<string, string> _dnsValues = [];
 
     /// <summary>
-    /// Why the last change failed
+    /// Why the DNS providers could not be read
     /// </summary>
     private string? _error;
 
-    /// <summary>
-    /// Whether the remote access is turned on
-    /// </summary>
-    private bool _enabling;
+    #endregion
 
-    /// <summary>
-    /// Whether the remote access is turned off
-    /// </summary>
-    private bool _disabling;
+    #region Public methods
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        this.Remote.Changed -= this.Follow;
+    }
 
     #endregion
 
@@ -239,6 +240,7 @@
     /// <inheritdoc />
     protected override async Task OnInitializedAsync()
     {
+        this.Remote.Changed += this.Follow;
         RemoteAccessSettings settings = this.Remote.Settings;
         this._domain = settings.Domain;
         this._ddnsProtocol = settings.DdnsProtocol;
@@ -276,6 +278,19 @@
     }
 
     /// <summary>
+    /// Shows a change of the remote access as it starts, and the state once it ends, whichever page started it
+    /// </summary>
+    private void Follow()
+    {
+        _ = this.InvokeAsync(async () =>
+        {
+            this.StateHasChanged();
+            if (this.Remote.Running is null)
+                await this.ReadStatusAsync();
+        });
+    }
+
+    /// <summary>
     /// Chooses a DNS provider, with its first set of variables
     /// </summary>
     /// <param name="hook">The DNS hook</param>
@@ -304,8 +319,6 @@
             }
         }
 
-        this._enabling = true;
-        this._error = null;
         try
         {
             await this.Remote.EnableAsync(new RemoteAccessSettings(false, this._domain!.Trim().ToLowerInvariant(), this._ddnsProtocol, ddnsValues, this._challenge, this._challenge == AcmeChallenge.Dns ? this._dnsHook : null, dnsValues), CancellationToken.None);
@@ -315,15 +328,10 @@
             this._dnsValues.Clear();
             await this.Toasts.SuccessAsync(L["remote.enabled"]);
         }
-        catch (Exception error)
+        catch (Exception)
         {
-            this._error = error.Message;
+            // The service keeps the reason, which the page shows
         }
-        finally
-        {
-            this._enabling = false;
-        }
-        await this.ReadStatusAsync();
     }
 
     /// <summary>
@@ -332,7 +340,6 @@
     /// <returns>A task that completes when nothing is served outside or the change failed</returns>
     private async Task DisableAsync()
     {
-        this._disabling = true;
         try
         {
             await this.Remote.DisableAsync(CancellationToken.None);
@@ -341,11 +348,6 @@
         {
             await this.Toasts.ErrorAsync(L["remote.failed"], error.Message);
         }
-        finally
-        {
-            this._disabling = false;
-        }
-        await this.ReadStatusAsync();
     }
 
     /// <summary>
@@ -396,7 +398,7 @@
     /// <summary>
     /// Whether a change runs
     /// </summary>
-    private bool Busy => this._enabling || this._disabling;
+    private bool Busy => this.Remote.Running is not null;
 
     #endregion
 }
