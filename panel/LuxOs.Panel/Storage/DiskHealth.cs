@@ -95,7 +95,8 @@ public static class SmartReport
                       && !root.TryGetProperty("smart_status", out _);
         bool solid = nvme || Path(root, "rotation_rate") is { ValueKind: JsonValueKind.Number } rate && rate.GetInt32() == 0;
 
-        int? temperature = Path(root, "temperature", "current")?.GetInt32();
+        // smartctl reports 0 for a disk without a temperature sensor
+        int? temperature = Path(root, "temperature", "current")?.GetInt32() is int current and > 0 ? current : null;
         int? limit = Path(root, "temperature", "op_limit_max")?.GetInt32()
                      ?? Path(root, "nvme_composite_temperature_threshold", "warning")?.GetInt32();
 
