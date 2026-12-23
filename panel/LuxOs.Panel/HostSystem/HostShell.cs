@@ -154,15 +154,21 @@ internal sealed class HostFileStream(Process process, bool writing) : Stream
     /// </summary>
     private bool _ended;
 
+    /// <summary>
+    /// Whether the reader read up to the end of the file
+    /// </summary>
+    private bool _drained;
+
     #endregion
 
     #region Public methods
 
     /// <inheritdoc />
-    public override int Read(byte[] buffer, int offset, int count) => this.Inner.Read(buffer, offset, count);
+    public override int Read(byte[] buffer, int offset, int count) => this.Took(this.Inner.Read(buffer, offset, count));
 
     /// <inheritdoc />
-    public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) => this.Inner.ReadAsync(buffer, cancellationToken);
+    public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
+        this.Took(await this.Inner.ReadAsync(buffer, cancellationToken));
 
     /// <inheritdoc />
     public override void Write(byte[] buffer, int offset, int count) => this.Inner.Write(buffer, offset, count);
@@ -188,8 +194,9 @@ internal sealed class HostFileStream(Process process, bool writing) : Stream
         if (!this._ended)
         {
             this._ended = true;
-            // The end of the input tells a writer the file is complete; the end of the output tells a reader that stopped
-            // early to stop, which it does without an error
+            // The end of the input tells a writer the file is complete; the end of the output tells the program of a
+            // reader that stopped early to stop, which it does with a broken pipe: only a file read to its end has
+            // errors to report
             process.StandardInput.Close();
             if (!writing)
                 process.StandardOutput.Close();
@@ -197,10 +204,26 @@ internal sealed class HostFileStream(Process process, bool writing) : Stream
             string error = (await this._error).Trim();
             int code = process.ExitCode;
             process.Dispose();
-            if (code != 0 && (writing || error.Length > 0))
+            if (code != 0 && (writing || (this._drained && error.Length > 0)))
                 throw new HostCommandException(writing ? "write" : "read", code, error);
         }
         await base.DisposeAsync();
+    }
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// Notes the end of the file when a read takes nothing
+    /// </summary>
+    /// <param name="count">The bytes the read took</param>
+    /// <returns>The bytes the read took</returns>
+    private int Took(int count)
+    {
+        if (count == 0)
+            this._drained = true;
+        return count;
     }
 
     #endregion
