@@ -1,0 +1,2 @@
+/* The progress of a rebuild beside its archive keeps its own height. */
+.archive-grid { align-items: start; }

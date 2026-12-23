@@ -1,0 +1,471 @@
+@page "/music/archive/{Name}"
+@using LuxOs.Panel.Storage
+@implements IDisposable
+@inject StorageOverview Overview
+@inject IArchiveHost Archives
+@inject MusicLibrary Library
+@inject NavigationManager Navigation
+@inject Toasts Toasts
+
+@*
+    An archive of the music: its state, its mode, its space and its last check, which can run now, the disk that can be
+    added, the rebuild and the expansion with their progress; then its disks, the one to replace with the disk that
+    takes its place
+*@
+<PageHeader Title="@L["storage.titles.archive", Name]" DocumentTitle="@L["storage.titles.archive", Name]" Back="Back" BackLabel="@L["titles.music"]" />
+
+@if (_error is string failure && _snapshot is null)
+{
+    <EmptyState Title="@L["storage.unreachable"]" Error>@failure</EmptyState>
+}
+else if (_snapshot is null)
+{
+    <LoadingThread />
+}
+else if (View is not ArchiveView view)
+{
+    <EmptyState Title="@L["storage.states.lost"]" />
+}
+else
+{
+    Archive archive = view.Archive;
+    <div class="card-grid archive-grid">
+        <section class="card widget" aria-labelledby="archive-title">
+            <div class="card-header">
+                <h2 id="archive-title" data-marquee><span class="marquee-text">@L["storage.titles.archive", archive.Name]</span></h2>
+                <Tag Tone="@StorageTexts.ArchiveTone(archive)" Dot>@L.ArchiveState(archive)</Tag>
+            </div>
+            <dl class="data-rows">
+                <KeyValue Key="@L["setup.music.mode"]">@L.ModeText(archive)</KeyValue>
+                <KeyValue Key="@L["storage.space"]">@(view is { UsedBytes: long used, AvailableBytes: long available } ? L.SpaceOf(used, used + available) : "—")</KeyValue>
+                <KeyValue Key="@L["storage.lastCheck"]">@L.CheckText(archive)</KeyValue>
+            </dl>
+            @if (archive.Resilvering)
+            {
+                <p class="muted" data-marquee><span class="marquee-text">@L["storage.restoringRisk"]</span></p>
+            }
+            <div class="actions widget-actions">
+                <LuxButton Disabled="@(Busy || archive.Scan is { State: ArchiveScan.Scanning })" Loading="_scrubbing" LoadingLabel="@L["storage.checkStarting"]" OnClick="@(() => ScrubAsync(archive))">@L["storage.checkNow"]</LuxButton>
+                @foreach (ArchiveGroup group in archive.Groups.Where(group => DiskChoice.Expandable(archive, group)))
+                {
+                    <LuxButton @key="group.Name" Disabled="Busy" OnClick="@(() => AskAddAsync(view, group))">@L["storage.addDisk"]</LuxButton>
+                }
+            </div>
+        </section>
+        @if (archive.Resilvering && archive.Scan is ArchiveScan scan)
+        {
+            ScanProgress progress = scan.Progress(DateTimeOffset.UtcNow);
+            <Meter Name="@L["storage.restoring"]"
+                   Value="@Quantities.Percent(progress.Percent)"
+                   Detail="@(progress.Left is TimeSpan left ? L["storage.left", Quantities.Duration(left)].Value : null)"
+                   Share="progress.Percent" />
+        }
+        @if (archive.Expanding && archive.Expansion is ArchiveExpansion expansion)
+        {
+            ScanProgress progress = expansion.Progress(DateTimeOffset.UtcNow);
+            <Meter Name="@L["storage.expanding"]"
+                   Value="@Quantities.Percent(progress.Percent)"
+                   Detail="@(progress.Left is TimeSpan left ? L["storage.left", Quantities.Duration(left)].Value : null)"
+                   Share="progress.Percent" />
+        }
+    </div>
+
+    <section class="page-section" aria-labelledby="members-title">
+        <h2 id="members-title">@L["storage.archiveDisks"]</h2>
+        <ul class="list card">
+            @foreach (MemberView member in view.Members)
+            {
+                <li @key="member.Member.Guid" class="list-row action-row">
+                    <Node Tone="@MemberTone(member.Member)" Filled="@(member.Member.State == Archive.Online)" />
+                    <div class="list-text">
+                        <span class="list-headline" data-marquee><span class="marquee-text">@MemberTitle(member)</span></span>
+                        <span class="list-supporting" data-marquee><span class="marquee-text">@MemberDetail(member)</span></span>
+                    </div>
+                    @if (DiskChoice.Replaceable(archive, member.Member))
+                    {
+                        <LuxButton Disabled="Busy" OnClick="@(() => AskReplaceAsync(view, member))">@L["storage.replace"]</LuxButton>
+                    }
+                </li>
+            }
+        </ul>
+    </section>
+}
+
+<ConfirmDialog @ref="_replaceDialog"
+               Title="@L["storage.replaceTitle", Name]"
+               CancelLabel="@L["common.cancel"]"
+               ConfirmLabel="@L["storage.replace"]"
+               Danger
+               ConfirmDisabled="@(_newDisk is null)"
+               Loading="_working"
+               LoadingLabel="@L["storage.replacing"]"
+               Confirmed="ReplaceAsync">
+    @if (_replacing is (ArchiveView replacedArchive, MemberView replaced))
+    {
+        <dl class="data-rows">
+            <KeyValue Key="@L["storage.failedDisk"]">@MemberTitle(replaced)</KeyValue>
+            <KeyValue Key="@L["storage.serial"]" Mono="@(replaced.Description?.Serial is not null)">@(replaced.Description?.Serial ?? "—")</KeyValue>
+            <KeyValue Key="@L["storage.size"]">@(replaced.Description is DiskDescription described ? Quantities.Bytes(described.SizeBytes) : replaced.Member.SizeBytes is long size ? Quantities.Bytes(size) : "—")</KeyValue>
+        </dl>
+        @if (Replacements(replacedArchive, replaced) is { Count: > 0 } choices)
+        {
+            <div class="form-grid">
+                <LuxSelect TOption="Disk"
+                           TValue="string"
+                           Class="wide"
+                           Label="@L["storage.newDisk"]"
+                           Items="choices"
+                           OptionText="@(disk => $"{disk.Model} · {disk.Serial} · {Quantities.Bytes(disk.SizeBytes)}")"
+                           OptionValue="@(disk => disk.StablePath)"
+                           @bind-Value="_newDisk"
+                           Disabled="_working" />
+            </div>
+        }
+        else
+        {
+            <EmptyState Title="@L["storage.noNewDisk"]" />
+        }
+    }
+</ConfirmDialog>
+<ConfirmDialog @ref="_addDialog"
+               Title="@L["storage.addTitle", Name]"
+               CancelLabel="@L["common.cancel"]"
+               ConfirmLabel="@L["storage.addDisk"]"
+               Danger
+               ConfirmDisabled="@(_newDisk is null)"
+               Loading="_working"
+               LoadingLabel="@L["storage.adding"]"
+               Confirmed="AddDiskAsync">
+    @if (_extended is (ArchiveView _, ArchiveGroup extendedGroup))
+    {
+        @if (Additions(extendedGroup) is { Count: > 0 } choices)
+        {
+            <div class="form-grid">
+                <LuxSelect TOption="Disk"
+                           TValue="string"
+                           Class="wide"
+                           Label="@L["storage.newDisk"]"
+                           Items="choices"
+                           OptionText="@(disk => $"{disk.Model} · {disk.Serial} · {Quantities.Bytes(disk.SizeBytes)}")"
+                           OptionValue="@(disk => disk.StablePath)"
+                           @bind-Value="_newDisk"
+                           Disabled="_working" />
+            </div>
+        }
+        else
+        {
+            <EmptyState Title="@L["storage.noNewDisk"]" />
+        }
+    }
+</ConfirmDialog>
+
+@code {
+    #region Static fields
+
+    /// <summary>
+    /// How often the page reads the storage again while a check, a rebuild or an expansion runs
+    /// </summary>
+    private static readonly TimeSpan s_progressInterval = TimeSpan.FromSeconds(10);
+
+    #endregion
+
+    #region Fields
+
+    /// <summary>
+    /// The storage, or <see langword="null"/> while it is read
+    /// </summary>
+    private StorageSnapshot? _snapshot;
+
+    /// <summary>
+    /// Why the host did not answer
+    /// </summary>
+    private string? _error;
+
+    /// <summary>
+    /// Stops the reading of the progress when the page closes
+    /// </summary>
+    private readonly CancellationTokenSource _closing = new CancellationTokenSource();
+
+    /// <summary>
+    /// The disk to replace, with its archive
+    /// </summary>
+    private (ArchiveView Archive, MemberView Member)? _replacing;
+
+    /// <summary>
+    /// The group a disk is added to, with its archive
+    /// </summary>
+    private (ArchiveView Archive, ArchiveGroup Group)? _extended;
+
+    /// <summary>
+    /// The stable path of the new disk chosen
+    /// </summary>
+    private string? _newDisk;
+
+    /// <summary>
+    /// Whether a disk is replaced or added
+    /// </summary>
+    private bool _working;
+
+    /// <summary>
+    /// Whether a check is being started
+    /// </summary>
+    private bool _scrubbing;
+
+    /// <summary>
+    /// The confirmation of a replacement
+    /// </summary>
+    private ConfirmDialog? _replaceDialog;
+
+    /// <summary>
+    /// The confirmation of an added disk
+    /// </summary>
+    private ConfirmDialog? _addDialog;
+
+    #endregion
+
+    #region Public methods
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        this._closing.Cancel();
+        this._closing.Dispose();
+    }
+
+    #endregion
+
+    #region Protected methods
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        await this.ReadAsync(false);
+        _ = this.FollowAsync();
+    }
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// Reads the storage
+    /// </summary>
+    /// <param name="fresh">Whether to read the host again whatever the age of the last reading</param>
+    /// <returns>A task that completes when the storage is read</returns>
+    private async Task ReadAsync(bool fresh)
+    {
+        try
+        {
+            this._snapshot = await this.Overview.ReadAsync(fresh, this._closing.Token);
+            this._error = null;
+        }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            this._error = error.Message;
+        }
+    }
+
+    /// <summary>
+    /// Reads the storage again every few seconds while a check, a rebuild or an expansion of the archive runs
+    /// </summary>
+    /// <returns>A task that completes when the page closes</returns>
+    private async Task FollowAsync()
+    {
+        using PeriodicTimer timer = new PeriodicTimer(s_progressInterval);
+        try
+        {
+            while (await timer.WaitForNextTickAsync(this._closing.Token))
+            {
+                if (this.View?.Archive is not { } archive || !(archive.Resilvering || archive.Expanding || archive.Scan is { State: ArchiveScan.Scanning }))
+                    continue;
+                await this.ReadAsync(true);
+                await this.InvokeAsync(this.StateHasChanged);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    /// <summary>
+    /// Goes back to the music
+    /// </summary>
+    private void Back()
+    {
+        this.Navigation.NavigateTo("music");
+    }
+
+    /// <summary>
+    /// Starts a check of the archive now
+    /// </summary>
+    /// <param name="archive">The archive</param>
+    /// <returns>A task that completes when the check started or failed</returns>
+    private async Task ScrubAsync(Archive archive)
+    {
+        this._scrubbing = true;
+        try
+        {
+            await this.Archives.ScrubAsync(archive.Name, CancellationToken.None);
+            await this.ReadAsync(true);
+        }
+        catch (Exception error)
+        {
+            await this.Toasts.ErrorAsync(L["storage.failed"], error.Message);
+        }
+        finally
+        {
+            this._scrubbing = false;
+        }
+    }
+
+    /// <summary>
+    /// Opens the replacement of a disk
+    /// </summary>
+    /// <param name="archive">The archive</param>
+    /// <param name="member">The disk to replace</param>
+    /// <returns>A task that completes when the dialog is open</returns>
+    private async Task AskReplaceAsync(ArchiveView archive, MemberView member)
+    {
+        this._replacing = (archive, member);
+        this._newDisk = null;
+        await this._replaceDialog!.ShowAsync();
+    }
+
+    /// <summary>
+    /// Replaces the chosen disk with the new one, which starts the rebuild
+    /// </summary>
+    /// <returns>A task that completes when the rebuild started or the replacement failed</returns>
+    private async Task ReplaceAsync()
+    {
+        (ArchiveView archive, MemberView member) = this._replacing!.Value;
+        await this.WorkAsync(this._replaceDialog!, () => this.Archives.ReplaceAsync(archive.Archive.Name, member.Member.Guid, this._newDisk!, CancellationToken.None));
+    }
+
+    /// <summary>
+    /// Opens the addition of a disk to a group
+    /// </summary>
+    /// <param name="archive">The archive</param>
+    /// <param name="group">The group</param>
+    /// <returns>A task that completes when the dialog is open</returns>
+    private async Task AskAddAsync(ArchiveView archive, ArchiveGroup group)
+    {
+        this._extended = (archive, group);
+        this._newDisk = null;
+        await this._addDialog!.ShowAsync();
+    }
+
+    /// <summary>
+    /// Adds the new disk to the group: a RAIDZ group grows by it, a mirror takes one more copy
+    /// </summary>
+    /// <returns>A task that completes when the addition started or failed</returns>
+    private async Task AddDiskAsync()
+    {
+        (ArchiveView archive, ArchiveGroup group) = this._extended!.Value;
+        string target = group.Type == "raidz" ? group.Name : group.Members.First(member => member.State == Archive.Online).Guid;
+        await this.WorkAsync(this._addDialog!, () => this.Archives.AttachAsync(archive.Archive.Name, target, this._newDisk!, CancellationToken.None));
+    }
+
+    /// <summary>
+    /// Runs a change of the archive from a dialog, closes the dialog and reads the storage again
+    /// </summary>
+    /// <param name="dialog">The dialog</param>
+    /// <param name="change">The change</param>
+    /// <returns>A task that completes when the storage is read again or the change failed</returns>
+    private async Task WorkAsync(ConfirmDialog dialog, Func<Task> change)
+    {
+        this._working = true;
+        try
+        {
+            await change();
+            await dialog.HideAsync();
+            await this.ReadAsync(true);
+        }
+        catch (Exception error)
+        {
+            await this.Toasts.ErrorAsync(L["storage.failed"], error.Message);
+        }
+        finally
+        {
+            this._working = false;
+        }
+    }
+
+    /// <summary>
+    /// The disks that can replace a disk of the archive
+    /// </summary>
+    /// <param name="archive">The archive</param>
+    /// <param name="member">The disk</param>
+    /// <returns>The disks</returns>
+    private IReadOnlyList<Disk> Replacements(ArchiveView archive, MemberView member) =>
+        DiskChoice.Replacements(archive.Archive, member.Member, this._snapshot!.AllDisks, this.AllArchives, this.Library.Locations);
+
+    /// <summary>
+    /// The disks that can join a group
+    /// </summary>
+    /// <param name="group">The group</param>
+    /// <returns>The disks</returns>
+    private IReadOnlyList<Disk> Additions(ArchiveGroup group) =>
+        DiskChoice.Additions(group, this._snapshot!.AllDisks, this.AllArchives, this.Library.Locations);
+
+    /// <summary>
+    /// The tone of the node of a disk of the archive
+    /// </summary>
+    /// <param name="member">The disk</param>
+    /// <returns>The tone</returns>
+    private static LuxTone MemberTone(ArchiveMember member) =>
+        member.State == Archive.Online ? (member.Replacing ? LuxTone.Accent : LuxTone.Good) : LuxTone.Error;
+
+    /// <summary>
+    /// What a disk of the archive is: its model and size, or its identifier for a disk never seen
+    /// </summary>
+    /// <param name="member">The disk</param>
+    /// <returns>The text</returns>
+    private static string MemberTitle(MemberView member) => member.Description is DiskDescription description
+        ? $"{description.Model} · {Quantities.Bytes(description.SizeBytes)}"
+        : member.Member.DiskId ?? member.Member.Name;
+
+    /// <summary>
+    /// The serial number, the state, the errors and the health of a disk of the archive
+    /// </summary>
+    /// <param name="member">The disk</param>
+    /// <returns>The text</returns>
+    private string MemberDetail(MemberView member)
+    {
+        List<string> parts = [];
+        if (member.Description?.Serial is string serial)
+            parts.Add(serial);
+        parts.Add(L["storage.members." + (member.Member.Replacing && member.Member.State == Archive.Online ? "joining" : member.Member.State.ToLowerInvariant())]);
+        if (member.Member.Errors > 0)
+            parts.Add(L["storage.errors", member.Member.Errors]);
+        if (member.Member.Path is string path && this._snapshot!.Disks.FirstOrDefault(disk => path.StartsWith(disk.Disk.StablePath, StringComparison.Ordinal)) is DiskView disk)
+            parts.Add(L.HealthDetail(disk.Health));
+        return string.Join(" · ", parts);
+    }
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>
+    /// The name of the archive
+    /// </summary>
+    [Parameter]
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The archive, none when the host does not have it
+    /// </summary>
+    private ArchiveView? View => this._snapshot?.Archives.FirstOrDefault(view => view.Archive.Name == this.Name);
+
+    /// <summary>
+    /// The archives
+    /// </summary>
+    private IReadOnlyList<Archive> AllArchives => this._snapshot?.Archives.Select(view => view.Archive).ToList() ?? [];
+
+    /// <summary>
+    /// Whether a change runs
+    /// </summary>
+    private bool Busy => this._working || this._scrubbing;
+
+    #endregion
+}

@@ -99,6 +99,9 @@ public static class StorageStandIns
         }
 
         /// <inheritdoc />
+        public Task ScrubAsync(string name, CancellationToken cancellation) => Task.Delay(500, cancellation);
+
+        /// <inheritdoc />
         public async Task AttachAsync(string name, string target, string disk, CancellationToken cancellation)
         {
             await Task.Delay(1500, cancellation);

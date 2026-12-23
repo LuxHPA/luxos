@@ -32,6 +32,10 @@ public sealed partial class ZfsArchiveHost(HostShell shell, IOptions<PanelOption
         shell.RunAsync("zpool", ["replace", "-f", name, member, disk], null, cancellation);
 
     /// <inheritdoc />
+    public Task ScrubAsync(string name, CancellationToken cancellation) =>
+        shell.RunAsync("zpool", ["scrub", name], null, cancellation);
+
+    /// <inheritdoc />
     public Task AttachAsync(string name, string target, string disk, CancellationToken cancellation) =>
         shell.RunAsync("zpool", ["attach", "-f", name, target, disk], null, cancellation);
 

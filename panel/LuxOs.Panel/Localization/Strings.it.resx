@@ -657,9 +657,6 @@
   <data name="setup.tasks.complete" xml:space="preserve">
     <value>Configurazione completata</value>
   </data>
-  <data name="titles.storage" xml:space="preserve">
-    <value>Archiviazione</value>
-  </data>
   <data name="titles.remote" xml:space="preserve">
     <value>Accesso remoto</value>
   </data>
@@ -701,9 +698,6 @@
   </data>
   <data name="setup.start.tooNew" xml:space="preserve">
     <value>Questo backup viene da Lux OS {0}, più recente di questo</value>
-  </data>
-  <data name="storage.archives" xml:space="preserve">
-    <value>Archivi</value>
   </data>
   <data name="storage.states.protected" xml:space="preserve">
     <value>Protetto</value>
@@ -762,30 +756,6 @@
   <data name="storage.size" xml:space="preserve">
     <value>Dimensione</value>
   </data>
-  <data name="storage.temperature" xml:space="preserve">
-    <value>Temperatura</value>
-  </data>
-  <data name="storage.reallocated" xml:space="preserve">
-    <value>Settori riallocati</value>
-  </data>
-  <data name="storage.wear" xml:space="preserve">
-    <value>Usura</value>
-  </data>
-  <data name="storage.smart" xml:space="preserve">
-    <value>SMART</value>
-  </data>
-  <data name="storage.lastTest" xml:space="preserve">
-    <value>Ultimo autotest</value>
-  </data>
-  <data name="storage.use" xml:space="preserve">
-    <value>Uso</value>
-  </data>
-  <data name="storage.testPassed" xml:space="preserve">
-    <value>superato</value>
-  </data>
-  <data name="storage.testFailed" xml:space="preserve">
-    <value>fallito</value>
-  </data>
   <data name="storage.health.good" xml:space="preserve">
     <value>Buono</value>
   </data>
@@ -826,7 +796,7 @@
     <value>In ricostruzione</value>
   </data>
   <data name="storage.replace" xml:space="preserve">
-    <value>Sostituisci disco</value>
+    <value>Sostituisci</value>
   </data>
   <data name="storage.replaceTitle" xml:space="preserve">
     <value>Sostituire un disco di {0}?</value>
@@ -852,38 +822,17 @@
   <data name="storage.adding" xml:space="preserve">
     <value>Aggiunta…</value>
   </data>
-  <data name="storage.sources" xml:space="preserve">
-    <value>Sorgenti musicali</value>
-  </data>
   <data name="storage.noSources" xml:space="preserve">
     <value>Nessuna sorgente musicale</value>
   </data>
-  <data name="storage.kinds.systemfolder" xml:space="preserve">
-    <value>Disco di sistema</value>
-  </data>
-  <data name="storage.kinds.volume" xml:space="preserve">
-    <value>Disco</value>
-  </data>
-  <data name="storage.kinds.share" xml:space="preserve">
-    <value>Condivisione di rete</value>
-  </data>
-  <data name="storage.kinds.archive" xml:space="preserve">
-    <value>Archivio</value>
-  </data>
   <data name="storage.volume" xml:space="preserve">
     <value>Volume</value>
-  </data>
-  <data name="storage.addSource" xml:space="preserve">
-    <value>Aggiungi una sorgente</value>
   </data>
   <data name="storage.add" xml:space="preserve">
     <value>Aggiungi</value>
   </data>
   <data name="storage.added" xml:space="preserve">
     <value>Sorgente aggiunta</value>
-  </data>
-  <data name="storage.removeSource" xml:space="preserve">
-    <value>Rimuovi sorgente</value>
   </data>
   <data name="storage.removeTitle" xml:space="preserve">
     <value>Rimuovere {0}?</value>
@@ -898,7 +847,7 @@
     <value>Archiviazione non leggibile</value>
   </data>
   <data name="storage.musicShare" xml:space="preserve">
-    <value>Condivisione della musica</value>
+    <value>Condivisione in casa</value>
   </data>
   <data name="storage.address" xml:space="preserve">
     <value>Indirizzo</value>
@@ -1160,5 +1109,65 @@
   </data>
   <data name="storage.wearOf" xml:space="preserve">
     <value>usura {0}</value>
+  </data>
+  <data name="common.manage" xml:space="preserve">
+    <value>Gestisci</value>
+  </data>
+  <data name="common.close" xml:space="preserve">
+    <value>Chiudi</value>
+  </data>
+  <data name="storage.addMusic" xml:space="preserve">
+    <value>Aggiungi musica</value>
+  </data>
+  <data name="storage.adds.archive" xml:space="preserve">
+    <value>Nuovo storage</value>
+  </data>
+  <data name="storage.adds.volume" xml:space="preserve">
+    <value>Storage collegato</value>
+  </data>
+  <data name="storage.adds.share" xml:space="preserve">
+    <value>Condivisione di rete</value>
+  </data>
+  <data name="storage.shareOn" xml:space="preserve">
+    <value>Attiva</value>
+  </data>
+  <data name="storage.shareOff" xml:space="preserve">
+    <value>Spenta</value>
+  </data>
+  <data name="storage.turnOn" xml:space="preserve">
+    <value>Attiva</value>
+  </data>
+  <data name="storage.turnOff" xml:space="preserve">
+    <value>Disattiva</value>
+  </data>
+  <data name="storage.turningOff" xml:space="preserve">
+    <value>Disattivazione…</value>
+  </data>
+  <data name="storage.access" xml:space="preserve">
+    <value>Accesso</value>
+  </data>
+  <data name="storage.accessHome" xml:space="preserve">
+    <value>Lettura e scrittura, solo in casa</value>
+  </data>
+  <data name="storage.remove" xml:space="preserve">
+    <value>Rimuovi</value>
+  </data>
+  <data name="storage.diskCount.one" xml:space="preserve">
+    <value>1 disco</value>
+  </data>
+  <data name="storage.diskCount.many" xml:space="preserve">
+    <value>{0} dischi</value>
+  </data>
+  <data name="storage.fileSystem" xml:space="preserve">
+    <value>File system</value>
+  </data>
+  <data name="storage.checkNow" xml:space="preserve">
+    <value>Controlla ora</value>
+  </data>
+  <data name="storage.checkStarting" xml:space="preserve">
+    <value>Avvio del controllo…</value>
+  </data>
+  <data name="storage.archiveDisks" xml:space="preserve">
+    <value>Dischi dell'archivio</value>
   </data>
 </root>

@@ -33,6 +33,14 @@ public interface IArchiveHost
     Task ReplaceAsync(string name, string member, string disk, CancellationToken cancellation);
 
     /// <summary>
+    /// Starts a check of every block of an archive, which repairs what a copy or the parity can
+    /// </summary>
+    /// <param name="name">The archive</param>
+    /// <param name="cancellation">Cancels the request</param>
+    /// <returns>A task that completes when the check started</returns>
+    Task ScrubAsync(string name, CancellationToken cancellation);
+
+    /// <summary>
     /// Adds a disk to a group of an archive: one more copy for a mirror, one more disk of space for a RAIDZ group
     /// </summary>
     /// <param name="name">The archive</param>

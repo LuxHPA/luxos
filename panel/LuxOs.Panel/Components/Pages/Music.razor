@@ -1,0 +1,804 @@
+@page "/music"
+@using LuxOs.Panel.Setup
+@using LuxOs.Panel.Storage
+@implements IDisposable
+@inject StorageOverview Overview
+@inject IArchiveHost Archives
+@inject MusicLibrary Library
+@inject IMusicStorage MusicStorage
+@inject MusicSpaces Spaces
+@inject ApplianceStore Appliance
+@inject NavigationManager Navigation
+@inject Toasts Toasts
+
+@*
+    The music: its sources, each managed on the page of an archive or in a dialog with its details and its removal, and
+    a new one added as new storage, attached storage or a network share; then the share of the music on the home network,
+    turned on, managed and turned off
+*@
+<PageHeader Title="@L["titles.music"]" DocumentTitle="@L["titles.music"]" />
+
+@if (_error is string failure && _snapshot is null)
+{
+    <EmptyState Title="@L["storage.unreachable"]" Error>@failure</EmptyState>
+}
+else if (_snapshot is not StorageSnapshot snapshot)
+{
+    <LoadingThread />
+}
+else
+{
+    <section class="page-section" aria-labelledby="sources-title">
+        <h2 id="sources-title">@L["titles.music"]</h2>
+        @if (Library.Locations.Count == 0)
+        {
+            <div class="card"><EmptyState Title="@L["storage.noSources"]" /></div>
+        }
+        else
+        {
+            <ul class="list card">
+                @foreach (MusicLocation location in Library.Locations)
+                {
+                    <li @key="location.Key" class="list-row action-row">
+                        <div class="list-text">
+                            <span class="list-headline" data-marquee><span class="marquee-text">@L.SourceTitle(location)</span></span>
+                            <span class="list-supporting" data-marquee><span class="marquee-text">@SourceDetail(snapshot, location)</span></span>
+                        </div>
+                        <LuxButton Disabled="Busy" OnClick="@(() => ManageAsync(location))">@L["common.manage"]</LuxButton>
+                    </li>
+                }
+            </ul>
+        }
+        <div class="actions">
+            <LuxButton Appearance="LuxButtonAppearance.Primary" Disabled="Busy" OnClick="AskAddAsync">@L["storage.add"]</LuxButton>
+        </div>
+    </section>
+
+    <section class="page-section" aria-labelledby="home-share-title">
+        <h2 id="home-share-title">@L["storage.musicShare"]</h2>
+        <section class="card widget" aria-labelledby="home-share-address">
+            <div class="card-header">
+                <h2 id="home-share-address" data-marquee><span class="marquee-text">\\@(Appliance.Current.HostName).local\@SambaConfig.ShareName</span></h2>
+                <Tag Tone="@(Library.ShareUser is null ? LuxTone.Neutral : LuxTone.Good)" Dot>@L[Library.ShareUser is null ? "storage.shareOff" : "storage.shareOn"]</Tag>
+            </div>
+            @if (Library.ShareUser is string user)
+            {
+                <dl class="data-rows">
+                    <KeyValue Key="@L["setup.music.user"]" Mono>@user</KeyValue>
+                    <KeyValue Key="@L["storage.access"]">@L["storage.accessHome"]</KeyValue>
+                </dl>
+            }
+            <div class="actions widget-actions">
+                @if (Library.ShareUser is null)
+                {
+                    <LuxButton Appearance="LuxButtonAppearance.Primary" Disabled="Busy" OnClick="AskShareAsync">@L["storage.turnOn"]</LuxButton>
+                }
+                else
+                {
+                    <LuxButton Disabled="Busy" OnClick="AskShareAsync">@L["common.manage"]</LuxButton>
+                    <LuxButton Appearance="LuxButtonAppearance.GhostDanger" Disabled="Busy" Loading="_stopping" LoadingLabel="@L["storage.turningOff"]" OnClick="StopSharingAsync">@L["storage.turnOff"]</LuxButton>
+                }
+            </div>
+        </section>
+    </section>
+}
+
+<LuxDialog @ref="_addDialog" Title="@L["storage.addMusic"]" Width="640">
+    <ChildContent>
+        @if (_snapshot is StorageSnapshot added)
+        {
+            <Yard TOption="MusicLocationKind"
+                  TValue="MusicLocationKind"
+                  AriaLabel="@L["storage.addMusic"]"
+                  Items="s_sourceKinds"
+                  OptionText="@(kind => L["storage.adds." + kind.ToString().ToLowerInvariant()])"
+                  @bind-Value="_sourceKind"
+                  Disabled="Busy" />
+            @switch (_sourceKind)
+            {
+                case MusicLocationKind.Volume:
+                    @if (ExistingSources(added).Count == 0)
+                    {
+                        <EmptyState Title="@L["setup.music.noDisks"]" />
+                    }
+                    else
+                    {
+                        <div class="form-grid">
+                            <LuxSelect TOption="ExistingSource"
+                                       TValue="string"
+                                       Class="wide"
+                                       Label="@L["storage.volume"]"
+                                       Items="ExistingSources(added)"
+                                       OptionText="@(entry => entry.Text)"
+                                       OptionValue="@(entry => entry.Key)"
+                                       @bind-Value="_volume"
+                                       Disabled="Busy" />
+                        </div>
+                    }
+                    break;
+                case MusicLocationKind.Share:
+                    <Yard TOption="ShareProtocol"
+                          TValue="ShareProtocol"
+                          Label="@L["setup.music.protocol"]"
+                          Items="s_protocols"
+                          OptionText="@(protocol => protocol.ToString().ToUpperInvariant())"
+                          @bind-Value="_shareProtocol"
+                          Disabled="Busy" />
+                    <div class="form-grid">
+                        <LuxTextInput Label="@L["setup.music.server"]" Mono Immediate AutoComplete="off" spellcheck="false" Disabled="Busy" @bind-Value="_shareServer" />
+                        <LuxTextInput Label="@L[_shareProtocol == ShareProtocol.Smb ? "setup.music.share" : "setup.music.exportPath"]" Mono Immediate AutoComplete="off" spellcheck="false" Disabled="Busy" @bind-Value="_sharePath" />
+                        @if (_shareProtocol == ShareProtocol.Smb)
+                        {
+                            <LuxTextInput Label="@L["setup.music.user"]" Immediate AutoComplete="off" spellcheck="false" Disabled="Busy" @bind-Value="_shareUser" />
+                            <LuxTextInput Label="@L["setup.music.password"]" Type="password" AutoComplete="off" Immediate Disabled="Busy" @bind-Value="_sharePassword" />
+                        }
+                    </div>
+                    @if (_shareTest is { Reached: false, Error: string testError } && _tested == Share)
+                    {
+                        <p class="field-error" role="alert" data-marquee><span class="marquee-text">@L.ShareError(testError)</span></p>
+                    }
+                    break;
+                default:
+                    @if (FreeDisks(added).Count == 0)
+                    {
+                        <EmptyState Title="@L["setup.music.noDisks"]" />
+                    }
+                    else
+                    {
+                        <div class="choice-list" role="group" aria-label="@L["storage.adds.archive"]">
+                            @foreach (Disk disk in FreeDisks(added))
+                            {
+                                <LuxCheckbox @key="disk.Path" Value="@_archiveDisks.Contains(disk.Path)" ValueChanged="@(taken => ToggleArchiveDisk(disk.Path, taken))" Disabled="Busy">
+                                    <span class="choice-text">
+                                        <span class="choice-title" data-marquee><span class="marquee-text">@disk.Model · @Quantities.Bytes(disk.SizeBytes)</span></span>
+                                        <span class="choice-detail" data-marquee><span class="marquee-text">@disk.Serial · @disk.Path</span></span>
+                                    </span>
+                                </LuxCheckbox>
+                            }
+                        </div>
+                        <div class="form-grid">
+                            <LuxTextInput Class="wide" Label="@L["setup.music.archiveName"]" Mono Immediate MaxLength="32" Disabled="Busy" @bind-Value="_archiveName" Invalid="@(_archiveName is { Length: > 0 } && !ArchiveMode.ValidName(_archiveName))" />
+                        </div>
+                        @if (_archiveDisks.Count > 0)
+                        {
+                            <Yard TOption="ArchiveMode"
+                                  TValue="ArchiveMode"
+                                  Label="@L["setup.music.mode"]"
+                                  Items="ArchiveMode.For(_archiveDisks.Count)"
+                                  OptionText="@(mode => L["setup.music.modes." + mode.Key])"
+                                  @bind-Value="_archiveMode"
+                                  Disabled="Busy" />
+                        }
+                    }
+                    break;
+            }
+        }
+    </ChildContent>
+    <Actions>
+        <LuxButton OnClick="@(() => _addDialog!.HideAsync())">@L["common.cancel"]</LuxButton>
+        <LuxButton Appearance="LuxButtonAppearance.Primary" Disabled="@(_snapshot is null || !SourceComplete(_snapshot) || Busy)" Loading="_adding" LoadingLabel="@L["storage.adding"]" OnClick="AddSourceAsync">@L["storage.add"]</LuxButton>
+    </Actions>
+</LuxDialog>
+
+<LuxDialog @ref="_sourceDialog" Title="@(_managed is MusicLocation managed ? L.SourceTitle(managed) : string.Empty)" Width="520">
+    <ChildContent>
+        @if (_managed is MusicLocation shown && _snapshot is StorageSnapshot details)
+        {
+            <dl class="data-rows">
+                @foreach ((string key, string value) in SourceFacts(details, shown))
+                {
+                    <KeyValue @key="key" Key="@key">@value</KeyValue>
+                }
+            </dl>
+        }
+    </ChildContent>
+    <Actions>
+        <LuxButton Class="dialog-start" Appearance="LuxButtonAppearance.GhostDanger" Disabled="Busy" OnClick="AskRemoveAsync">@L["storage.remove"]</LuxButton>
+        <LuxButton Appearance="LuxButtonAppearance.Primary" OnClick="@(() => _sourceDialog!.HideAsync())">@L["common.close"]</LuxButton>
+    </Actions>
+</LuxDialog>
+
+<LuxDialog @ref="_shareDialog" Title="@L["storage.musicShare"]" Width="520">
+    <ChildContent>
+        <div class="form-grid">
+            <LuxTextInput Label="@L["setup.music.user"]" Mono Immediate AutoComplete="off" MaxLength="32" Disabled="Busy" @bind-Value="_exportUser" Invalid="@(_exportUser is { Length: > 0 } && !SambaConfig.ValidUser(_exportUser))" />
+            <LuxTextInput Label="@L["setup.music.password"]" Type="password" AutoComplete="new-password" Immediate Disabled="Busy" @bind-Value="_exportPassword" />
+        </div>
+    </ChildContent>
+    <Actions>
+        <LuxButton OnClick="@(() => _shareDialog!.HideAsync())">@L["common.cancel"]</LuxButton>
+        <LuxButton Appearance="LuxButtonAppearance.Primary" Disabled="@(!SambaConfig.ValidUser(_exportUser) || string.IsNullOrEmpty(_exportPassword) || Busy)" Loading="_sharing" LoadingLabel="@L["setup.applying"]" OnClick="ApplyShareAsync">@L["backup.save"]</LuxButton>
+    </Actions>
+</LuxDialog>
+
+<ConfirmDialog @ref="_removeDialog"
+               Title="@L["storage.removeTitle", _managed is MusicLocation removed ? L.SourceTitle(removed) : string.Empty]"
+               CancelLabel="@L["common.cancel"]"
+               ConfirmLabel="@L["storage.remove"]"
+               Danger
+               Loading="_working"
+               LoadingLabel="@L["storage.removing"]"
+               Confirmed="RemoveAsync" />
+<ConfirmDialog @ref="_eraseDialog"
+               Title="@L["setup.summary.eraseTitle"]"
+               CancelLabel="@L["common.cancel"]"
+               ConfirmLabel="@L["setup.summary.erase"]"
+               Danger
+               Loading="_adding"
+               LoadingLabel="@L["storage.adding"]"
+               Confirmed="CreateArchiveAsync">
+    <ul class="list">
+        @foreach (Disk disk in ErasedDisks)
+        {
+            <li @key="disk.Path" class="list-row">
+                <div class="list-text">
+                    <span class="list-headline" data-marquee><span class="marquee-text">@disk.Model · @Quantities.Bytes(disk.SizeBytes)</span></span>
+                    <span class="list-supporting" data-marquee><span class="marquee-text">@string.Join(" · ", new[] { disk.Serial, disk.Path }.OfType<string>())</span></span>
+                </div>
+            </li>
+        }
+    </ul>
+</ConfirmDialog>
+
+@code {
+    #region Static fields
+
+    /// <summary>
+    /// The kinds of source that can be added: new storage, attached storage, a network share
+    /// </summary>
+    private static readonly MusicLocationKind[] s_sourceKinds = [MusicLocationKind.Archive, MusicLocationKind.Volume, MusicLocationKind.Share];
+
+    /// <summary>
+    /// The protocols of a share
+    /// </summary>
+    private static readonly ShareProtocol[] s_protocols = [ShareProtocol.Smb, ShareProtocol.Nfs];
+
+    #endregion
+
+    #region Fields
+
+    /// <summary>
+    /// The storage, or <see langword="null"/> while it is read
+    /// </summary>
+    private StorageSnapshot? _snapshot;
+
+    /// <summary>
+    /// Why the host did not answer
+    /// </summary>
+    private string? _error;
+
+    /// <summary>
+    /// The space of the sources that are not archives, by their folder
+    /// </summary>
+    private IReadOnlyDictionary<string, Space> _spaces = new Dictionary<string, Space>();
+
+    /// <summary>
+    /// Stops the readings when the page closes
+    /// </summary>
+    private readonly CancellationTokenSource _closing = new CancellationTokenSource();
+
+    /// <summary>
+    /// The source of the open dialog
+    /// </summary>
+    private MusicLocation? _managed;
+
+    /// <summary>
+    /// The kind of source to add
+    /// </summary>
+    private MusicLocationKind _sourceKind = MusicLocationKind.Archive;
+
+    /// <summary>
+    /// The key of the filesystem or of the archive found on the disks to add
+    /// </summary>
+    private string? _volume;
+
+    /// <summary>
+    /// The archives found on the disks that can be used as they are
+    /// </summary>
+    private IReadOnlyList<string> _importable = [];
+
+    /// <summary>
+    /// The protocol of the share to add
+    /// </summary>
+    private ShareProtocol _shareProtocol = ShareProtocol.Smb;
+
+    /// <summary>
+    /// The server of the share to add
+    /// </summary>
+    private string? _shareServer;
+
+    /// <summary>
+    /// The share or exported path to add
+    /// </summary>
+    private string? _sharePath;
+
+    /// <summary>
+    /// The user of the share to add
+    /// </summary>
+    private string? _shareUser;
+
+    /// <summary>
+    /// The password of the share to add
+    /// </summary>
+    private string? _sharePassword;
+
+    /// <summary>
+    /// The share last tested
+    /// </summary>
+    private NetworkShare? _tested;
+
+    /// <summary>
+    /// The outcome of the last test
+    /// </summary>
+    private ShareTest? _shareTest;
+
+    /// <summary>
+    /// The disks of the new archive
+    /// </summary>
+    private readonly List<string> _archiveDisks = [];
+
+    /// <summary>
+    /// The name of the new archive
+    /// </summary>
+    private string? _archiveName;
+
+    /// <summary>
+    /// The mode of the new archive
+    /// </summary>
+    private ArchiveMode? _archiveMode;
+
+    /// <summary>
+    /// The user of the music share
+    /// </summary>
+    private string? _exportUser;
+
+    /// <summary>
+    /// The password of the music share
+    /// </summary>
+    private string? _exportPassword;
+
+    /// <summary>
+    /// Whether a source is removed
+    /// </summary>
+    private bool _working;
+
+    /// <summary>
+    /// Whether a source is added
+    /// </summary>
+    private bool _adding;
+
+    /// <summary>
+    /// Whether the music share is configured
+    /// </summary>
+    private bool _sharing;
+
+    /// <summary>
+    /// Whether the music share is turned off
+    /// </summary>
+    private bool _stopping;
+
+    /// <summary>
+    /// The dialog that adds a source
+    /// </summary>
+    private LuxDialog? _addDialog;
+
+    /// <summary>
+    /// The dialog of a source that is not an archive
+    /// </summary>
+    private LuxDialog? _sourceDialog;
+
+    /// <summary>
+    /// The dialog of the user and the password of the music share
+    /// </summary>
+    private LuxDialog? _shareDialog;
+
+    /// <summary>
+    /// The confirmation of a removed source
+    /// </summary>
+    private ConfirmDialog? _removeDialog;
+
+    /// <summary>
+    /// The confirmation of the erasure of the disks of a new archive
+    /// </summary>
+    private ConfirmDialog? _eraseDialog;
+
+    #endregion
+
+    #region Public methods
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        this._closing.Cancel();
+        this._closing.Dispose();
+    }
+
+    #endregion
+
+    #region Protected methods
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        await this.ReadAsync(false);
+    }
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// Reads the storage, the archives that can be imported and the space of the sources
+    /// </summary>
+    /// <param name="fresh">Whether to read the host again whatever the age of the last reading</param>
+    /// <returns>A task that completes when they are read</returns>
+    private async Task ReadAsync(bool fresh)
+    {
+        try
+        {
+            this._snapshot = await this.Overview.ReadAsync(fresh, this._closing.Token);
+            this._error = null;
+        }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            this._error = error.Message;
+        }
+        try
+        {
+            this._importable = await this.Archives.ImportableAsync(this._closing.Token);
+        }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            // The page offers the filesystems of the disks without the archives
+            this._importable = [];
+        }
+        this._spaces = await this.Spaces.ReadAsync(this.Library.Locations.Where(location => location.Kind != MusicLocationKind.Archive));
+    }
+
+    /// <summary>
+    /// Opens what manages a source: the page of an archive, the dialog of the others
+    /// </summary>
+    /// <param name="location">The source</param>
+    /// <returns>A task that completes when the dialog is open</returns>
+    private async Task ManageAsync(MusicLocation location)
+    {
+        if (location.Kind == MusicLocationKind.Archive)
+        {
+            this.Navigation.NavigateTo($"music/archive/{Uri.EscapeDataString(location.Key)}");
+            return;
+        }
+        this._managed = location;
+        await this._sourceDialog!.ShowAsync();
+    }
+
+    /// <summary>
+    /// Opens the dialog that adds a source
+    /// </summary>
+    /// <returns>A task that completes when the dialog is open</returns>
+    private async Task AskAddAsync()
+    {
+        await this._addDialog!.ShowAsync();
+    }
+
+    /// <summary>
+    /// Asks to confirm the removal of the source of the open dialog
+    /// </summary>
+    /// <returns>A task that completes when the confirmation is open</returns>
+    private async Task AskRemoveAsync()
+    {
+        await this._sourceDialog!.HideAsync();
+        await this._removeDialog!.ShowAsync();
+    }
+
+    /// <summary>
+    /// Removes the chosen source
+    /// </summary>
+    /// <returns>A task that completes when the source is gone or the removal failed</returns>
+    private async Task RemoveAsync()
+    {
+        this._working = true;
+        try
+        {
+            await this.Library.RemoveAsync(this._managed!, CancellationToken.None);
+            await this._removeDialog!.HideAsync();
+            await this.ReadAsync(true);
+        }
+        catch (Exception error)
+        {
+            await this.Toasts.ErrorAsync(L["storage.failed"], error.Message);
+        }
+        finally
+        {
+            this._working = false;
+        }
+    }
+
+    /// <summary>
+    /// Adds the source of the form: a filesystem or an archive found on the disks, a share tested then mounted, a new
+    /// archive after the confirmation of the erasure of its disks
+    /// </summary>
+    /// <returns>A task that completes when the source is added, the confirmation open or the addition failed</returns>
+    private async Task AddSourceAsync()
+    {
+        StorageSnapshot snapshot = this._snapshot!;
+        if (this._sourceKind == MusicLocationKind.Archive)
+        {
+            await this._addDialog!.HideAsync();
+            await this._eraseDialog!.ShowAsync();
+            return;
+        }
+
+        this._adding = true;
+        try
+        {
+            if (this._sourceKind == MusicLocationKind.Volume)
+            {
+                ExistingSource source = this.ExistingSources(snapshot).First(entry => entry.Key == this._volume);
+                if (source.Volume is Volume volume)
+                    await this.Library.AddVolumeAsync(volume, CancellationToken.None);
+                else
+                    await this.Library.ImportArchiveAsync(source.Archive!, CancellationToken.None);
+                this._volume = null;
+            }
+            else
+            {
+                NetworkShare share = this.Share;
+                this._tested = share;
+                this._shareTest = await this.MusicStorage.TestShareAsync(share, CancellationToken.None);
+                if (!this._shareTest.Reached)
+                    return;
+                await this.Library.AddShareAsync(share, this._shareTest.Version, CancellationToken.None);
+                this._shareServer = this._sharePath = this._shareUser = this._sharePassword = null;
+            }
+            await this._addDialog!.HideAsync();
+            await this.ReadAsync(true);
+            await this.Toasts.SuccessAsync(L["storage.added"]);
+        }
+        catch (Exception error)
+        {
+            await this.Toasts.ErrorAsync(L["storage.failed"], error.Message);
+        }
+        finally
+        {
+            this._adding = false;
+        }
+    }
+
+    /// <summary>
+    /// Creates the new archive on the chosen disks, erasing them
+    /// </summary>
+    /// <returns>A task that completes when the archive is created or the creation failed</returns>
+    private async Task CreateArchiveAsync()
+    {
+        this._adding = true;
+        try
+        {
+            List<Disk> disks = this._snapshot!.AllDisks.Where(disk => this._archiveDisks.Contains(disk.Path)).ToList();
+            await this.Library.CreateArchiveAsync(this._archiveName!, this._archiveMode!, disks, CancellationToken.None);
+            await this._eraseDialog!.HideAsync();
+            this._archiveDisks.Clear();
+            this._archiveName = null;
+            this._archiveMode = null;
+            await this.ReadAsync(true);
+            await this.Toasts.SuccessAsync(L["storage.added"]);
+        }
+        catch (Exception error)
+        {
+            await this.Toasts.ErrorAsync(L["storage.failed"], error.Message);
+        }
+        finally
+        {
+            this._adding = false;
+        }
+    }
+
+    /// <summary>
+    /// Takes a disk in or out of the new archive, suggesting the mode for the number of disks taken, as the first setup does
+    /// </summary>
+    /// <param name="path">The disk</param>
+    /// <param name="taken">Whether it is taken</param>
+    private void ToggleArchiveDisk(string path, bool taken)
+    {
+        if (taken)
+            this._archiveDisks.Add(path);
+        else
+            this._archiveDisks.Remove(path);
+        this._archiveMode = this._archiveDisks.Count > 0 ? ArchiveMode.Suggested(this._archiveDisks.Count) : null;
+    }
+
+    /// <summary>
+    /// Opens the dialog of the user and the password of the music share, with the user it has
+    /// </summary>
+    /// <returns>A task that completes when the dialog is open</returns>
+    private async Task AskShareAsync()
+    {
+        this._exportUser = this.Library.ShareUser;
+        this._exportPassword = null;
+        await this._shareDialog!.ShowAsync();
+    }
+
+    /// <summary>
+    /// Shares the music with the user and the password of the dialog
+    /// </summary>
+    /// <returns>A task that completes when the share is served or failed</returns>
+    private async Task ApplyShareAsync()
+    {
+        if (this._sharing || !SambaConfig.ValidUser(this._exportUser) || string.IsNullOrEmpty(this._exportPassword))
+            return;
+        this._sharing = true;
+        try
+        {
+            await this.Library.ShareAsync(new ShareCredentials(this._exportUser!, this._exportPassword!), CancellationToken.None);
+            this._exportPassword = null;
+            await this._shareDialog!.HideAsync();
+            await this.Toasts.SuccessAsync(L["storage.shared"]);
+        }
+        catch (Exception error)
+        {
+            await this.Toasts.ErrorAsync(L["storage.failed"], error.Message);
+        }
+        finally
+        {
+            this._sharing = false;
+        }
+    }
+
+    /// <summary>
+    /// Stops sharing the music on the home network
+    /// </summary>
+    /// <returns>A task that completes when the share is off or the failure shown</returns>
+    private async Task StopSharingAsync()
+    {
+        this._stopping = true;
+        try
+        {
+            await this.Library.StopSharingAsync(CancellationToken.None);
+        }
+        catch (Exception error)
+        {
+            await this.Toasts.ErrorAsync(L["storage.failed"], error.Message);
+        }
+        finally
+        {
+            this._stopping = false;
+        }
+    }
+
+    /// <summary>
+    /// What the list says of a source under its name: its kind, its mode and its disks for an archive, its space and
+    /// for an archive its state
+    /// </summary>
+    /// <param name="snapshot">The storage</param>
+    /// <param name="location">The source</param>
+    /// <returns>The text</returns>
+    private string SourceDetail(StorageSnapshot snapshot, MusicLocation location)
+    {
+        List<string> parts = [];
+        if (location.Kind == MusicLocationKind.Archive)
+        {
+            if (snapshot.Archives.FirstOrDefault(view => view.Archive.Name == location.Key) is not ArchiveView view)
+                return L["storage.states.lost"];
+            parts.Add(L.ModeName(view.Archive));
+            parts.Add(L[view.Members.Count == 1 ? "storage.diskCount.one" : "storage.diskCount.many", view.Members.Count]);
+            if (view is { UsedBytes: long used, AvailableBytes: long available })
+                parts.Add(L.SpaceOf(used, used + available));
+            parts.Add(L.ArchiveState(view.Archive));
+            return string.Join(" · ", parts);
+        }
+        if (location.Kind == MusicLocationKind.Share)
+            parts.Add(location.Protocol?.ToString().ToUpperInvariant() ?? "—");
+        else if (VolumeOf(snapshot, location) is Volume volume)
+            parts.Add(volume.FileSystem);
+        parts.Add(this._spaces.GetValueOrDefault(location.Where) is Space space ? L.SpaceOf(space.UsedBytes, space.TotalBytes) : "—");
+        return string.Join(" · ", parts);
+    }
+
+    /// <summary>
+    /// The details of a source that is not an archive, as its dialog shows them
+    /// </summary>
+    /// <param name="snapshot">The storage</param>
+    /// <param name="location">The source</param>
+    /// <returns>The label and the value of each</returns>
+    private IEnumerable<(string Key, string Value)> SourceFacts(StorageSnapshot snapshot, MusicLocation location)
+    {
+        if (location.Kind == MusicLocationKind.Share)
+        {
+            yield return (L["storage.address"], location.Key);
+            yield return (L["setup.music.protocol"], location.Protocol?.ToString().ToUpperInvariant() ?? "—");
+            if (location.Protocol == ShareProtocol.Smb)
+                yield return (L["setup.music.user"], location.User ?? "—");
+        }
+        else if (location.Kind == MusicLocationKind.Volume)
+        {
+            Disk? disk = snapshot.AllDisks.FirstOrDefault(entry => entry.Volumes.Any(volume => volume.Uuid == location.Key));
+            yield return (L["storage.disk"], disk?.Model ?? "—");
+            yield return (L["storage.fileSystem"], VolumeOf(snapshot, location)?.FileSystem ?? "—");
+        }
+        yield return (L["storage.space"], this._spaces.GetValueOrDefault(location.Where) is Space space ? L.SpaceOf(space.UsedBytes, space.TotalBytes) : "—");
+    }
+
+    /// <summary>
+    /// The filesystem of a disk used as it is
+    /// </summary>
+    /// <param name="snapshot">The storage</param>
+    /// <param name="location">The source</param>
+    /// <returns>The filesystem, none when no disk has it now</returns>
+    private static Volume? VolumeOf(StorageSnapshot snapshot, MusicLocation location) =>
+        snapshot.AllDisks.SelectMany(disk => disk.Volumes).FirstOrDefault(volume => volume.Uuid == location.Key);
+
+    /// <summary>
+    /// The disks free for a new archive
+    /// </summary>
+    /// <param name="snapshot">The storage</param>
+    /// <returns>The disks</returns>
+    private IReadOnlyList<Disk> FreeDisks(StorageSnapshot snapshot) =>
+        DiskChoice.Free(snapshot.AllDisks, this.AllArchives, this.Library.Locations).OrderBy(disk => disk.SizeBytes).ToList();
+
+    /// <summary>
+    /// What the disks hold that can be used as it is and is not a source yet: their filesystems, then the archives found
+    /// on them
+    /// </summary>
+    /// <param name="snapshot">The storage</param>
+    /// <returns>The filesystems and the archives</returns>
+    private IReadOnlyList<ExistingSource> ExistingSources(StorageSnapshot snapshot) =>
+    [
+        .. snapshot.AllDisks
+            .Where(disk => !disk.System)
+            .SelectMany(disk => disk.Volumes.Select(volume => (disk, volume)))
+            .Where(entry => Volume.Usable(entry.volume.FileSystem) && this.Library.Locations.All(location => location.Key != entry.volume.Uuid))
+            .Select(entry => new ExistingSource(entry.volume.Uuid, $"{entry.volume.Label ?? entry.volume.Path} · {entry.disk.Model} · {entry.volume.FileSystem} · {Quantities.Bytes(entry.volume.SizeBytes)}", entry.volume, null)),
+        .. this._importable.Select(name => new ExistingSource($"zfs:{name}", L["storage.titles.archive", name], null, name)),
+    ];
+
+    /// <summary>
+    /// Whether the form of the new source has what it needs
+    /// </summary>
+    /// <param name="snapshot">The storage</param>
+    /// <returns>Whether the source can be added</returns>
+    private bool SourceComplete(StorageSnapshot snapshot) => this._sourceKind switch
+    {
+        MusicLocationKind.Volume => this._volume is not null,
+        MusicLocationKind.Share => !string.IsNullOrWhiteSpace(this._shareServer) && !string.IsNullOrWhiteSpace(this._sharePath),
+        _ => this._archiveDisks.Count > 0 && ArchiveMode.ValidName(this._archiveName) && this._archiveMode is not null
+             && this.AllArchives.All(archive => archive.Name != this._archiveName),
+    };
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>
+    /// The archives
+    /// </summary>
+    private IReadOnlyList<Archive> AllArchives => this._snapshot?.Archives.Select(view => view.Archive).ToList() ?? [];
+
+    /// <summary>
+    /// The share of the form
+    /// </summary>
+    private NetworkShare Share => new NetworkShare(
+        this._shareProtocol,
+        this._shareServer?.Trim() ?? string.Empty,
+        this._sharePath?.Trim() ?? string.Empty,
+        this._shareProtocol == ShareProtocol.Smb && !string.IsNullOrEmpty(this._shareUser) ? new ShareCredentials(this._shareUser, this._sharePassword ?? string.Empty) : null);
+
+    /// <summary>
+    /// The disks the new archive erases
+    /// </summary>
+    private IEnumerable<Disk> ErasedDisks => this._snapshot?.AllDisks.Where(disk => this._archiveDisks.Contains(disk.Path)) ?? [];
+
+    /// <summary>
+    /// Whether a change runs
+    /// </summary>
+    private bool Busy => this._working || this._adding || this._sharing || this._stopping;
+
+    #endregion
+
+    /// <summary>
+    /// A filesystem or an archive found on the disks that can be used as it is
+    /// </summary>
+    /// <param name="Key">Its key in the form</param>
+    /// <param name="Text">What the form shows of it</param>
+    /// <param name="Volume">The filesystem, none for an archive</param>
+    /// <param name="Archive">The name of the archive, none for a filesystem</param>
+    private sealed record ExistingSource(string Key, string Text, Volume? Volume, string? Archive);
+}
