@@ -69,7 +69,7 @@ kernel/drivers/gpu/drm/(drm|drm_kms_helper|drm_buddy|drm_exec|drm_suballoc_helpe
 kernel/drivers/video/
 kernel/drivers/iommu/
 
-# Audio
-kernel/sound/(core|usb|hda|pci/hda|soc/sof|soc/intel|soc/codecs|soc/sdw_utils|soc/amd|x86|virtio|soundwire)/
-kernel/sound/(soundcore|ac97_bus)\.ko
+# Audio: every sound driver of the kernel, whatever card the appliance plays through, with the buses its cards hang on
+kernel/sound/
 kernel/drivers/soundwire/
+kernel/drivers/firewire/

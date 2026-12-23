@@ -24,7 +24,8 @@ snapshot of snapshot.debian.org, plus the Docker and NVIDIA Debian repositories
 (`image/mkosi.sandbox/etc/apt/sources.list.d/mkosi.sources`).
 
 - Debian kernel 6.12 with `preempt=full`, reduced to the modules listed in
-  `image/kernel-modules.list` and their dependencies.
+  `image/kernel-modules.list` and their dependencies. Every sound driver of the
+  kernel stays, FireWire audio included, with the sound firmware Debian has.
 - ZFS (`zfs-dkms`) and NVIDIA open kernel modules built with DKMS during the
   build (`image/mkosi.build.chroot`) and installed as the `lux-kernel-modules`
   package; compilers and headers stay in the build overlay.

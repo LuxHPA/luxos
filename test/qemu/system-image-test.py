@@ -190,6 +190,12 @@ def main():
         check(vm, "nvidia vulkan icd", "ls /usr/share/vulkan/icd.d/"),
         check(vm, "alsa userspace", "aplay --version && aplay -l; ls /usr/share/alsa/ucm2 | head -5"),
         check(vm, "snd-usb-audio module", "modprobe snd-usb-audio && lsmod | grep -E '^snd_usb_audio'"),
+        check(vm, "every sound driver with its dependencies",
+              "cd /usr/lib/modules/$(uname -r) && modules=$(find kernel/sound kernel/drivers/firewire -name '*.ko*' | "
+              "sed 's|.*/||; s|\\.ko.*||') && echo \"$(echo $modules | wc -w) modules\" && "
+              "for m in snd-oxygen snd-virtuoso snd-ice1724 snd-hdspm snd-emu10k1 snd-ctxfi snd-dice snd-fireface firewire-ohci; do "
+              "echo \"$modules\" | grep -qx -- \"$m\" || { echo \"missing $m\"; exit 1; }; done && "
+              "modprobe --show-depends --all $modules >/dev/null && modprobe -a snd-oxygen snd-fireface && lsmod | grep -E '^snd_(oxygen|fireface)'"),
         check(vm, "licenses", "ls /usr/share/doc/linux-firmware/WHENCE /usr/share/doc/linux-firmware/LICENCE.nvidia /usr/share/doc/nvidia-kernel-open-dkms/copyright /usr/share/doc/zfs-dkms/copyright /usr/share/doc/nvidia-driver-cuda/copyright /usr/share/doc/firmware-nvidia-gsp/copyright"),
         check(vm, "write transient and persistent files",
               "echo transient > /var/tmp/lux-transient && echo transient > /tmp/lux-transient && "
