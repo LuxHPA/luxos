@@ -41,6 +41,8 @@ public sealed class BackupTests : IDisposable
     [InlineData("lms/config/cache/library.db", true)]
     [InlineData("lms/config/logs/server.log", true)]
     [InlineData("panel/share-test", true)]
+    [InlineData("ssh/authorized_keys", true)]
+    [InlineData("console/services.json", true)]
     [InlineData("roon/database/RoonServer/Database/Core/abc", false)]
     [InlineData("roon/application", false)]
     [InlineData("lms/config/prefs/server.prefs", false)]
@@ -48,7 +50,7 @@ public sealed class BackupTests : IDisposable
     [InlineData("appliance.json", false)]
     [InlineData("panel/backup.json", false)]
     [InlineData("acme/music.example.org_ecc/music.example.org.key", false)]
-    [InlineData("luxplayer/player-id", false)]
+    [InlineData("luxplayer-state/player-id", false)]
     public void Selection(string relative, bool excluded)
     {
         Assert.Equal(excluded, BackupSelection.Excluded(relative));

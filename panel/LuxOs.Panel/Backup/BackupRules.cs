@@ -28,6 +28,9 @@ public static class BackupSelection
         "lms/config/logs",
         "panel/share-test",
         "panel/restore",
+        // A restored appliance starts with the support access off, and the panel lists again the services it installs
+        "ssh",
+        "console",
     ];
 
     #endregion

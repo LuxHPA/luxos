@@ -5,6 +5,7 @@ using LuxOs.Panel.HostSystem;
 using LuxOs.Panel.Network;
 using LuxOs.Panel.Releases;
 using LuxOs.Panel.Storage;
+using LuxOs.Panel.Support;
 using LuxOs.Panel.SystemImage;
 using Microsoft.Extensions.Options;
 
@@ -12,7 +13,7 @@ namespace LuxOs.Panel.Development;
 
 /// <summary>
 /// Stand-ins of the host for a development run on a system that is not the appliance: a sample host with two network
-/// interfaces, four disks, two graphics cards and Lux OS in two slots, whose changes take a moment and change nothing.
+/// interfaces, four disks, two graphics cards, Lux OS in two slots and no SSH access, whose changes take a moment and change nothing.
 /// A release build does not contain them
 /// </summary>
 public static class HostStandIns
@@ -32,6 +33,7 @@ public static class HostStandIns
         services.AddSingleton<IGraphicsCards, SampleGraphics>();
         services.AddSingleton<ISystemImage, SampleSystemImage>();
         services.AddSingleton<ISystemReleases, SampleSystemReleases>();
+        services.AddSingleton<ISupportAccess, UnavailableSupportAccess>();
         StorageStandIns.Add(services);
     }
 

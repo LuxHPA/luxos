@@ -28,6 +28,17 @@ public sealed class ServiceCatalogTests
 
     #region Public methods
 
+    /// <summary>
+    /// The screen of the console gets the installed services it shows, by the names it reads, and nothing else
+    /// </summary>
+    [Fact]
+    public void ConsoleServices()
+    {
+        Assert.Equal("""{"services":["luxdsp","lms"]}""",
+            LuxOs.Panel.Operations.ConsoleServiceList.Content([ServiceId.LuxDsp, ServiceId.LuxPlayer, ServiceId.Lms, ServiceId.Caddy, ServiceId.Panel]));
+        Assert.Equal("""{"services":[]}""", LuxOs.Panel.Operations.ConsoleServiceList.Content([ServiceId.Panel]));
+    }
+
     [Theory]
     [InlineData(ServiceId.Caddy)]
     [InlineData(ServiceId.Panel)]

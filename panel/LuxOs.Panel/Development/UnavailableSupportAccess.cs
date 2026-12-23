@@ -1,9 +1,11 @@
-namespace LuxOs.Panel.Support;
+using LuxOs.Panel.Support;
+
+namespace LuxOs.Panel.Development;
 
 /// <summary>
-/// A system without the SSH access the panel controls; the panel shows it as unavailable
+/// The SSH access of a development run on a system that is not the appliance: the panel shows it as unavailable
 /// </summary>
-public sealed class UnavailableSupportAccess : ISupportAccess
+internal sealed class UnavailableSupportAccess : ISupportAccess
 {
     #region Public methods
 

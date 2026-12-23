@@ -96,11 +96,11 @@ builder.Services.AddSingleton<LuxDspComponent>();
 builder.Services.AddSingleton(services => new LuxSuite(
     [services.GetRequiredService<LuxDspComponent>(), services.GetRequiredService<LuxPlayerInstaller>()]));
 builder.Services.AddSingleton<ServiceBoard>();
+builder.Services.AddHostedService<ConsoleServiceList>();
 builder.Services.AddSingleton<ServiceOperations>();
 builder.Services.AddSingleton<UpdateCheck>();
 builder.Services.AddSingleton(services => ActivatorUtilities.CreateInstance<SystemUpdate>(services, clients.Web));
 builder.Services.AddSingleton<AlertBoard>();
-builder.Services.AddSingleton<ISupportAccess, UnavailableSupportAccess>();
 builder.Services.AddSingleton<DiskSpaces>();
 if (OperatingSystem.IsLinux())
     builder.Services.AddSingleton<IHostMetrics, ProcHostMetrics>();
@@ -143,6 +143,7 @@ else
     builder.Services.AddSingleton<IBackupStorage, HostBackupStorage>();
     builder.Services.AddSingleton<ISystemImage, RaucSystemImage>();
     builder.Services.AddSingleton<ISystemReleases, LuxOsReleases>();
+    builder.Services.AddSingleton<ISupportAccess, HostSupportAccess>();
 }
 
 WebApplication app = builder.Build();
