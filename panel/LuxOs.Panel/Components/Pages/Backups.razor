@@ -10,27 +10,28 @@
 @inject Toasts Toasts
 
 @*
-    The backups: the outcome of the last one, the next one and the command to make one now; where they go, when they
-    run and how many stay; the backups at the destination, the newest first
+    The backups: the outcome of the last one, the next one and the command to make one now; the destination with when
+    the backups run and how many stay, managed in a dialog, or added when there is none; the backups at the destination,
+    the newest first
 *@
 <PageHeader Title="@L["titles.backup"]" DocumentTitle="@L["titles.backup"]" />
 
-<div class="card-grid backup-grid">
-    <section class="card backup" aria-labelledby="backup-state">
+<div class="card-grid">
+    <section class="card widget" aria-labelledby="backup-state">
         <div class="card-header">
             <h2 id="backup-state" data-marquee><span class="marquee-text">@L["backup.last"]</span></h2>
-            <Tag Tone="@OutcomeTone" Dot>@L["backup.outcomes." + OutcomeKey]</Tag>
+            <Tag Tone="@BackupTexts.OutcomeTone(Service)" Dot>@L.Outcome(Service)</Tag>
         </div>
         <dl class="data-rows">
             <KeyValue Key="@L["backup.lastRun"]">@(Service.Settings.LastRun is DateTimeOffset last ? Quantities.Time(last) : "—")</KeyValue>
             <KeyValue Key="@L["backup.nextRun"]">@(Service.Settings.Destination is null ? "—" : Quantities.Time(Service.NextRun))</KeyValue>
-            <KeyValue Key="@L["backup.destination"]" Mono="@(Service.Settings.Destination is not null)">@(Service.Settings.Destination?.ToString() ?? "—")</KeyValue>
+            <KeyValue Key="@L["storage.size"]">@(_files?.FirstOrDefault() is BackupFile newest ? Quantities.Bytes(newest.SizeBytes) : "—")</KeyValue>
         </dl>
         @if (Service.Settings.LastError is string lastError && !Service.Running)
         {
             <p class="field-error" data-marquee><span class="marquee-text">@lastError</span></p>
         }
-        <div class="actions backup-actions">
+        <div class="actions widget-actions">
             <LuxButton Appearance="LuxButtonAppearance.Primary"
                        Disabled="@(Service.Settings.Destination is null || Busy)"
                        Loading="Service.Running"
@@ -38,58 +39,29 @@
                        OnClick="RunAsync">@L["backup.now"]</LuxButton>
         </div>
     </section>
-
-    <section class="card backup" aria-labelledby="backup-settings">
-        <div class="card-header"><h2 id="backup-settings" data-marquee><span class="marquee-text">@L["backup.settings"]</span></h2></div>
-        @if (_disks is null)
-        {
-            <LoadingThread />
-        }
-        else
-        {
-            <form class="stack" @onsubmit="SaveAsync">
-                <BackupDestinationForm @bind-Value="_destination" Disks="_disks" Archives="_archives" Disabled="Busy" />
-                <h3 class="data-rows-title">@L["backup.schedule"]</h3>
-                <Yard TOption="BackupFrequency"
-                      TValue="BackupFrequency"
-                      AriaLabel="@L["backup.schedule"]"
-                      Items="s_frequencies"
-                      OptionText="@(frequency => L["backup.frequencies." + frequency.ToString().ToLowerInvariant()])"
-                      @bind-Value="_frequency"
-                      Disabled="Busy" />
-                <div class="form-grid">
-                    @if (_frequency == BackupFrequency.Weekly)
-                    {
-                        <LuxSelect TOption="DayOfWeek"
-                                   TValue="DayOfWeek"
-                                   Label="@L["backup.day"]"
-                                   Items="Days"
-                                   OptionText="@(day => CultureInfo.CurrentCulture.DateTimeFormat.GetDayName(day))"
-                                   @bind-Value="_day"
-                                   Disabled="Busy" />
-                    }
-                    <LuxSelect TOption="int"
-                               TValue="int"
-                               Label="@L["backup.hour"]"
-                               Items="s_hours"
-                               OptionText="@(hour => new TimeOnly(hour, 0).ToString("t", CultureInfo.CurrentCulture))"
-                               @bind-Value="_hour"
-                               Disabled="Busy" />
-                    <LuxSelect TOption="int"
-                               TValue="int"
-                               Label="@L["backup.keep"]"
-                               Items="s_keeps"
-                               OptionText="@(keep => keep.ToString(CultureInfo.CurrentCulture))"
-                               @bind-Value="_keep"
-                               Disabled="Busy" />
-                </div>
-                <div class="actions backup-actions">
-                    <LuxButton Type="submit" Appearance="LuxButtonAppearance.Primary" Disabled="@(!_destination.Complete || Busy)" Loading="_saving" LoadingLabel="@L["setup.applying"]">@L["backup.save"]</LuxButton>
-                </div>
-            </form>
-        }
-    </section>
 </div>
+
+<section class="page-section" aria-labelledby="destination-title">
+    <h2 id="destination-title">@L["backup.destination"]</h2>
+    @if (Service.Settings.Destination is BackupDestination destination)
+    {
+        <ul class="list card">
+            <li class="list-row action-row">
+                <div class="list-text">
+                    <span class="list-headline" data-marquee><span class="marquee-text">@destination</span></span>
+                    <span class="list-supporting" data-marquee><span class="marquee-text">@ScheduleText(Service.Settings)</span></span>
+                </div>
+                <LuxButton Disabled="Busy" OnClick="AskManageAsync">@L["common.manage"]</LuxButton>
+            </li>
+        </ul>
+    }
+    else
+    {
+        <div class="actions">
+            <LuxButton Appearance="LuxButtonAppearance.Primary" Disabled="Busy" OnClick="AskManageAsync">@L["storage.add"]</LuxButton>
+        </div>
+    }
+</section>
 
 @if (Service.Settings.Destination is not null)
 {
@@ -134,11 +106,66 @@
     </section>
 }
 
+<LuxDialog @ref="_dialog" Title="@L["backup.destinationTitle"]" Width="640">
+    <ChildContent>
+        @if (_disks is null)
+        {
+            <LoadingThread />
+        }
+        else
+        {
+            <BackupDestinationForm @bind-Value="_destination" Disks="_disks" Archives="_archives" Disabled="Busy" />
+            <h3 class="data-rows-title">@L["backup.schedule"]</h3>
+            <Yard TOption="BackupFrequency"
+                  TValue="BackupFrequency"
+                  AriaLabel="@L["backup.schedule"]"
+                  Items="s_frequencies"
+                  OptionText="@(frequency => L["backup.frequencies." + frequency.ToString().ToLowerInvariant()])"
+                  @bind-Value="_frequency"
+                  Disabled="Busy" />
+            <div class="form-grid">
+                @if (_frequency == BackupFrequency.Weekly)
+                {
+                    <LuxSelect TOption="DayOfWeek"
+                               TValue="DayOfWeek"
+                               Label="@L["backup.day"]"
+                               Items="Days"
+                               OptionText="@(day => CultureInfo.CurrentCulture.DateTimeFormat.GetDayName(day))"
+                               @bind-Value="_day"
+                               Disabled="Busy" />
+                }
+                <LuxSelect TOption="int"
+                           TValue="int"
+                           Label="@L["backup.hour"]"
+                           Items="s_hours"
+                           OptionText="@(hour => new TimeOnly(hour, 0).ToString("t", CultureInfo.CurrentCulture))"
+                           @bind-Value="_hour"
+                           Disabled="Busy" />
+                <LuxSelect TOption="int"
+                           TValue="int"
+                           Label="@L["backup.keep"]"
+                           Items="s_keeps"
+                           OptionText="@(keep => keep.ToString(CultureInfo.CurrentCulture))"
+                           @bind-Value="_keep"
+                           Disabled="Busy" />
+            </div>
+        }
+    </ChildContent>
+    <Actions>
+        @if (Service.Settings.Destination is not null)
+        {
+            <LuxButton Class="dialog-start" Appearance="LuxButtonAppearance.GhostDanger" Disabled="Busy" Loading="_deleting" LoadingLabel="@L["storage.removing"]" OnClick="DeleteAsync">@L["backup.delete"]</LuxButton>
+        }
+        <LuxButton OnClick="@(() => _dialog!.HideAsync())">@L["common.cancel"]</LuxButton>
+        <LuxButton Appearance="LuxButtonAppearance.Primary" Disabled="@(!_destination.Complete || Busy)" Loading="_saving" LoadingLabel="@L["setup.applying"]" OnClick="SaveAsync">@L["backup.save"]</LuxButton>
+    </Actions>
+</LuxDialog>
+
 @code {
     #region Static fields
 
     /// <summary>
-    /// The frequencies
+    /// The frequencies, the default first
     /// </summary>
     private static readonly BackupFrequency[] s_frequencies = [BackupFrequency.Weekly, BackupFrequency.Daily];
 
@@ -157,47 +184,47 @@
     #region Fields
 
     /// <summary>
-    /// The disks of the appliance, or <see langword="null"/> while they are read
+    /// The disks, or <see langword="null"/> while they are read
     /// </summary>
     private IReadOnlyList<Disk>? _disks;
 
     /// <summary>
-    /// The ZFS archives
+    /// The names of the archives
     /// </summary>
     private IReadOnlyList<string> _archives = [];
 
     /// <summary>
-    /// The destination of the form; its password stays empty unless typed again
+    /// The destination of the dialog, without the password kept
     /// </summary>
     private BackupDestination _destination = new BackupDestination(BackupDestinationKind.Share, ShareProtocol.Smb);
 
     /// <summary>
-    /// The frequency of the form
+    /// The frequency of the dialog
     /// </summary>
     private BackupFrequency _frequency;
 
     /// <summary>
-    /// The day of the form
+    /// The day of the week of the dialog
     /// </summary>
     private DayOfWeek _day;
 
     /// <summary>
-    /// The hour of the form
+    /// The hour of the dialog
     /// </summary>
     private int _hour;
 
     /// <summary>
-    /// How many backups stay, in the form
+    /// How many backups stay, in the dialog
     /// </summary>
     private int _keep;
 
     /// <summary>
-    /// The backups at the destination, or <see langword="null"/> while they are read
+    /// The backups at the destination, the newest first, or <see langword="null"/> while they are read
     /// </summary>
     private IReadOnlyList<BackupFile>? _files;
 
     /// <summary>
-    /// Why the backups at the destination could not be read
+    /// Why the backups could not be listed
     /// </summary>
     private string? _listError;
 
@@ -205,6 +232,16 @@
     /// Whether the settings are saved
     /// </summary>
     private bool _saving;
+
+    /// <summary>
+    /// Whether the destination is deleted
+    /// </summary>
+    private bool _deleting;
+
+    /// <summary>
+    /// The dialog of the destination
+    /// </summary>
+    private LuxDialog? _dialog;
 
     #endregion
 
@@ -224,14 +261,6 @@
     protected override async Task OnInitializedAsync()
     {
         this.Service.Changed += this.Refresh;
-        BackupSettings settings = this.Service.Settings;
-        this._destination = settings.Destination is BackupDestination destination ? destination with { Password = null } : this._destination;
-        this._frequency = settings.Schedule.Frequency;
-        this._day = settings.Schedule.Day;
-        this._hour = settings.Schedule.Hour;
-        this._keep = settings.Keep;
-        this._disks = await this.DiskInventory.DisksAsync(CancellationToken.None);
-        this._archives = (await this.ArchiveHost.ArchivesAsync(CancellationToken.None)).Select(archive => archive.Name).ToList();
         await this.ListAsync();
     }
 
@@ -240,9 +269,9 @@
     #region Private methods
 
     /// <summary>
-    /// Reads the backups at the destination
+    /// Lists the backups at the destination
     /// </summary>
-    /// <returns>A task that completes when they are shown</returns>
+    /// <returns>A task that completes when they are listed or the listing failed</returns>
     private async Task ListAsync()
     {
         if (this.Service.Settings.Destination is null)
@@ -260,9 +289,27 @@
     }
 
     /// <summary>
-    /// Saves the settings of the form; a password left empty keeps the one stored for the same share
+    /// Opens the dialog of the destination with the settings kept, reading the disks and the archives it offers
     /// </summary>
-    /// <returns>A task that completes when the settings are saved and the backups read</returns>
+    /// <returns>A task that completes when the dialog is open</returns>
+    private async Task AskManageAsync()
+    {
+        BackupSettings settings = this.Service.Settings;
+        this._destination = settings.Destination is BackupDestination destination ? destination with { Password = null } : new BackupDestination(BackupDestinationKind.Share, ShareProtocol.Smb);
+        this._frequency = settings.Schedule.Frequency;
+        this._day = settings.Schedule.Day;
+        this._hour = settings.Schedule.Hour;
+        this._keep = settings.Keep;
+        Task showing = this._dialog!.ShowAsync();
+        this._disks = await this.DiskInventory.DisksAsync(CancellationToken.None);
+        this._archives = (await this.ArchiveHost.ArchivesAsync(CancellationToken.None)).Select(archive => archive.Name).ToList();
+        await showing;
+    }
+
+    /// <summary>
+    /// Saves the settings of the dialog, keeping the password of the destination when none was typed
+    /// </summary>
+    /// <returns>A task that completes when they are saved and the backups listed again</returns>
     private async Task SaveAsync()
     {
         this._saving = true;
@@ -278,6 +325,7 @@
                 Schedule = new BackupSchedule(this._frequency, this._day, this._hour),
                 Keep = this._keep,
             });
+            await this._dialog!.HideAsync();
             await this.Toasts.SuccessAsync(L["backup.saved"]);
         }
         catch (Exception error)
@@ -292,9 +340,33 @@
     }
 
     /// <summary>
+    /// Forgets the destination; the backups made stay where they are
+    /// </summary>
+    /// <returns>A task that completes when the settings are saved</returns>
+    private async Task DeleteAsync()
+    {
+        this._deleting = true;
+        try
+        {
+            await this.Service.SaveAsync(this.Service.Settings with { Destination = null });
+            await this._dialog!.HideAsync();
+            this._files = null;
+            await this.Toasts.SuccessAsync(L["backup.saved"]);
+        }
+        catch (Exception error)
+        {
+            await this.Toasts.ErrorAsync(L["backup.notSaved"], error.Message);
+        }
+        finally
+        {
+            this._deleting = false;
+        }
+    }
+
+    /// <summary>
     /// Makes a backup now
     /// </summary>
-    /// <returns>A task that completes when the backup is made or failed</returns>
+    /// <returns>A task that completes when the backup is made or failed and the backups listed again</returns>
     private async Task RunAsync()
     {
         try
@@ -310,7 +382,21 @@
     }
 
     /// <summary>
-    /// Draws the page again after the backups changed
+    /// When the backups run and how many stay
+    /// </summary>
+    /// <param name="settings">The settings</param>
+    /// <returns>The text</returns>
+    private string ScheduleText(BackupSettings settings)
+    {
+        string hour = new TimeOnly(settings.Schedule.Hour, 0).ToString("t", CultureInfo.CurrentCulture);
+        string when = settings.Schedule.Frequency == BackupFrequency.Weekly
+            ? L["backup.everyWeek", CultureInfo.CurrentCulture.DateTimeFormat.GetDayName(settings.Schedule.Day), hour]
+            : L["backup.everyDay", hour];
+        return $"{when} · {L["backup.keeps", settings.Keep]}";
+    }
+
+    /// <summary>
+    /// Draws the page again
     /// </summary>
     private void Refresh()
     {
@@ -322,34 +408,16 @@
     #region Properties
 
     /// <summary>
-    /// The days of the week, from the first of the culture
+    /// The days of the week from the first of the culture of the page
     /// </summary>
     private static IReadOnlyList<DayOfWeek> Days => Enumerable.Range(0, 7)
         .Select(offset => (DayOfWeek)(((int)CultureInfo.CurrentCulture.DateTimeFormat.FirstDayOfWeek + offset) % 7))
         .ToList();
 
     /// <summary>
-    /// The key of the outcome of the last backup among the texts
+    /// Whether a backup or a change of the settings runs
     /// </summary>
-    private string OutcomeKey => this.Service.Running ? "running"
-        : this.Service.Settings.LastRun is null ? "never"
-        : this.Service.Settings.LastError is null ? "succeeded" : "failed";
-
-    /// <summary>
-    /// The tone of the outcome of the last backup
-    /// </summary>
-    private LuxTone OutcomeTone => this.OutcomeKey switch
-    {
-        "running" => LuxTone.Accent,
-        "succeeded" => LuxTone.Good,
-        "failed" => LuxTone.Error,
-        _ => LuxTone.Neutral,
-    };
-
-    /// <summary>
-    /// Whether a backup runs or the settings are saved
-    /// </summary>
-    private bool Busy => this.Service.Running || this._saving;
+    private bool Busy => this.Service.Running || this._saving || this._deleting;
 
     #endregion
 }

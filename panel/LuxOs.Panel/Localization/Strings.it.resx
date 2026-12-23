@@ -984,9 +984,6 @@
   <data name="backup.done" xml:space="preserve">
     <value>Backup completato</value>
   </data>
-  <data name="backup.settings" xml:space="preserve">
-    <value>Impostazioni</value>
-  </data>
   <data name="backup.kinds.share" xml:space="preserve">
     <value>Condivisione di rete</value>
   </data>
@@ -1036,7 +1033,7 @@
     <value>Impostazioni non salvate</value>
   </data>
   <data name="backup.list" xml:space="preserve">
-    <value>Backup</value>
+    <value>Backup fatti</value>
   </data>
   <data name="backup.created" xml:space="preserve">
     <value>Eseguito</value>
@@ -1169,5 +1166,20 @@
   </data>
   <data name="storage.archiveDisks" xml:space="preserve">
     <value>Dischi dell'archivio</value>
+  </data>
+  <data name="backup.destinationTitle" xml:space="preserve">
+    <value>Destinazione del backup</value>
+  </data>
+  <data name="backup.delete" xml:space="preserve">
+    <value>Elimina</value>
+  </data>
+  <data name="backup.everyWeek" xml:space="preserve">
+    <value>Ogni {0} alle {1}</value>
+  </data>
+  <data name="backup.everyDay" xml:space="preserve">
+    <value>Ogni giorno alle {0}</value>
+  </data>
+  <data name="backup.keeps" xml:space="preserve">
+    <value>ne conserva {0}</value>
   </data>
 </root>
