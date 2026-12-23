@@ -115,13 +115,15 @@ def appliance(vm, workdir, firmware):
     results.append(check(vm, "Ctrl+Alt+Del does nothing", f"test \"$(cat /proc/sys/kernel/random/boot_id)\" = {boot}"))
 
     results += [
-        check(vm, "port 80 goes through the LAN chain", "iptables -S INPUT | grep -- '--dport 80 -j LUX-LAN' && "
-              "ip6tables -S INPUT | grep -- '--dport 80 -j LUX-LAN' && iptables -S LUX-LAN && "
-              "luxos-lan-firewall prefixes | grep -x 10.0.2.0/24"),
-        check(vm, "port 80 dropped from outside the LAN, other ports open",
-              f"{OUTSIDE}; ip netns exec luxout curl -s -o /dev/null --max-time 5 http://192.0.2.1/; dropped=$?; "
-              "ip netns exec luxout curl -s -o /dev/null --max-time 5 http://192.0.2.1:8790/; open=$?; "
-              "echo \"port 80: $dropped, port 8790: $open\"; test $dropped = 28 && test $open = 7"),
+        check(vm, "ports 80, 9000 and 8790 go through the LAN chain",
+              "guarded=yes; for tool in iptables ip6tables; do for rule in 'tcp 80' 'tcp 9000' 'tcp 8790' 'udp 8790'; do "
+              "$tool -S INPUT | grep -- \"-p ${rule% *} -m ${rule% *} --dport ${rule#* } -j LUX-LAN\" || guarded=no; "
+              "done; done; test $guarded = yes && iptables -S LUX-LAN && luxos-lan-firewall prefixes | grep -x 10.0.2.0/24"),
+        check(vm, "ports 80, 9000 and 8790 dropped from outside the LAN, other ports open",
+              f"{OUTSIDE}; dropped=yes; for port in 80 9000 8790; do ip netns exec luxout curl -s -o /dev/null "
+              "--max-time 5 http://192.0.2.1:$port/; code=$?; echo \"port $port: $code\"; test $code = 28 || dropped=no; "
+              "done; ip netns exec luxout curl -s -o /dev/null --max-time 5 http://192.0.2.1:443/; open=$?; "
+              "echo \"port 443: $open\"; test $dropped = yes && test $open = 7"),
         check(vm, "SSH refuses a short password", "printf 'short\\n' | luxos-ssh enable --password-stdin; test $? = 3"),
         check(vm, "SSH with a password", "printf 'correct horse\\n' | luxos-ssh enable --password-stdin && "
               "luxos-ssh status && test -s /var/lib/lux/ssh/password"),

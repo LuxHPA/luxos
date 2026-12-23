@@ -1,5 +1,5 @@
 [Unit]
-Description=Lux LAN-only access to the control panel
+Description=Lux LAN-only access to the control panel, the media server and LuxDSP
 # Closed until the network is up: the chain starts with loopback only and NetworkManager adds the LAN prefixes.
 # nftables.service flushes the whole rule set when it loads, so the chain comes after it.
 DefaultDependencies=no
@@ -12,6 +12,9 @@ Type=oneshot
 RemainAfterExit=yes
 ExecStart=/usr/sbin/luxos-lan-firewall refresh
 ExecStart=/usr/sbin/luxos-lan-firewall guard 80
+ExecStart=/usr/sbin/luxos-lan-firewall guard 9000
+ExecStart=/usr/sbin/luxos-lan-firewall guard 8790
+ExecStart=/usr/sbin/luxos-lan-firewall guard 8790 udp
 
 [Install]
 WantedBy=multi-user.target

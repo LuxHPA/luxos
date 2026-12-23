@@ -121,14 +121,16 @@ lan=10.0.2.0/24 fe80::/64
 
 ## LAN firewall
 
-The control panel (port 80, on the host network) and SSH (port 22, while on) accept connections from loopback and
-from the prefixes reachable without a router on the Ethernet and Wi-Fi interfaces, IPv4 and IPv6; everything else is
-dropped. The other ports, such as 443, 8790, 9000 and those of Roon, stay open.
+The control panel (port 80, on the host network), the web interface of the media server (port 9000), LuxDSP (port 8790,
+TCP and the UDP of its discovery) and SSH (port 22, while on) accept connections from loopback and from the prefixes
+reachable without a router on the Ethernet and Wi-Fi interfaces, IPv4 and IPv6; everything else is dropped. From
+outside, LuxDSP is reached through Caddy on 443, which forwards to it over loopback. The other ports, such as 443 and
+those of Roon, stay open.
 
 ```sh
 luxos-lan-firewall refresh         # rewrites the allowed prefixes from the current routes
-luxos-lan-firewall guard PORT      # sends PORT through the chain
-luxos-lan-firewall unguard PORT    # takes PORT out of it
+luxos-lan-firewall guard PORT [tcp|udp]     # sends PORT, TCP by default, through the chain
+luxos-lan-firewall unguard PORT [tcp|udp]   # takes PORT out of it
 luxos-lan-firewall prefixes        # prints the allowed prefixes
 ```
 
@@ -140,8 +142,8 @@ luxos-lan-firewall prefixes        # prints the allowed prefixes
 
 - The chain `LUX-LAN` of iptables and ip6tables holds loopback, one `RETURN` per prefix and a final `DROP`; each
   guarded port jumps to it from `INPUT`. Docker leaves `INPUT` alone, so a restart of Docker keeps the rules.
-- `lux-lan-firewall.service` builds the chain and guards port 80 before the network and Docker start: until
-  NetworkManager brings a LAN interface up, port 80 accepts loopback only.
+- `lux-lan-firewall.service` builds the chain and guards ports 80, 9000 and 8790 before the network and Docker start:
+  until NetworkManager brings a LAN interface up, they accept loopback only.
 - The NetworkManager dispatcher rewrites the prefixes when an interface goes up or down or its addresses change, in
   one transaction per family.
 
