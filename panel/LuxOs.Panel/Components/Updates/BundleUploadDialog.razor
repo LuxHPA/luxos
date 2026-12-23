@@ -93,7 +93,7 @@
     private DotNetObjectReference<BundleUploadDialog>? _owner;
 
     /// <summary>
-    /// Whether this dialog began an upload
+    /// Whether this dialog began the upload under way, which it deletes when the page goes
     /// </summary>
     private bool _began;
 
@@ -206,10 +206,12 @@
         }
         catch (Exception error)
         {
+            this._began = false;
             await this._dialog!.HideAsync();
             await this.Toasts.ErrorAsync(L["updates.failed", SystemUpdate.Name], error.Message);
             return;
         }
+        this._began = false;
         await this._dialog!.HideAsync();
         await this.Installed.InvokeAsync();
     }
@@ -224,6 +226,7 @@
             return;
 
         await this.Upload.DiscardAsync();
+        this._began = false;
         await this._dialog!.HideAsync();
     }
 
