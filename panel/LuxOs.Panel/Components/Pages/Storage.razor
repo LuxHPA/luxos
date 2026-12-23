@@ -42,7 +42,7 @@ else
                         <dl class="data-rows">
                             <KeyValue Key="@L["setup.music.mode"]">@(archive.Mode is ArchiveMode mode ? L["setup.music.modes." + mode.Key] : "—")</KeyValue>
                             <KeyValue Key="@L["storage.space"]">@SpaceText(view)</KeyValue>
-                            <KeyValue Key="@L["setup.music.failures"]">@(archive.Mode?.FailuresTolerated(archive.Members.Count(member => !member.Replacing || member.State == Archive.Online)) ?? 0)</KeyValue>
+                            <KeyValue Key="@L["setup.music.failures"]">@FailuresLeft(archive)</KeyValue>
                             <KeyValue Key="@L["storage.lastCheck"]">@CheckText(archive)</KeyValue>
                         </dl>
                         @if (archive.Resilvering)
@@ -880,6 +880,18 @@ else
     /// <returns>The key</returns>
     private static string StateKey(Archive archive) =>
         archive.Lost ? "lost" : archive.Resilvering ? "restoring" : archive.Expanding ? "expanding" : archive.Protected ? (archive.Mode == ArchiveMode.Single ? "online" : "protected") : "unprotected";
+
+    /// <summary>
+    /// How many more disks the archive can lose: what its mode tolerates, less the disks already out of it
+    /// </summary>
+    /// <param name="archive">The archive</param>
+    /// <returns>The number of disks</returns>
+    private static int FailuresLeft(Archive archive)
+    {
+        List<ArchiveMember> members = archive.Members.Where(member => !member.Replacing || member.State == Archive.Online).ToList();
+        int tolerated = archive.Mode?.FailuresTolerated(members.Count) ?? 0;
+        return Math.Max(0, tolerated - members.Count(member => member.State != Archive.Online));
+    }
 
     /// <summary>
     /// The tone of the state of an archive
