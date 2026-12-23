@@ -138,6 +138,9 @@ public static class HostStandIns
         public Task StopSharingAsync(CancellationToken cancellation) => Task.Delay(500, cancellation);
 
         /// <inheritdoc />
+        public Task<ShareCredentials?> CredentialsAsync(string unit, CancellationToken cancellation) => Task.FromResult<ShareCredentials?>(null);
+
+        /// <inheritdoc />
         public Task UnmountAsync(string unit, CancellationToken cancellation) => Task.Delay(500, cancellation);
     }
 

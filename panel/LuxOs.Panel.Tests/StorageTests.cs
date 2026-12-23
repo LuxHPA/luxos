@@ -203,6 +203,24 @@ public sealed class StorageTests
     #region Public methods
 
     /// <summary>
+    /// The address of a share reads with either slash for SMB and as server and path for NFS; an address of the other
+    /// protocol or without a share reads as none
+    /// </summary>
+    [Fact]
+    public void ShareAddressesParse()
+    {
+        ShareCredentials user = new ShareCredentials("simone", "secret");
+
+        Assert.Equal(new NetworkShare(ShareProtocol.Smb, "nas", "musica/flac", user), NetworkShare.Parse(ShareProtocol.Smb, @" \\nas\musica\flac\ ", user));
+        Assert.Equal("//nas/musica", NetworkShare.Parse(ShareProtocol.Smb, "//nas/musica", null)!.Address);
+        Assert.Equal("nas:/export/music", NetworkShare.Parse(ShareProtocol.Nfs, "nas:/export/music", user)!.Address);
+        Assert.Null(NetworkShare.Parse(ShareProtocol.Nfs, "nas:/export/music", user)!.Credentials);
+        Assert.Null(NetworkShare.Parse(ShareProtocol.Smb, "nas:/export/music", null));
+        Assert.Null(NetworkShare.Parse(ShareProtocol.Smb, "//nas/", null));
+        Assert.Null(NetworkShare.Parse(ShareProtocol.Nfs, "//nas/musica", null));
+    }
+
+    /// <summary>
     /// A healthy mirror reads as a protected mirror of two disks, with its space and the errors of its last scrub
     /// </summary>
     [Fact]

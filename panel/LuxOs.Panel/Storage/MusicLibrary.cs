@@ -99,6 +99,32 @@ public sealed class MusicLibrary
     }
 
     /// <summary>
+    /// Mounts a share again at a new address or with new credentials, in the same folder, so the media server keeps its
+    /// library
+    /// </summary>
+    /// <param name="location">The share as it is kept</param>
+    /// <param name="share">The share that answered its test</param>
+    /// <param name="smbVersion">The SMB dialect the server answered, for SMB</param>
+    /// <param name="cancellation">Cancels the mount</param>
+    /// <returns>A task that completes when the share is mounted again and kept</returns>
+    public async Task ChangeShareAsync(MusicLocation location, NetworkShare share, string? smbVersion, CancellationToken cancellation)
+    {
+        MusicLocation changed = location with
+        {
+            Key = share.Address,
+            Server = share.Server,
+            SharePath = share.Path,
+            User = share.Credentials?.User,
+            SmbVersion = smbVersion,
+        };
+        await this._storage.MountAsync(this.ShareMount(changed), share.Credentials, cancellation);
+        await this._store.UpdateAsync(settings => settings with
+        {
+            Music = (settings.Music ?? []).Select(kept => kept == location ? changed : kept).ToList(),
+        });
+    }
+
+    /// <summary>
     /// Creates a ZFS archive on some disks, erasing them, mounted in a folder of the music named after it
     /// </summary>
     /// <param name="name">The name of the archive</param>

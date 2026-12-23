@@ -9,10 +9,11 @@ public interface IMusicStorage
     #region Methods
 
     /// <summary>
-    /// Mounts a source of music now and at every boot
+    /// Mounts a source of music now and at every boot, or mounts it again with a new mount; a mount without credentials
+    /// leaves none kept for its unit
     /// </summary>
     /// <param name="mount">The mount</param>
-    /// <param name="credentials">The user and password of an SMB share</param>
+    /// <param name="credentials">The user and password of an SMB share, none to keep those the mount names</param>
     /// <param name="cancellation">Cancels the mount</param>
     /// <returns>A task that completes when the source is mounted</returns>
     Task MountAsync(MusicMount mount, ShareCredentials? credentials, CancellationToken cancellation);
@@ -57,6 +58,14 @@ public interface IMusicStorage
     /// <param name="cancellation">Cancels the request</param>
     /// <returns>A task that completes when the share is no longer served</returns>
     Task StopSharingAsync(CancellationToken cancellation);
+
+    /// <summary>
+    /// The user and the password a mount of an SMB share keeps
+    /// </summary>
+    /// <param name="unit">The mount unit</param>
+    /// <param name="cancellation">Cancels the request</param>
+    /// <returns>The user and the password, none for a mount without them</returns>
+    Task<ShareCredentials?> CredentialsAsync(string unit, CancellationToken cancellation);
 
     /// <summary>
     /// Unmounts a source of music for good: its mount unit and its credentials are deleted
@@ -115,6 +124,36 @@ public sealed record NetworkShare(ShareProtocol Protocol, string Server, string 
     /// The address of the share as a person reads it
     /// </summary>
     public string Address => this.Protocol == ShareProtocol.Smb ? $"//{this.Server}/{this.Path.Trim('/')}" : $"{this.Server}:/{this.Path.TrimStart('/')}";
+
+    #endregion
+
+    #region Public methods
+
+    /// <summary>
+    /// Reads the address of a share: <c>//server/share</c> or <c>\\server\share</c> for SMB, <c>server:/path</c> for NFS
+    /// </summary>
+    /// <param name="protocol">The protocol of the share</param>
+    /// <param name="address">The address</param>
+    /// <param name="credentials">The user and password of an SMB share, none for a guest share</param>
+    /// <returns>The share, none when the address is not one of the protocol</returns>
+    public static NetworkShare? Parse(ShareProtocol protocol, string address, ShareCredentials? credentials)
+    {
+        string text = address.Trim();
+        if (protocol == ShareProtocol.Smb)
+        {
+            text = text.Replace('\\', '/');
+            if (!text.StartsWith("//", StringComparison.Ordinal))
+                return null;
+            string[] parts = text[2..].Split('/', 2);
+            return parts.Length == 2 && parts[0].Length > 0 && parts[1].Trim('/').Length > 0
+                ? new NetworkShare(protocol, parts[0], parts[1].Trim('/'), credentials)
+                : null;
+        }
+        int colon = text.IndexOf(':');
+        return colon > 0 && text[(colon + 1)..].Trim('/').Length > 0
+            ? new NetworkShare(protocol, text[..colon], "/" + text[(colon + 1)..].TrimStart('/'), null)
+            : null;
+    }
 
     #endregion
 }

@@ -182,7 +182,22 @@ else
 
 <LuxDialog @ref="_sourceDialog" Title="@(_managed is MusicLocation managed ? L.SourceTitle(managed) : string.Empty)" Width="520">
     <ChildContent>
-        @if (_managed is MusicLocation shown && _snapshot is StorageSnapshot details)
+        @if (_managed is { Kind: MusicLocationKind.Share } share)
+        {
+            <div class="form-grid">
+                <LuxTextInput Class="wide" Label="@L["storage.address"]" Mono Immediate AutoComplete="off" spellcheck="false" Disabled="Busy" @bind-Value="_editAddress" Invalid="@(EditedShare is null)" />
+                @if (share.Protocol == ShareProtocol.Smb)
+                {
+                    <LuxTextInput Label="@L["setup.music.user"]" Immediate AutoComplete="off" spellcheck="false" Disabled="Busy" @bind-Value="_editUser" />
+                    <LuxTextInput Label="@L["setup.music.password"]" Type="password" AutoComplete="new-password" Immediate Disabled="Busy" @bind-Value="_editPassword" />
+                }
+            </div>
+            @if (_editError is string editError)
+            {
+                <p class="field-error" role="alert" data-marquee><span class="marquee-text">@editError</span></p>
+            }
+        }
+        else if (_managed is MusicLocation shown && _snapshot is StorageSnapshot details)
         {
             <dl class="data-rows">
                 @foreach ((string key, string value) in SourceFacts(details, shown))
@@ -194,7 +209,15 @@ else
     </ChildContent>
     <Actions>
         <LuxButton Class="dialog-start" Appearance="LuxButtonAppearance.GhostDanger" Disabled="Busy" OnClick="AskRemoveAsync">@L["storage.remove"]</LuxButton>
-        <LuxButton Appearance="LuxButtonAppearance.Primary" OnClick="@(() => _sourceDialog!.HideAsync())">@L["common.close"]</LuxButton>
+        @if (_managed is { Kind: MusicLocationKind.Share })
+        {
+            <LuxButton OnClick="@(() => _sourceDialog!.HideAsync())">@L["common.cancel"]</LuxButton>
+            <LuxButton Appearance="LuxButtonAppearance.Primary" Disabled="@(EditedShare is null || Busy)" Loading="_changing" LoadingLabel="@L["setup.applying"]" OnClick="ChangeShareAsync">@L["backup.save"]</LuxButton>
+        }
+        else
+        {
+            <LuxButton Appearance="LuxButtonAppearance.Primary" OnClick="@(() => _sourceDialog!.HideAsync())">@L["common.close"]</LuxButton>
+        }
     </Actions>
 </LuxDialog>
 
@@ -368,6 +391,31 @@ else
     private bool _adding;
 
     /// <summary>
+    /// Whether a share is mounted again with its new address or credentials
+    /// </summary>
+    private bool _changing;
+
+    /// <summary>
+    /// The address of the share of the dialog
+    /// </summary>
+    private string? _editAddress;
+
+    /// <summary>
+    /// The user of the share of the dialog
+    /// </summary>
+    private string? _editUser;
+
+    /// <summary>
+    /// The password typed for the share of the dialog; left empty it keeps the one stored for the same user
+    /// </summary>
+    private string? _editPassword;
+
+    /// <summary>
+    /// Why the share of the dialog could not be mounted
+    /// </summary>
+    private string? _editError;
+
+    /// <summary>
     /// Whether the music share is configured
     /// </summary>
     private bool _sharing;
@@ -468,7 +516,48 @@ else
             return;
         }
         this._managed = location;
+        this._editAddress = location.Key;
+        this._editUser = location.User;
+        this._editPassword = null;
+        this._editError = null;
         await this._sourceDialog!.ShowAsync();
+    }
+
+    /// <summary>
+    /// Tests the share of the dialog with its new address or credentials, then mounts it again in its folder
+    /// </summary>
+    /// <returns>A task that completes when the share is mounted again or the failure shown</returns>
+    private async Task ChangeShareAsync()
+    {
+        MusicLocation location = this._managed!;
+        NetworkShare share = this.EditedShare!;
+        this._changing = true;
+        this._editError = null;
+        try
+        {
+            if (share.Credentials is { Password.Length: 0 } typed && typed.User == location.User
+                && await this.MusicStorage.CredentialsAsync(location.Unit, CancellationToken.None) is ShareCredentials stored)
+                share = share with { Credentials = typed with { Password = stored.Password } };
+            ShareTest test = await this.MusicStorage.TestShareAsync(share, CancellationToken.None);
+            if (!test.Reached)
+            {
+                this._editError = L.ShareError(test.Error ?? string.Empty);
+                return;
+            }
+            await this.Library.ChangeShareAsync(location, share, test.Version, CancellationToken.None);
+            this._editPassword = null;
+            await this._sourceDialog!.HideAsync();
+            await this.Toasts.SuccessAsync(L["backup.saved"]);
+            await this.ReadAsync(true);
+        }
+        catch (Exception error)
+        {
+            this._editError = error.Message;
+        }
+        finally
+        {
+            this._changing = false;
+        }
     }
 
     /// <summary>
@@ -789,7 +878,15 @@ else
     /// <summary>
     /// Whether a change runs
     /// </summary>
-    private bool Busy => this._working || this._adding || this._sharing || this._stopping;
+    private bool Busy => this._working || this._adding || this._changing || this._sharing || this._stopping;
+
+    /// <summary>
+    /// The share of the dialog with the address, the user and the password typed, none when the address is not one of
+    /// its protocol
+    /// </summary>
+    private NetworkShare? EditedShare => this._managed is { Protocol: ShareProtocol protocol }
+        ? NetworkShare.Parse(protocol, this._editAddress ?? string.Empty, protocol == ShareProtocol.Smb && !string.IsNullOrWhiteSpace(this._editUser) ? new ShareCredentials(this._editUser.Trim(), this._editPassword ?? string.Empty) : null)
+        : null;
 
     #endregion
 

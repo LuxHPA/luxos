@@ -100,6 +100,8 @@ public sealed class HostMusicStorage : IMusicStorage
     {
         if (credentials is not null)
             await this._shell.WriteFileAsync(this.CredentialsFile(mount.Unit), CredentialsText(credentials), "0600", cancellation);
+        else if (!mount.Options.Any(option => option.StartsWith("credentials=", StringComparison.Ordinal)))
+            await this._shell.RunAsync("rm", ["-f", this.CredentialsFile(mount.Unit)], null, cancellation);
         await this._shell.WriteFileAsync(Path.Combine(this._options.SystemdUnitFolder, mount.Unit), mount.UnitText($"Lux OS music {Path.GetFileName(mount.Where)}"), "0644", cancellation);
         await this._units.ReloadAsync();
         await this._units.EnableAsync(mount.Unit);
@@ -187,6 +189,25 @@ public sealed class HostMusicStorage : IMusicStorage
     {
         await this._units.StopAsync(SambaUnit);
         await this._units.DisableAsync(SambaUnit);
+    }
+
+    /// <inheritdoc />
+    public async Task<ShareCredentials?> CredentialsAsync(string unit, CancellationToken cancellation)
+    {
+        string text;
+        try
+        {
+            text = await this._shell.RunAsync("cat", [this.CredentialsFile(unit)], null, cancellation);
+        }
+        catch (HostCommandException)
+        {
+            return null;
+        }
+        Dictionary<string, string> values = text.Split('\n')
+            .Select(line => line.Split('=', 2))
+            .Where(pair => pair.Length == 2)
+            .ToDictionary(pair => pair[0], pair => pair[1]);
+        return values.TryGetValue("username", out string? user) && values.TryGetValue("password", out string? password) ? new ShareCredentials(user, password) : null;
     }
 
     /// <inheritdoc />
