@@ -228,6 +228,15 @@
   <data name="updates.system.refused.interrupted" xml:space="preserve">
     <value>Caricamento interrotto</value>
   </data>
+  <data name="updates.system.installed" xml:space="preserve">
+    <value>Installata</value>
+  </data>
+  <data name="updates.system.older" xml:space="preserve">
+    <value>Più vecchia di quella installata</value>
+  </data>
+  <data name="updates.system.same" xml:space="preserve">
+    <value>Già installata</value>
+  </data>
   <data name="alerts.none" xml:space="preserve">
     <value>Nessun avviso</value>
   </data>

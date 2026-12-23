@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text;
 using LuxOs.Panel.Configuration;
 using LuxOs.Panel.Graphics;
 using LuxOs.Panel.HostSystem;
@@ -163,7 +164,7 @@ public static class HostStandIns
 
     /// <summary>
     /// Lux OS 0.3.0 from slot A, with slot B good; a file that starts as a squashfs, as a bundle does, is a bundle of
-    /// Lux OS 0.4.0, any other is refused as RAUC refuses it; an installation reports the steps of RAUC over a few
+    /// Lux OS of the version written on the rest of its first line, or 0.4.0, any other is refused as RAUC refuses it; an installation reports the steps of RAUC over a few
     /// seconds, after which the next boot starts slot B
     /// </summary>
     private sealed class SampleSystemImage : ISystemImage
@@ -200,12 +201,14 @@ public static class HostStandIns
         public async Task<BundleInfo> InspectAsync(string bundle, CancellationToken cancellation)
         {
             await Task.Delay(1500, cancellation);
-            byte[] magic = new byte[4];
+            byte[] head = new byte[32];
+            int read;
             await using (FileStream file = File.OpenRead(bundle))
-                await file.ReadAtLeastAsync(magic, magic.Length, false, cancellation);
-            if (!magic.AsSpan().SequenceEqual("hsqs"u8))
+                read = await file.ReadAtLeastAsync(head, head.Length, false, cancellation);
+            if (!head.AsSpan().StartsWith("hsqs"u8))
                 throw new HostCommandException("rauc", 1, "Reading bundle: " + bundle + "\nInvalid bundle format: Signature size is 0");
-            return new BundleInfo("luxos-x86-64", "0.4.0");
+            string version = Encoding.ASCII.GetString(head, 4, read - 4).Split('\n')[0].Trim('\0', ' ');
+            return new BundleInfo("luxos-x86-64", SemanticVersion.TryParse(version, out _) ? version : "0.4.0");
         }
 
         /// <inheritdoc />

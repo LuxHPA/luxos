@@ -1,3 +1,4 @@
+@using LuxOs.Panel.Releases
 @using LuxOs.Panel.SystemImage
 @using Microsoft.JSInterop
 @inherits CircuitComponent
@@ -9,7 +10,8 @@
 
 @*
     The update of Lux OS from a bundle on the computer: the file chosen arrives with its progress and RAUC reads it; a
-    refused bundle tells why, the others ask to update to the version they declare and install with their progress. The
+    refused bundle tells why, the others ask to update to the version they declare, beside the installed one and marked
+    when it is not newer, and install with their progress. The
     upload belongs to the page that began it: cancelled, or with the page gone, the bundle is deleted
 *@
 <LuxDialog @ref="_dialog" Title="@TitleText()" Width="480" OnCancel="CancelAsync">
@@ -20,6 +22,20 @@
             <dl class="data-rows">
                 <KeyValue Key="@L["updates.system.file"]">@state.Name</KeyValue>
                 <KeyValue Key="@L["storage.size"]">@Quantities.Bytes(state.Size)</KeyValue>
+                @if (state.Phase is UploadPhase.Ready or UploadPhase.Installing)
+                {
+                    SemanticVersion? installed = OsUpdate.State?.Version;
+                    int? order = SemanticVersion.TryParse(state.Version, out SemanticVersion version) && installed is SemanticVersion current ? version.CompareTo(current) : null;
+                    <KeyValue Key="@L["services.version"]">
+                        @(string.IsNullOrEmpty(state.Version) ? "—" : state.Version)
+                        @if (order <= 0)
+                        {
+                            @(" ")
+                            <Tag Tone="LuxTone.Warning" Dot>@L[order < 0 ? "updates.system.older" : "updates.system.same"]</Tag>
+                        }
+                    </KeyValue>
+                    <KeyValue Key="@L["updates.system.installed"]">@(installed?.ToString() ?? "—")</KeyValue>
+                }
             </dl>
             @switch (state.Phase)
             {
