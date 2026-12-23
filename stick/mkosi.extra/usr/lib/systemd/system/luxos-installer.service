@@ -1,0 +1,13 @@
+[Unit]
+Description=Lux OS installation page
+Wants=network.target run-luxos-stick.mount
+After=network.target run-luxos-stick.mount
+
+[Service]
+Type=exec
+ExecStart=/usr/lib/luxos-installer/luxos-installer
+Restart=always
+RestartSec=2s
+
+[Install]
+WantedBy=multi-user.target

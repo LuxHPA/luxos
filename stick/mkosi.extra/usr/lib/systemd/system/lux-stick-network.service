@@ -1,0 +1,14 @@
+[Unit]
+Description=Write the network of the stick for NetworkManager
+Wants=run-luxos-stick.mount
+After=run-luxos-stick.mount
+Before=NetworkManager.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/luxos-installer/luxos-installer network /run/NetworkManager/system-connections
+StandardError=file:/run/luxos/network.error
+
+[Install]
+WantedBy=multi-user.target

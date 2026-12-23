@@ -1,0 +1,23 @@
+#!/bin/sh
+# Mounts the medium of the stick in /run/luxos/medium, where the live system finds the slot image to install, and the
+# live system on /sysroot: its squashfs under a layer in RAM, which takes the writes of the running stick.
+set -eu
+
+modprobe -a loop isofs squashfs overlay
+medium=/dev/disk/by-label/LUXOS
+waited=0
+until [ -e "$medium" ]; do
+    if [ "$waited" -ge 120 ]; then
+        echo "No medium with the label LUXOS" >&2
+        exit 1
+    fi
+    sleep 0.5
+    waited=$((waited + 1))
+done
+
+mkdir -p /run/luxos/medium /run/luxos/live /run/luxos/rw /sysroot
+mount -t iso9660 -o ro "$medium" /run/luxos/medium
+mount -t squashfs -o ro,loop /run/luxos/medium/live/root.squashfs /run/luxos/live
+mount -t tmpfs -o mode=0755 tmpfs /run/luxos/rw
+mkdir -p /run/luxos/rw/upper /run/luxos/rw/work
+mount -t overlay overlay -o lowerdir=/run/luxos/live,upperdir=/run/luxos/rw/upper,workdir=/run/luxos/rw/work /sysroot

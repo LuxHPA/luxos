@@ -1,0 +1,11 @@
+[Unit]
+Description=Mount the live system of the installation stick
+DefaultDependencies=no
+After=systemd-udevd.service systemd-udev-trigger.service
+Before=initrd-root-fs.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/lux/lux-live
+StandardOutput=journal+console

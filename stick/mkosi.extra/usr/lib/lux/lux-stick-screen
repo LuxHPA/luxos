@@ -1,0 +1,27 @@
+#!/bin/bash
+# Shows on the screen the addresses of the installation page, or that the network is not connected, with the mistake of
+# network.txt when it has one; draws again when they change.
+set -uo pipefail
+
+shown=
+while true; do
+    mapfile -t addresses < <(ip -4 -o address show scope global | awk '{ split($4, a, "/"); print a[1] }')
+    {
+        printf '\n  Lux OS installer\n\n'
+        if ((${#addresses[@]})); then
+            printf '  Open the installation page in a browser on the same network:\n\n'
+            printf '    http://%s.local\n' "$(hostname)"
+            printf '    http://%s\n' "${addresses[@]}"
+        else
+            printf '  Network not connected\n'
+        fi
+        if [[ -s /run/luxos/network.error ]]; then
+            printf '\n  %s\n' "$(head -c 200 /run/luxos/network.error)"
+        fi
+    } >/run/luxos/screen.next
+    if [[ $(</run/luxos/screen.next) != "$shown" ]]; then
+        shown=$(</run/luxos/screen.next)
+        printf '\033[H\033[2J\033[?25l%s\n' "$shown"
+    fi
+    sleep 2
+done
