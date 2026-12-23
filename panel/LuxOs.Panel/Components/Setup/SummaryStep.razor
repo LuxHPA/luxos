@@ -237,8 +237,15 @@
     private string ChosenMusicText => this.Answers.MusicSource == MusicSource.Network
         ? this.Answers.Share.Address
         : this.Answers.KeepDisks
-            ? L["setup.summary.keptVolumes", this.Answers.Volumes.Count + this.Answers.Archives.Count + (this.Answers.SystemDiskMusic ? 1 : 0)]
-            : L["setup.summary.newArchive", this.Answers.ArchiveName, L["setup.music.modes." + this.Answers.ArchiveMode!.Key], this.Answers.ArchiveDisks.Count];
+            ? this.KeptSources == 1 ? L["setup.summary.keptVolume"] : L["setup.summary.keptVolumes", this.KeptSources]
+            : this.Answers.ArchiveDisks.Count == 1
+                ? L["setup.summary.newArchiveOneDisk", this.Answers.ArchiveName, L["setup.music.modes." + this.Answers.ArchiveMode!.Key]]
+                : L["setup.summary.newArchive", this.Answers.ArchiveName, L["setup.music.modes." + this.Answers.ArchiveMode!.Key], this.Answers.ArchiveDisks.Count];
+
+    /// <summary>
+    /// How many sources the setup uses as they are
+    /// </summary>
+    private int KeptSources => this.Answers.Volumes.Count + this.Answers.Archives.Count + (this.Answers.SystemDiskMusic ? 1 : 0);
 
     /// <summary>
     /// The user of the music share the setup makes, or the one of a restored configuration it shares again

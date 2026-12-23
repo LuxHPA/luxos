@@ -612,8 +612,14 @@
   <data name="setup.summary.keptVolumes" xml:space="preserve">
     <value>{0} sorgenti così come sono</value>
   </data>
+  <data name="setup.summary.keptVolume" xml:space="preserve">
+    <value>1 sorgente così com'è</value>
+  </data>
   <data name="setup.summary.newArchive" xml:space="preserve">
     <value>Archivio {0} · {1} · {2} dischi</value>
+  </data>
+  <data name="setup.summary.newArchiveOneDisk" xml:space="preserve">
+    <value>Archivio {0} · {1} · 1 disco</value>
   </data>
   <data name="setup.summary.services" xml:space="preserve">
     <value>Servizi</value>
