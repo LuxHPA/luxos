@@ -1,5 +1,6 @@
 using LuxOs.Panel.Configuration;
 using LuxOs.Panel.Operations;
+using LuxOs.Panel.Player;
 using LuxOs.Panel.RemoteAccess;
 using LuxOs.Panel.Setup;
 using LuxOs.Panel.Storage;
@@ -10,7 +11,7 @@ namespace LuxOs.Panel.Backup;
 /// <summary>
 /// The restore of a backup in the first setup: the backups found at a destination, a ZFS archive imported first, then
 /// the data of the chosen backup put in place, on a version of Lux OS the same as the one that made it or newer. The
-/// configuration comes back as it was, the first setup still to complete
+/// configuration comes back as it was, the first setup still to complete, and LuxPlayer, when the backup has it, runs
 /// </summary>
 public sealed class BackupRestore
 {
@@ -42,6 +43,16 @@ public sealed class BackupRestore
     private readonly RemoteAccessService _remote;
 
     /// <summary>
+    /// LuxPlayer, whose installation comes back
+    /// </summary>
+    private readonly LuxPlayerInstaller _player;
+
+    /// <summary>
+    /// The units of the host
+    /// </summary>
+    private readonly IUnitManager _units;
+
+    /// <summary>
     /// The settings of the panel
     /// </summary>
     private readonly PanelOptions _options;
@@ -58,14 +69,26 @@ public sealed class BackupRestore
     /// <param name="store">The configuration of the appliance</param>
     /// <param name="backups">The backups</param>
     /// <param name="remote">The remote access</param>
+    /// <param name="player">LuxPlayer</param>
+    /// <param name="units">The units of the host</param>
     /// <param name="options">The settings of the panel</param>
-    public BackupRestore(IBackupStorage storage, IArchiveHost archives, ApplianceStore store, BackupService backups, RemoteAccessService remote, IOptions<PanelOptions> options)
+    public BackupRestore(
+        IBackupStorage storage,
+        IArchiveHost archives,
+        ApplianceStore store,
+        BackupService backups,
+        RemoteAccessService remote,
+        LuxPlayerInstaller player,
+        IUnitManager units,
+        IOptions<PanelOptions> options)
     {
         this._storage = storage;
         this._archives = archives;
         this._store = store;
         this._backups = backups;
         this._remote = remote;
+        this._player = player;
+        this._units = units;
         this._options = options.Value;
     }
 
@@ -101,7 +124,7 @@ public sealed class BackupRestore
     /// <summary>
     /// Puts the data of a backup in place, once its manifest shows a version of Lux OS this one restores; the
     /// configuration, the backups and the remote access read their settings again, the graphics card is left to be
-    /// detected again on this hardware, and the first setup stays to complete
+    /// detected again on this hardware, and the first setup stays to complete; LuxPlayer back in its folder starts
     /// </summary>
     /// <param name="destination">The destination</param>
     /// <param name="file">The backup</param>
@@ -123,6 +146,9 @@ public sealed class BackupRestore
         await this._store.ReloadAsync(settings => settings with { SetupComplete = false, Graphics = null });
         this._backups.Reload();
         this._remote.Reload();
+        // The unit found no player when the system started, and starts only when asked
+        if (await this._player.InstalledVersionAsync(cancellation) is not null)
+            await this._units.RestartAsync(this._options.LuxPlayerUnit);
         return manifest;
     }
 
