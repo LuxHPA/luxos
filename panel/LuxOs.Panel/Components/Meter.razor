@@ -1,9 +1,9 @@
-@* A figure of the statistics: its name, its value large, the detail after it and, for a share, a bar as long as the share *@
+@* A figure of the statistics: its name, its value large, the detail after it on one line, scrolling when it does not fit, and, for a share, a bar as long as the share *@
 <section class="card meter">
     <h2 class="meter-name">@Name</h2>
     <p class="meter-value"><span class="numeric">@Value</span>@if (Detail is not null)
         {
-            <span class="meter-detail numeric">@Detail</span>
+            <span class="meter-detail numeric" data-marquee><span class="marquee-text">@Detail</span></span>
         }</p>
     @if (Share is double share)
     {
