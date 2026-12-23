@@ -43,14 +43,14 @@ public interface IArchiveHost
     Task AttachAsync(string name, string target, string disk, CancellationToken cancellation);
 
     /// <summary>
-    /// The archives on the disks of the host that are not imported
+    /// The archives on the disks of the host that are not imported and can be, with or without all their disks
     /// </summary>
     /// <param name="cancellation">Cancels the search</param>
     /// <returns>Their names</returns>
     Task<IReadOnlyList<string>> ImportableAsync(CancellationToken cancellation);
 
     /// <summary>
-    /// Imports an archive found on the disks of the host, mounted where it was
+    /// Imports an archive found on the disks of the host as it is, mounted in the folder of the music under its name
     /// </summary>
     /// <param name="name">The archive</param>
     /// <param name="cancellation">Cancels the import</param>

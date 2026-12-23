@@ -388,7 +388,7 @@ public sealed class StorageTests
     }
 
     /// <summary>
-    /// The names of the archives to import come from the listing of <c>zpool import</c>
+    /// The names of the archives to import come from the listing of <c>zpool import</c>, without those that cannot open
     /// </summary>
     [Fact]
     public void ImportListingNamesThePools()
@@ -407,6 +407,19 @@ public sealed class StorageTests
                pool: vault
                  id: 9002
               state: DEGRADED
+             status: One or more devices are missing from the system.
+             config:
+
+                    vault                                       DEGRADED
+                      mirror-0                                  DEGRADED
+                        ata-WDC_WD40EFPX-68C6CN0_WD-WX62-part1  ONLINE
+                        9003                                    UNAVAIL
+
+               pool: lost
+                 id: 9004
+              state: UNAVAIL
+             status: One or more devices are missing from the system.
+             action: The pool cannot be imported. Attach the missing devices and try again.
             """;
 
         Assert.Equal(["music", "vault"], ZfsArchiveHost.ImportListing(listing));

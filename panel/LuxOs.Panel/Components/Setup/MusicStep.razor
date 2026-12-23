@@ -1,6 +1,7 @@
 @using LuxOs.Panel.Storage
 @inject IDiskInventory DiskInventory
 @inject IMusicStorage Storage
+@inject IArchiveHost ArchiveHost
 
 @*
     Where the music comes from: the disks of the appliance, used as they are or formatted into a new archive whose mode
@@ -45,6 +46,15 @@
                         <span class="choice-text">
                             <span class="choice-title" data-marquee><span class="marquee-text">@(volume.Label ?? volume.Path)</span></span>
                             <span class="choice-detail" data-marquee><span class="marquee-text">@disk.Model · @volume.FileSystem · @Quantities.Bytes(volume.SizeBytes)@(disk.Usb ? " · USB" : null)</span></span>
+                        </span>
+                    </LuxCheckbox>
+                }
+                @foreach (string archive in _archives)
+                {
+                    <LuxCheckbox @key="@($"zfs:{archive}")" Value="@Answers.Archives.Contains(archive)" ValueChanged="@(taken => Toggle(Answers.Archives, archive, taken))">
+                        <span class="choice-text">
+                            <span class="choice-title" data-marquee><span class="marquee-text">@archive</span></span>
+                            <span class="choice-detail" data-marquee><span class="marquee-text">ZFS</span></span>
                         </span>
                     </LuxCheckbox>
                 }
@@ -161,6 +171,11 @@ else
     private IReadOnlyList<Disk>? _disks;
 
     /// <summary>
+    /// The archives found on the disks that can be used as they are
+    /// </summary>
+    private IReadOnlyList<string> _archives = [];
+
+    /// <summary>
     /// Whether a test of the share runs
     /// </summary>
     private bool _testing;
@@ -175,6 +190,7 @@ else
         try
         {
             this._disks = await this.DiskInventory.DisksAsync(CancellationToken.None);
+            this._archives = await this.ArchiveHost.ImportableAsync(CancellationToken.None);
         }
         catch (Exception error)
         {
@@ -289,14 +305,14 @@ else
     private ShareTest? Tested => this.Answers.ShareTest is var (share, test) && share == this.Answers.Share ? test : null;
 
     /// <summary>
-    /// Whether the answers let the setup go on: some music chosen on the disks, or an archive with a name, a disk and a
-    /// mode, and a user and a password to share it; or a share that answered its test
+    /// Whether the answers let the setup go on: some music chosen on the disks or an archive found on them, or a new
+    /// archive with a name, a disk and a mode, and a user and a password to share it; or a share that answered its test
     /// </summary>
     private bool CanAdvance => this.Answers.MusicSource == MusicSource.Network
         ? this.Tested?.Reached == true
         : this._disks is not null
           && (this.Answers.KeepDisks
-              ? this.Answers.SystemDiskMusic || this.Answers.Volumes.Count > 0
+              ? this.Answers.SystemDiskMusic || this.Answers.Volumes.Count > 0 || this.Answers.Archives.Count > 0
               : this.ArchiveDisks.Count > 0 && this.ValidArchiveName && this.Answers.ArchiveMode is not null)
           && (!this.Answers.ExportMusic || (SambaConfig.ValidUser(this.Answers.ExportUser) && !string.IsNullOrEmpty(this.Answers.ExportPassword)));
 

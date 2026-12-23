@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using LuxOs.Panel.Configuration;
 using LuxOs.Panel.HostSystem;
+using Microsoft.Extensions.Options;
 
 namespace LuxOs.Panel.Storage;
 
@@ -8,7 +10,8 @@ namespace LuxOs.Panel.Storage;
 /// The ZFS archives of the host through the ZFS tools of the host, and the SMART data of its disks through smartctl
 /// </summary>
 /// <param name="shell">The programs of the host</param>
-public sealed partial class ZfsArchiveHost(HostShell shell) : IArchiveHost, IDiskHealthReader
+/// <param name="options">The settings of the panel</param>
+public sealed partial class ZfsArchiveHost(HostShell shell, IOptions<PanelOptions> options) : IArchiveHost, IDiskHealthReader
 {
     #region Public methods
 
@@ -48,7 +51,7 @@ public sealed partial class ZfsArchiveHost(HostShell shell) : IArchiveHost, IDis
 
     /// <inheritdoc />
     public Task ImportAsync(string name, CancellationToken cancellation) =>
-        shell.RunAsync("zpool", ["import", "-d", "/dev/disk/by-id", name], null, cancellation);
+        shell.RunAsync("sh", ["-c", "zpool import -d /dev/disk/by-id -N \"$1\" && zfs set mountpoint=\"$2\" \"$1\" && zfs mount -a", "sh", name, Path.Combine(options.Value.MusicPath, name)], null, cancellation);
 
     /// <inheritdoc />
     /// <remarks>The empty folder the archive was mounted on goes too, or it would stay among the music as an empty one</remarks>
@@ -61,22 +64,26 @@ public sealed partial class ZfsArchiveHost(HostShell shell) : IArchiveHost, IDis
         SmartReport.Parse(await shell.RunAsync("sh", ["-c", "smartctl -j -a -n standby \"$1\" || true", "sh", device], null, cancellation));
 
     /// <summary>
-    /// The names of the archives the output of <c>zpool import</c> lists
+    /// The names of the archives the output of <c>zpool import</c> lists that can be imported: those online, or degraded
+    /// by a missing disk they tolerate
     /// </summary>
     /// <param name="output">The output</param>
     /// <returns>The names</returns>
     internal static IReadOnlyList<string> ImportListing(string output) =>
-        PoolLine().Matches(output).Select(match => match.Groups[1].Value.Trim()).ToList();
+        PoolLine().Matches(output)
+            .Where(match => match.Groups[2].Value is Archive.Online or "DEGRADED")
+            .Select(match => match.Groups[1].Value)
+            .ToList();
 
     #endregion
 
     #region Private methods
 
     /// <summary>
-    /// The line of <c>zpool import</c> that names an archive
+    /// The line of <c>zpool import</c> that names an archive, up to the line of its state
     /// </summary>
     /// <returns>The expression</returns>
-    [GeneratedRegex(@"^\s*pool:\s*(\S+)\s*$", RegexOptions.Multiline)]
+    [GeneratedRegex(@"^\s*pool:\s*(\S+)\s*$(?:\n(?!\s*pool:).*$)*?\n\s*state:\s*(\S+)\s*$", RegexOptions.Multiline)]
     private static partial Regex PoolLine();
 
     #endregion

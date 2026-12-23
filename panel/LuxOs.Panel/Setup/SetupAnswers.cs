@@ -74,6 +74,11 @@ public sealed class SetupAnswers
     public Dictionary<string, string> Volumes { get; } = [];
 
     /// <summary>
+    /// The archives found on the disks, used as they are, by name
+    /// </summary>
+    public HashSet<string> Archives { get; } = [];
+
+    /// <summary>
     /// The disks of the new archive, by device
     /// </summary>
     public HashSet<string> ArchiveDisks { get; } = [];

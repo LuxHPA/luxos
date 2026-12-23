@@ -205,7 +205,7 @@
     private string MusicText => this.Answers.MusicSource == MusicSource.Network
         ? this.Answers.Share.Address
         : this.Answers.KeepDisks
-            ? L["setup.summary.keptVolumes", this.Answers.Volumes.Count + (this.Answers.SystemDiskMusic ? 1 : 0)]
+            ? L["setup.summary.keptVolumes", this.Answers.Volumes.Count + this.Answers.Archives.Count + (this.Answers.SystemDiskMusic ? 1 : 0)]
             : L["setup.summary.newArchive", this.Answers.ArchiveName, L["setup.music.modes." + this.Answers.ArchiveMode!.Key], this.Answers.ArchiveDisks.Count];
 
     /// <summary>

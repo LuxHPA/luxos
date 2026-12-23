@@ -168,20 +168,20 @@ else
                 @switch (_sourceKind)
                 {
                     case MusicLocationKind.Volume:
-                        @if (FreeVolumes(snapshot).Count == 0)
+                        @if (ExistingSources(snapshot).Count == 0)
                         {
                             <EmptyState Title="@L["setup.music.noDisks"]" />
                         }
                         else
                         {
                             <div class="form-grid">
-                                <LuxSelect TOption="(Disk Disk, Volume Volume)"
+                                <LuxSelect TOption="ExistingSource"
                                            TValue="string"
                                            Class="wide"
                                            Label="@L["storage.volume"]"
-                                           Items="FreeVolumes(snapshot)"
-                                           OptionText="@(entry => $"{entry.Volume.Label ?? entry.Volume.Path} · {entry.Disk.Model} · {entry.Volume.FileSystem} · {Quantities.Bytes(entry.Volume.SizeBytes)}")"
-                                           OptionValue="@(entry => entry.Volume.Uuid)"
+                                           Items="ExistingSources(snapshot)"
+                                           OptionText="@(entry => entry.Text)"
+                                           OptionValue="@(entry => entry.Key)"
                                            @bind-Value="_volume"
                                            Disabled="Busy" />
                             </div>
@@ -425,9 +425,14 @@ else
     private MusicLocationKind _sourceKind = MusicLocationKind.Volume;
 
     /// <summary>
-    /// The identifier of the filesystem to add
+    /// The key of the filesystem or of the archive found on the disks to add
     /// </summary>
     private string? _volume;
+
+    /// <summary>
+    /// The archives found on the disks that can be used as they are
+    /// </summary>
+    private IReadOnlyList<string> _importable = [];
 
     /// <summary>
     /// The protocol of the share to add
@@ -550,6 +555,7 @@ else
         this._shareOn = this.Library.ShareUser is not null;
         this._exportUser = this.Library.ShareUser;
         await this.ReadAsync(false);
+        await this.ReadImportableAsync();
         _ = this.FollowAsync();
     }
 
@@ -572,6 +578,23 @@ else
         catch (Exception error) when (error is not OperationCanceledException)
         {
             this._error = error.Message;
+        }
+    }
+
+    /// <summary>
+    /// Reads the archives found on the disks that are not imported
+    /// </summary>
+    /// <returns>A task that completes when they are read</returns>
+    private async Task ReadImportableAsync()
+    {
+        try
+        {
+            this._importable = await this.Archives.ImportableAsync(this._closing.Token);
+        }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            // The page offers the filesystems of the disks without the archives
+            this._importable = [];
         }
     }
 
@@ -675,6 +698,7 @@ else
             await change();
             await dialog.HideAsync();
             await this.ReadAsync(true);
+            await this.ReadImportableAsync();
         }
         catch (Exception error)
         {
@@ -705,8 +729,15 @@ else
         {
             if (this._sourceKind == MusicLocationKind.Volume)
             {
-                Volume volume = this.FreeVolumes(snapshot).First(entry => entry.Volume.Uuid == this._volume).Volume;
-                await this.Library.AddVolumeAsync(volume, CancellationToken.None);
+                ExistingSource source = this.ExistingSources(snapshot).First(entry => entry.Key == this._volume);
+                if (source.Volume is Volume volume)
+                    await this.Library.AddVolumeAsync(volume, CancellationToken.None);
+                else
+                {
+                    await this.Library.ImportArchiveAsync(source.Archive!, CancellationToken.None);
+                    await this.ReadAsync(true);
+                    await this.ReadImportableAsync();
+                }
                 this._volume = null;
             }
             else
@@ -747,6 +778,7 @@ else
             this._archiveName = null;
             this._archiveMode = null;
             await this.ReadAsync(true);
+            await this.ReadImportableAsync();
             await this.Toasts.SuccessAsync(L["storage.added"]);
         }
         catch (Exception error)
@@ -848,15 +880,20 @@ else
         DiskChoice.Free(snapshot.AllDisks, this.AllArchives, this.Library.Locations).OrderBy(disk => disk.SizeBytes).ToList();
 
     /// <summary>
-    /// The filesystems of the disks that are not a source yet
+    /// What the disks hold that can be used as it is and is not a source yet: their filesystems, then the archives found
+    /// on them
     /// </summary>
     /// <param name="snapshot">The storage</param>
-    /// <returns>The filesystems with their disks</returns>
-    private IReadOnlyList<(Disk Disk, Volume Volume)> FreeVolumes(StorageSnapshot snapshot) => snapshot.AllDisks
-        .Where(disk => !disk.System)
-        .SelectMany(disk => disk.Volumes.Select(volume => (disk, volume)))
-        .Where(entry => Volume.Usable(entry.volume.FileSystem) && this.Library.Locations.All(location => location.Key != entry.volume.Uuid))
-        .ToList();
+    /// <returns>The filesystems and the archives</returns>
+    private IReadOnlyList<ExistingSource> ExistingSources(StorageSnapshot snapshot) =>
+    [
+        .. snapshot.AllDisks
+            .Where(disk => !disk.System)
+            .SelectMany(disk => disk.Volumes.Select(volume => (disk, volume)))
+            .Where(entry => Volume.Usable(entry.volume.FileSystem) && this.Library.Locations.All(location => location.Key != entry.volume.Uuid))
+            .Select(entry => new ExistingSource(entry.volume.Uuid, $"{entry.volume.Label ?? entry.volume.Path} · {entry.disk.Model} · {entry.volume.FileSystem} · {Quantities.Bytes(entry.volume.SizeBytes)}", entry.volume, null)),
+        .. this._importable.Select(name => new ExistingSource($"zfs:{name}", $"{name} · ZFS", null, name)),
+    ];
 
     /// <summary>
     /// Whether the form of the new source has what it needs
@@ -1046,4 +1083,13 @@ else
     private bool Busy => this._working || this._adding || this._sharing;
 
     #endregion
+
+    /// <summary>
+    /// A filesystem or an archive found on the disks that can be used as it is
+    /// </summary>
+    /// <param name="Key">Its key in the form</param>
+    /// <param name="Text">What the form shows of it</param>
+    /// <param name="Volume">The filesystem, none for an archive</param>
+    /// <param name="Archive">The name of the archive, none for a filesystem</param>
+    private sealed record ExistingSource(string Key, string Text, Volume? Volume, string? Archive);
 }

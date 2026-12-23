@@ -639,6 +639,9 @@
   <data name="setup.tasks.mountVolume" xml:space="preserve">
     <value>Disco {0}</value>
   </data>
+  <data name="setup.tasks.importArchive" xml:space="preserve">
+    <value>Archivio {0}</value>
+  </data>
   <data name="setup.tasks.createArchive" xml:space="preserve">
     <value>Archivio {0}</value>
   </data>

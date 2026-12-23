@@ -113,6 +113,18 @@ public sealed class MusicLibrary
     }
 
     /// <summary>
+    /// Takes an archive found on the disks as it is: imports it, mounted in the folder of the music under its name
+    /// </summary>
+    /// <param name="name">The archive</param>
+    /// <param name="cancellation">Cancels the import</param>
+    /// <returns>A task that completes when the archive is mounted and kept</returns>
+    public async Task ImportArchiveAsync(string name, CancellationToken cancellation)
+    {
+        await this._archives.ImportAsync(name, cancellation);
+        await this.KeepAsync(new MusicLocation(MusicLocationKind.Archive, name, Path.Combine(this._options.MusicPath, name)));
+    }
+
+    /// <summary>
     /// Removes a source: a filesystem or a share is unmounted for good, an archive is exported with its music on its
     /// disks, the music folder of the system disk is only left out
     /// </summary>

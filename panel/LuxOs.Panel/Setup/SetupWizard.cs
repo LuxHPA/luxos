@@ -367,6 +367,8 @@ public sealed class SetupWizard
                     await this._library.AddVolumeAsync(volume, CancellationToken.None);
                 });
             }
+            foreach (string name in answers.Archives)
+                yield return new SetupTask("importArchive", name, () => this._library.ImportArchiveAsync(name, CancellationToken.None));
         }
         else
         {
