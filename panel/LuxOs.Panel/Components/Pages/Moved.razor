@@ -1,0 +1,37 @@
+@page "/updates"
+@page "/storage"
+@page "/remote"
+@page "/alerts"
+@page "/ssh"
+@inject NavigationManager Navigation
+
+@* The addresses of the pages of before, which lead to the place of what they showed *@
+
+@code {
+    #region Static fields
+
+    /// <summary>
+    /// The new address of each address of before
+    /// </summary>
+    private static readonly IReadOnlyDictionary<string, string> s_moved = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["updates"] = "services",
+        ["storage"] = "music",
+        ["remote"] = "settings/remote",
+        ["alerts"] = "settings/alerts",
+        ["ssh"] = "settings/ssh",
+    };
+
+    #endregion
+
+    #region Protected methods
+
+    /// <inheritdoc />
+    protected override void OnInitialized()
+    {
+        string address = this.Navigation.ToBaseRelativePath(this.Navigation.Uri).Split('?', '#')[0].TrimEnd('/');
+        this.Navigation.NavigateTo(s_moved.GetValueOrDefault(address, string.Empty), replace: true);
+    }
+
+    #endregion
+}
