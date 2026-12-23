@@ -47,7 +47,7 @@ static void text_screen(display_t *d, const status_t *s)
     if (s->addresses == 0) {
         n += snprintf(buffer + n, sizeof(buffer) - n, "  Network not connected\r\n");
     } else {
-        n += snprintf(buffer + n, sizeof(buffer) - n, "  Control panel  http://%s.local", s->hostname);
+        n += snprintf(buffer + n, sizeof(buffer) - n, "  Admin          http://%s.local", s->hostname);
         for (int i = 0; i < s->addresses; i++)
             n += snprintf(buffer + n, sizeof(buffer) - n, "  http://%s", s->address[i].address);
         n += snprintf(buffer + n, sizeof(buffer) - n, "\r\n");

@@ -140,7 +140,7 @@ void view_screen(canvas_t *canvas, const fonts_t *fonts, const status_t *status)
 
     service_row_t rows[4];
     int n = 0;
-    service_row(&rows[n++], "Control panel", status, "");
+    service_row(&rows[n++], "Admin", status, "");
     if (status->luxdsp)
         service_row(&rows[n++], "LuxDSP", status, ":8790");
     if (status->lms)

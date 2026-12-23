@@ -46,12 +46,12 @@ The control panel lists the installed services in `/var/lib/lux/console/services
 
 | Service | Shown as |
 |---|---|
-| (always) | Control panel, `http://<name>.local` and `http://<ip>` |
+| (always) | Admin, `http://<name>.local` and `http://<ip>` |
 | `luxdsp` | LuxDSP, port 8790 |
 | `lms` | LMS, port 9000 |
 | `roon` | Roon app |
 
-Without the file the screen shows the control panel only. The panel writes the file whole, through a temporary
+Without the file the screen shows the Admin only. The panel writes the file whole, through a temporary
 file and a rename.
 
 ## Recovery menu
