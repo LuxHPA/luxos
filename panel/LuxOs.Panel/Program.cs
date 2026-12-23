@@ -28,6 +28,7 @@ using LuxOs.Panel.Stats;
 using LuxOs.Panel.Storage;
 using LuxOs.Panel.Support;
 using LuxOs.Panel.SystemImage;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.Extensions.Options;
 
@@ -58,6 +59,15 @@ builder.Services.PostConfigure<PanelOptions>(options =>
         HostClock.Follow(zone);
     }
 });
+
+// The keys that protect the circuits and the forms stay in the data of the panel, so a new container of the panel reads
+// what the previous one wrote
+builder.Services.AddDataProtection()
+    .SetApplicationName("luxos-panel")
+    .PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(
+        Path.GetFullPath(builder.Configuration.GetSection(PanelOptions.Section).Get<PanelOptions>()?.DataRoot ?? new PanelOptions().DataRoot),
+        "panel",
+        "keys")));
 
 // The pages, in English or Italian as the browser prefers
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
