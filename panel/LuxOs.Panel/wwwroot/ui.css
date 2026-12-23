@@ -194,7 +194,7 @@ code { font: var(--lux-type-mono); overflow-wrap: anywhere; }
 .data-rows { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; margin: 0; font: var(--lux-type-body); }
 .data-rows > div { display: flex; align-items: baseline; justify-content: space-between; gap: var(--lux-space-16); min-height: var(--lux-row-1); box-sizing: border-box; padding-block: var(--lux-space-12); border-top: 1px solid var(--lux-rule); }
 .data-rows > div:first-child { border-top: 0; }
-.data-rows dt { flex: none; max-width: 50%; color: var(--lux-text-2); }
+.data-rows dt { flex: none; white-space: nowrap; color: var(--lux-text-2); }
 .data-rows dd { margin: 0; min-width: 0; text-align: end; color: var(--lux-text-1); }
 .data-rows .mono dd { font: var(--lux-type-mono); }
 .data-rows-title, .card-header > .data-rows-title { margin: var(--lux-space-16) 0 var(--lux-space-4); font: var(--lux-type-label); letter-spacing: var(--lux-type-label-tracking); text-transform: uppercase; color: var(--lux-text-2); }
@@ -356,7 +356,7 @@ code { font: var(--lux-type-mono); overflow-wrap: anywhere; }
 
 /* The steps, one card each, one under the other; a step done or still to come shows only its title. */
 .setup-steps { display: grid; gap: var(--lux-space-24); margin: 0; padding: 0; list-style: none; }
-.setup-step.current { display: grid; gap: var(--lux-space-16); }
+.setup-step.current { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--lux-space-16); }
 .setup-step.pending h2 { color: var(--lux-text-3); }
 .wizard-actions { display: flex; justify-content: end; align-items: center; gap: var(--lux-space-24); padding-top: var(--lux-space-16); }
 .step-actions { justify-content: end; }
