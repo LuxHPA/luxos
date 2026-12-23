@@ -59,7 +59,7 @@ else
                     {
                         ServiceUsage? usage = Monitor.Services.GetValueOrDefault(status.Entry.Id);
                         <tr @key="status.Entry.Id">
-                            <td>@L.ServiceName(status.Entry)</td>
+                            <td>@status.Entry.Name</td>
                             <td class="numeric">@(usage?.CpuPercent is double cpu ? Quantities.Percent(cpu) : "—")</td>
                             <td class="numeric">@(usage?.MemoryBytes is long bytes ? Quantities.Bytes(bytes) : "—")</td>
                         </tr>

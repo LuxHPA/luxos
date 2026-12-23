@@ -25,8 +25,8 @@ public sealed class ServiceCatalog
             new CatalogEntry(ServiceId.LuxPlayer, "LuxPlayer", true, false, null, UpdatePolicy.Lux, null),
             new CatalogEntry(ServiceId.Lms, "LMS", true, true, 9000, UpdatePolicy.Image, new LmsBlueprint(settings)),
             new CatalogEntry(ServiceId.Roon, "Roon Server", true, true, null, UpdatePolicy.Self, new RoonBlueprint(settings)),
-            new CatalogEntry(ServiceId.Caddy, "Caddy", false, false, null, UpdatePolicy.Image, new CaddyBlueprint(settings)),
-            new CatalogEntry(ServiceId.Panel, "Panel", false, false, null, UpdatePolicy.Image, null),
+            new CatalogEntry(ServiceId.Caddy, "Webserver", false, false, null, UpdatePolicy.Image, new CaddyBlueprint(settings)),
+            new CatalogEntry(ServiceId.Panel, "Admin", false, false, null, UpdatePolicy.Image, null),
         ];
     }
 

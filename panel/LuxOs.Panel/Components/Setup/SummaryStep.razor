@@ -34,7 +34,7 @@
 <dl class="data-rows">
     @foreach (ServiceAddress service in Addresses)
     {
-        <KeyValue @key="service.Service" Key="@L.ServiceName(Catalog[service.Service])" Mono="@(service.Address is not null)">@(service.Address ?? (service.Service == ServiceId.Roon ? L["setup.summary.roonApp"] : "—"))</KeyValue>
+        <KeyValue @key="service.Service" Key="@Catalog[service.Service].Name" Mono="@(service.Address is not null)">@(service.Address ?? (service.Service == ServiceId.Roon ? L["setup.summary.roonApp"] : "—"))</KeyValue>
     }
 </dl>
 @if (Wizard.Tasks is IReadOnlyList<SetupTask> tasks)

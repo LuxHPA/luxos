@@ -22,7 +22,7 @@
         bool running = Operations.Running?.Service == entry.Id;
         <section @key="entry.Id" class="card service" aria-labelledby="@($"service-{entry.Id}")">
             <div class="card-header">
-                <h2 id="@($"service-{entry.Id}")" data-marquee><span class="marquee-text">@L.ServiceName(entry)</span></h2>
+                <h2 id="@($"service-{entry.Id}")" data-marquee><span class="marquee-text">@entry.Name</span></h2>
                 <ServiceStateTag State="status.State" />
             </div>
             <dl class="data-rows">
@@ -178,7 +178,7 @@
     private async Task InstallAsync()
     {
         CatalogEntry entry = this._chosen!;
-        await this.RunAsync(this._installDialog!, () => this.Operations.InstallAsync(entry.Id), L["services.installed", L.ServiceName(entry)], L["services.installFailed", L.ServiceName(entry)]);
+        await this.RunAsync(this._installDialog!, () => this.Operations.InstallAsync(entry.Id), L["services.installed", entry.Name], L["services.installFailed", entry.Name]);
     }
 
     /// <summary>
@@ -189,7 +189,7 @@
     {
         CatalogEntry entry = this._chosen!;
         bool deleteData = this._deleteData;
-        await this.RunAsync(this._uninstallDialog!, () => this.Operations.UninstallAsync(entry.Id, deleteData), L["services.uninstalled", L.ServiceName(entry)], L["services.uninstallFailed", L.ServiceName(entry)]);
+        await this.RunAsync(this._uninstallDialog!, () => this.Operations.UninstallAsync(entry.Id, deleteData), L["services.uninstalled", entry.Name], L["services.uninstallFailed", entry.Name]);
     }
 
     /// <summary>

@@ -90,7 +90,7 @@ else
         object[] values = alert.Values.ToArray<object>();
         if (alert.Code is AlertCode.UpdateSucceeded or AlertCode.UpdateFailed
             && Enum.TryParse(alert.Values[0], out ServiceId id) && Enum.IsDefined(id))
-            values[0] = L.ServiceName(this.Catalog[id]);
+            values[0] = this.Catalog[id].Name;
         return values;
     }
 

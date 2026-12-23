@@ -70,7 +70,7 @@
         Available<SemanticVersion?>? available = Check.Result?.Images.GetValueOrDefault(id);
         <li @key="id" class="list-row update-row">
             <div class="list-text">
-                <span class="list-headline" data-marquee><span class="marquee-text">@L.ServiceName(status.Entry)</span></span>
+                <span class="list-headline" data-marquee><span class="marquee-text">@status.Entry.Name</span></span>
                 <span class="list-supporting" data-marquee><span class="marquee-text">@(status.Version ?? "—")</span></span>
             </div>
             <AvailableVersion Checking="Check.Result is null" Error="@available?.Error" Version="@available?.Value?.ToString()" />
@@ -80,13 +80,13 @@
                            Disabled="@Busy"
                            Loading="@(Operations.Running?.Service == id)"
                            LoadingLabel="@L["updates.updating"]"
-                           OnClick="@(() => AskAsync(L.ServiceName(status.Entry), version.ToString(), () => Operations.UpdateImageAsync(id, version)))">@L["updates.update"]</LuxButton>
+                           OnClick="@(() => AskAsync(status.Entry.Name, version.ToString(), () => Operations.UpdateImageAsync(id, version)))">@L["updates.update"]</LuxButton>
             }
         </li>
     }
     <li class="list-row update-row">
         <div class="list-text">
-            <span class="list-headline" data-marquee><span class="marquee-text">@L.ServiceName(Board[ServiceId.Roon].Entry)</span></span>
+            <span class="list-headline" data-marquee><span class="marquee-text">@Board[ServiceId.Roon].Entry.Name</span></span>
             <span class="list-supporting" data-marquee><span class="marquee-text">@L["updates.selfUpdating"]</span></span>
         </div>
     </li>

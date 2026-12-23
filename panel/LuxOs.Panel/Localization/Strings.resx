@@ -168,9 +168,6 @@
   <data name="updates.unreachable" xml:space="preserve">
     <value>Not reachable</value>
   </data>
-  <data name="services.names.panel" xml:space="preserve">
-    <value>Panel</value>
-  </data>
   <data name="updates.system.booted" xml:space="preserve">
     <value>Slot {0} in use</value>
   </data>
