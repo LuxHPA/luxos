@@ -1,5 +1,6 @@
 @page "/"
 @using LuxOs.Panel.Backup
+@using LuxOs.Panel.Components.Disks
 @using LuxOs.Panel.Releases
 @using LuxOs.Panel.RemoteAccess
 @using LuxOs.Panel.Storage
@@ -104,7 +105,7 @@ else
                 <dl class="data-rows">
                     @foreach (DiskView view in snapshot.Disks)
                     {
-                        <KeyValue @key="view.Disk.StablePath" Key="@view.Disk.Model">@L.HealthDetail(view.Health)</KeyValue>
+                        <KeyValue @key="view.Disk.StablePath" Key="@view.Disk.Model" OnClick="@(() => _diskDialog!.ShowAsync(view))"><Node Tone="@StorageTexts.HealthTone(view.Health)" />@L.DiskFigures(view.Health)</KeyValue>
                     }
                 </dl>
             }
@@ -180,6 +181,8 @@ else
     </div>
 </section>
 
+<DiskDialog @ref="_diskDialog" />
+
 @code {
     #region Fields
 
@@ -192,6 +195,11 @@ else
     /// The storage, or <see langword="null"/> while it is read or when it could not be
     /// </summary>
     private StorageSnapshot? _storage;
+
+    /// <summary>
+    /// The dialog of a disk
+    /// </summary>
+    private DiskDialog? _diskDialog;
 
     /// <summary>
     /// The space of the sources of the music, by their folder

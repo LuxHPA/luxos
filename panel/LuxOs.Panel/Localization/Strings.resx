@@ -757,7 +757,7 @@
     <value>Size</value>
   </data>
   <data name="storage.health.good" xml:space="preserve">
-    <value>Good</value>
+    <value>Ok</value>
   </data>
   <data name="storage.health.failing" xml:space="preserve">
     <value>Failing</value>
@@ -1072,7 +1072,7 @@
     <value>{0} available</value>
   </data>
   <data name="status.disksGood" xml:space="preserve">
-    <value>All good</value>
+    <value>Ok</value>
   </data>
   <data name="status.disksFaulty" xml:space="preserve">
     <value>{0} to check</value>
@@ -1193,5 +1193,38 @@
   </data>
   <data name="settings.time" xml:space="preserve">
     <value>Time</value>
+  </data>
+  <data name="storage.connection" xml:space="preserve">
+    <value>Connection</value>
+  </data>
+  <data name="storage.usedBy" xml:space="preserve">
+    <value>Used by</value>
+  </data>
+  <data name="storage.healthTitle" xml:space="preserve">
+    <value>Health</value>
+  </data>
+  <data name="storage.temperature" xml:space="preserve">
+    <value>Temperature</value>
+  </data>
+  <data name="storage.wear" xml:space="preserve">
+    <value>Wear</value>
+  </data>
+  <data name="storage.reallocated" xml:space="preserve">
+    <value>Reallocated sectors</value>
+  </data>
+  <data name="storage.powerOnHours" xml:space="preserve">
+    <value>Power-on hours</value>
+  </data>
+  <data name="storage.lastTest" xml:space="preserve">
+    <value>Last self-test</value>
+  </data>
+  <data name="storage.testPassed" xml:space="preserve">
+    <value>passed</value>
+  </data>
+  <data name="storage.testFailed" xml:space="preserve">
+    <value>failed</value>
+  </data>
+  <data name="storage.atHours" xml:space="preserve">
+    <value>{0} hours</value>
   </data>
 </root>

@@ -1,0 +1,108 @@
+@using System.Globalization
+@using LuxOs.Panel.Storage
+@inject MusicLibrary Library
+
+@* What the panel reads of a disk: what it is, how it is attached, what uses it, and its SMART data *@
+<LuxDialog @ref="_dialog" Title="@(_view?.Disk.Model ?? string.Empty)" Width="480">
+    <ChildContent>
+        @if (_view is DiskView view)
+        {
+            DiskHealth? health = view.Health;
+            <dl class="data-rows">
+                <KeyValue Key="@L["storage.serial"]" Mono>@(view.Disk.Serial ?? "—")</KeyValue>
+                <KeyValue Key="@L["storage.size"]">@Quantities.Bytes(view.Disk.SizeBytes)</KeyValue>
+                <KeyValue Key="@L["storage.connection"]">@Connection(view.Disk)</KeyValue>
+                <KeyValue Key="@L["storage.usedBy"]">@UsedBy(view)</KeyValue>
+                <KeyValue Key="@L["storage.healthTitle"]"><Node Tone="@StorageTexts.HealthTone(health)" />@L.HealthText(health)</KeyValue>
+                <KeyValue Key="@L["storage.temperature"]">@(health?.TemperatureCelsius is int celsius ? Quantities.Celsius(celsius) : "—")</KeyValue>
+                @if (health is { Solid: true })
+                {
+                    <KeyValue Key="@L["storage.wear"]">@(health.WearPercent is int wear ? Quantities.Percent(wear) : "—")</KeyValue>
+                }
+                else
+                {
+                    <KeyValue Key="@L["storage.reallocated"]">@(health?.ReallocatedSectors?.ToString("N0", CultureInfo.CurrentCulture) ?? "—")</KeyValue>
+                }
+                <KeyValue Key="@L["storage.powerOnHours"]">@(health?.PowerOnHours?.ToString("N0", CultureInfo.CurrentCulture) ?? "—")</KeyValue>
+                <KeyValue Key="@L["storage.lastTest"]">@TestText(health?.LastTest)</KeyValue>
+            </dl>
+        }
+    </ChildContent>
+    <Actions>
+        <LuxButton Appearance="LuxButtonAppearance.Primary" OnClick="@(() => _dialog!.HideAsync())">@L["common.close"]</LuxButton>
+    </Actions>
+</LuxDialog>
+
+@code {
+    #region Fields
+
+    /// <summary>
+    /// The disk shown
+    /// </summary>
+    private DiskView? _view;
+
+    /// <summary>
+    /// The dialog
+    /// </summary>
+    private LuxDialog? _dialog;
+
+    #endregion
+
+    #region Public methods
+
+    /// <summary>
+    /// Shows a disk
+    /// </summary>
+    /// <param name="view">The disk</param>
+    /// <returns>A task that completes when the dialog is open</returns>
+    public async Task ShowAsync(DiskView view)
+    {
+        this._view = view;
+        this.StateHasChanged();
+        await this._dialog!.ShowAsync();
+    }
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// How a disk is attached
+    /// </summary>
+    /// <param name="disk">The disk</param>
+    /// <returns>The text</returns>
+    private static string Connection(Disk disk) => disk.Transport switch
+    {
+        null or "" => "—",
+        "nvme" => "NVMe",
+        string transport => transport.ToUpperInvariant(),
+    };
+
+    /// <summary>
+    /// What uses a disk: the system, an archive, a source of music, or nothing
+    /// </summary>
+    /// <param name="view">The disk</param>
+    /// <returns>The text</returns>
+    private string UsedBy(DiskView view) =>
+        view.Disk.System ? "Lux OS"
+        : view.Archive is string archive ? L["storage.titles.archive", archive]
+        : this.Library.Locations.FirstOrDefault(location => view.Disk.Volumes.Any(volume => volume.Uuid == location.Key)) is MusicLocation source ? L.SourceTitle(source)
+        : "—";
+
+    /// <summary>
+    /// The last self-test of a disk: its kind, its outcome and when it ran, in hours of work
+    /// </summary>
+    /// <param name="test">The test</param>
+    /// <returns>The text</returns>
+    private string TestText(SelfTest? test)
+    {
+        if (test is null)
+            return "—";
+        List<string> parts = [test.Kind, L[test.Passed ? "storage.testPassed" : "storage.testFailed"]];
+        if (test.PowerOnHours is long hours)
+            parts.Add(L["storage.atHours", hours.ToString("N0", CultureInfo.CurrentCulture)]);
+        return string.Join(" · ", parts);
+    }
+
+    #endregion
+}

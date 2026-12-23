@@ -371,12 +371,12 @@ public sealed class StorageTests
         Archive archive = Assert.Single(ZpoolStatus.Parse(Resilvering)) with { Scan = null };
         ArchiveMember gone = archive.Members.Single(member => member.State == "UNAVAIL") with { Replacing = false };
         archive = archive with { Groups = [archive.Groups[0] with { Members = [.. archive.Groups[0].Members.Where(member => member.Guid != "4024" && member.Guid != gone.Guid), gone] }] };
-        Disk member = new Disk("/dev/sde", "/dev/disk/by-id/ata-WDC_WD40EFPX-68C6CN0_WD-WX61", "WD40EFPX", "WD-WX61", 4_000_787_030_016, false, []);
-        Disk small = new Disk("/dev/sdf", "/dev/disk/by-id/ata-small", "Small", "S1", 2_000_398_934_016, false, []);
-        Disk large = new Disk("/dev/sdg", "/dev/disk/by-id/ata-large", "Large", "L1", 8_001_563_222_016, false, []);
-        Disk fitting = new Disk("/dev/sdh", "/dev/disk/by-id/ata-fitting", "Fitting", "F1", 4_000_787_030_016, false, []);
-        Disk music = new Disk("/dev/sdi", "/dev/disk/by-id/ata-music", "Music", "M1", 8_001_563_222_016, false, [new Volume("/dev/sdi1", "ext4", "Music", "uuid-music", 8_001_563_222_016)]);
-        Disk system = new Disk("/dev/nvme0n1", "/dev/disk/by-id/nvme-system", "System", "N1", 8_001_563_222_016, false, [], true);
+        Disk member = new Disk("/dev/sde", "/dev/disk/by-id/ata-WDC_WD40EFPX-68C6CN0_WD-WX61", "WD40EFPX", "WD-WX61", 4_000_787_030_016, "sata", []);
+        Disk small = new Disk("/dev/sdf", "/dev/disk/by-id/ata-small", "Small", "S1", 2_000_398_934_016, "sata", []);
+        Disk large = new Disk("/dev/sdg", "/dev/disk/by-id/ata-large", "Large", "L1", 8_001_563_222_016, "sata", []);
+        Disk fitting = new Disk("/dev/sdh", "/dev/disk/by-id/ata-fitting", "Fitting", "F1", 4_000_787_030_016, "sata", []);
+        Disk music = new Disk("/dev/sdi", "/dev/disk/by-id/ata-music", "Music", "M1", 8_001_563_222_016, "sata", [new Volume("/dev/sdi1", "ext4", "Music", "uuid-music", 8_001_563_222_016)]);
+        Disk system = new Disk("/dev/nvme0n1", "/dev/disk/by-id/nvme-system", "System", "N1", 8_001_563_222_016, "nvme", [], true);
         List<MusicLocation> sources = [new MusicLocation(MusicLocationKind.Volume, "uuid-music", "/srv/music/Music", "Music")];
 
         Assert.True(DiskChoice.Replaceable(archive, gone));

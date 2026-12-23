@@ -10,10 +10,20 @@ namespace LuxOs.Panel.Storage;
 /// <param name="Model">Its maker and model</param>
 /// <param name="Serial">Its serial number</param>
 /// <param name="SizeBytes">Its size</param>
-/// <param name="Usb">Whether it is attached by USB</param>
+/// <param name="Transport">How it is attached, as lsblk names it: <c>sata</c>, <c>nvme</c>, <c>usb</c>; none when lsblk does not tell</param>
 /// <param name="Volumes">The filesystems on it, on its partitions or on the whole disk</param>
 /// <param name="System">Whether it is the disk of the system, which holds no music of its own</param>
-public sealed record Disk(string Path, string StablePath, string Model, string? Serial, long SizeBytes, bool Usb, IReadOnlyList<Volume> Volumes, bool System = false);
+public sealed record Disk(string Path, string StablePath, string Model, string? Serial, long SizeBytes, string? Transport, IReadOnlyList<Volume> Volumes, bool System = false)
+{
+    #region Properties
+
+    /// <summary>
+    /// Whether it is attached by USB
+    /// </summary>
+    public bool Usb => this.Transport == "usb";
+
+    #endregion
+}
 
 /// <summary>
 /// A filesystem on a disk
@@ -122,7 +132,7 @@ public static class DiskListing
                 model.Length > 0 ? model : Text(device, "name")!,
                 Text(device, "serial"),
                 Size(device),
-                Text(device, "tran") == "usb",
+                Text(device, "tran"),
                 volumes,
                 system));
         }

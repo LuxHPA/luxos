@@ -1,4 +1,5 @@
 @page "/music/archive/{Name}"
+@using LuxOs.Panel.Components.Disks
 @using LuxOs.Panel.Storage
 @implements IDisposable
 @inject StorageOverview Overview
@@ -76,11 +77,22 @@ else
             @foreach (MemberView member in view.Members)
             {
                 <li @key="member.Member.Guid" class="list-row action-row">
-                    <Node Tone="@MemberTone(member.Member)" Filled="@(member.Member.State == Archive.Online)" />
-                    <div class="list-text">
-                        <span class="list-headline" data-marquee><span class="marquee-text">@MemberTitle(member)</span></span>
-                        <span class="list-supporting" data-marquee><span class="marquee-text">@MemberDetail(member)</span></span>
-                    </div>
+                    @{ DiskView? disk = DiskOf(member); }
+                    <Node Tone="@MemberTone(member.Member, disk)" Filled="@(member.Member.State == Archive.Online)" />
+                    @if (disk is not null)
+                    {
+                        <button type="button" class="list-text" @onclick="@(() => _diskDialog!.ShowAsync(disk))">
+                            <span class="list-headline" data-marquee><span class="marquee-text">@MemberTitle(member)</span></span>
+                            <span class="list-supporting" data-marquee><span class="marquee-text">@MemberDetail(member, disk)</span></span>
+                        </button>
+                    }
+                    else
+                    {
+                        <div class="list-text">
+                            <span class="list-headline" data-marquee><span class="marquee-text">@MemberTitle(member)</span></span>
+                            <span class="list-supporting" data-marquee><span class="marquee-text">@MemberDetail(member, disk)</span></span>
+                        </div>
+                    }
                     @if (DiskChoice.Replaceable(archive, member.Member))
                     {
                         <LuxButton Disabled="Busy" OnClick="@(() => AskReplaceAsync(view, member))">@L["storage.replace"]</LuxButton>
@@ -90,6 +102,8 @@ else
         </ul>
     </section>
 }
+
+<DiskDialog @ref="_diskDialog" />
 
 <ConfirmDialog @ref="_replaceDialog"
                Title="@L["storage.replaceTitle", Name]"
@@ -215,6 +229,11 @@ else
     /// The confirmation of a replacement
     /// </summary>
     private ConfirmDialog? _replaceDialog;
+
+    /// <summary>
+    /// The dialog of a disk
+    /// </summary>
+    private DiskDialog? _diskDialog;
 
     /// <summary>
     /// The confirmation of an added disk
@@ -408,12 +427,16 @@ else
         DiskChoice.Additions(group, this._snapshot!.AllDisks, this.AllArchives, this.Library.Locations);
 
     /// <summary>
-    /// The tone of the node of a disk of the archive
+    /// The tone of a disk of the archive: its state in the archive when it is not online or joins, otherwise its health
     /// </summary>
-    /// <param name="member">The disk</param>
+    /// <param name="member">The disk in the archive</param>
+    /// <param name="disk">The disk with its health, none when the host does not have it</param>
     /// <returns>The tone</returns>
-    private static LuxTone MemberTone(ArchiveMember member) =>
-        member.State == Archive.Online ? (member.Replacing ? LuxTone.Accent : LuxTone.Good) : LuxTone.Error;
+    private static LuxTone MemberTone(ArchiveMember member, DiskView? disk) =>
+        member.State != Archive.Online ? LuxTone.Error
+        : member.Replacing ? LuxTone.Accent
+        : StorageTexts.HealthTone(disk?.Health) == LuxTone.Error ? LuxTone.Error
+        : LuxTone.Good;
 
     /// <summary>
     /// What a disk of the archive is: its model and size, or its identifier for a disk never seen
@@ -425,22 +448,32 @@ else
         : member.Member.DiskId ?? member.Member.Name;
 
     /// <summary>
-    /// The serial number, the state, the errors and the health of a disk of the archive
+    /// What tells of a disk of the archive under its name: its state and its errors when they are not as they should be,
+    /// then its temperature and its wear
     /// </summary>
     /// <param name="member">The disk</param>
+    /// <param name="disk">The disk with its health, none when the host does not have it</param>
     /// <returns>The text</returns>
-    private string MemberDetail(MemberView member)
+    private string MemberDetail(MemberView member, DiskView? disk)
     {
         List<string> parts = [];
-        if (member.Description?.Serial is string serial)
-            parts.Add(serial);
-        parts.Add(L["storage.members." + (member.Member.Replacing && member.Member.State == Archive.Online ? "joining" : member.Member.State.ToLowerInvariant())]);
+        if (member.Member.State != Archive.Online || member.Member.Replacing)
+            parts.Add(L["storage.members." + (member.Member.Replacing && member.Member.State == Archive.Online ? "joining" : member.Member.State.ToLowerInvariant())]);
         if (member.Member.Errors > 0)
             parts.Add(L["storage.errors", member.Member.Errors]);
-        if (member.Member.Path is string path && this._snapshot!.Disks.FirstOrDefault(disk => path.StartsWith(disk.Disk.StablePath, StringComparison.Ordinal)) is DiskView disk)
-            parts.Add(L.HealthDetail(disk.Health));
-        return string.Join(" · ", parts);
+        if (disk is not null)
+            parts.Add(L.DiskFigures(disk.Health));
+        return parts.Count == 0 ? "—" : string.Join(" · ", parts);
     }
+
+    /// <summary>
+    /// The disk of the host that is a disk of the archive
+    /// </summary>
+    /// <param name="member">The disk of the archive</param>
+    /// <returns>The disk, none when the host does not have it</returns>
+    private DiskView? DiskOf(MemberView member) => member.Member.Path is string path
+        ? this._snapshot!.Disks.FirstOrDefault(disk => path.StartsWith(disk.Disk.StablePath, StringComparison.Ordinal))
+        : null;
 
     #endregion
 

@@ -47,10 +47,10 @@ public static class StorageStandIns
     /// </summary>
     public static IReadOnlyList<Disk> ArchiveDisks { get; } =
     [
-        new Disk("/dev/sde", "/dev/disk/by-id/ata-WDC_WD40EFPX-68C6CN0_WD-WX61", "WDC WD40EFPX-68C6CN0", "WD-WX61", 4 * Terabyte, false, []),
-        new Disk("/dev/sdf", "/dev/disk/by-id/ata-WDC_WD40EFPX-68C6CN0_WD-WX62", "WDC WD40EFPX-68C6CN0", "WD-WX62", 4 * Terabyte, false, []),
-        new Disk("/dev/sdg", "/dev/disk/by-id/ata-ST2000VN004-2E4164_Z52A1", "ST2000VN004-2E4164", "Z52A1", 2 * Terabyte, false, []),
-        new Disk("/dev/sdh", "/dev/disk/by-id/ata-ST2000VN004-2E4164_Z52A2", "ST2000VN004-2E4164", "Z52A2", 2 * Terabyte, false, []),
+        new Disk("/dev/sde", "/dev/disk/by-id/ata-WDC_WD40EFPX-68C6CN0_WD-WX61", "WDC WD40EFPX-68C6CN0", "WD-WX61", 4 * Terabyte, "sata", []),
+        new Disk("/dev/sdf", "/dev/disk/by-id/ata-WDC_WD40EFPX-68C6CN0_WD-WX62", "WDC WD40EFPX-68C6CN0", "WD-WX62", 4 * Terabyte, "sata", []),
+        new Disk("/dev/sdg", "/dev/disk/by-id/ata-ST2000VN004-2E4164_Z52A1", "ST2000VN004-2E4164", "Z52A1", 2 * Terabyte, "sata", []),
+        new Disk("/dev/sdh", "/dev/disk/by-id/ata-ST2000VN004-2E4164_Z52A2", "ST2000VN004-2E4164", "Z52A2", 2 * Terabyte, "sata", []),
     ];
 
     #endregion

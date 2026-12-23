@@ -101,11 +101,11 @@ public static class HostStandIns
         /// <inheritdoc />
         public Task<IReadOnlyList<Disk>> AllDisksAsync(CancellationToken cancellation) => Task.FromResult<IReadOnlyList<Disk>>(
         [
-            new Disk("/dev/nvme0n1", "/dev/disk/by-id/nvme-Samsung_SSD_980_500GB_S64DNX0R", "Samsung SSD 980 500GB", "S64DNX0R", Terabyte / 2, false, [], true),
-            new Disk("/dev/sda", "/dev/disk/by-id/ata-WDC_WD20EFRX-68EUZN0_WD-WCC4M1", "WDC WD20EFRX-68EUZN0", "WD-WCC4M1", 2 * Terabyte, false, [new Volume("/dev/sda1", "ext4", "Music", "5f1c2a9e-8b0d-4d0e-9a51-0c6f7d2e1a11", 2 * Terabyte)]),
-            new Disk("/dev/sdb", "/dev/disk/by-id/ata-WDC_WD40EFPX-68C6CN0_WD-WX12", "WDC WD40EFPX-68C6CN0", "WD-WX12", 4 * Terabyte, false, []),
-            new Disk("/dev/sdc", "/dev/disk/by-id/ata-WDC_WD40EFPX-68C6CN0_WD-WX34", "WDC WD40EFPX-68C6CN0", "WD-WX34", 4 * Terabyte, false, []),
-            new Disk("/dev/sdd", "/dev/disk/by-id/usb-Samsung_Portable_SSD_T7_S5SX", "Samsung Portable SSD T7", "S5SX", 1 * Terabyte, true, [new Volume("/dev/sdd1", "exfat", "Archivio", "6A3B-1F20", 1 * Terabyte)]),
+            new Disk("/dev/nvme0n1", "/dev/disk/by-id/nvme-Samsung_SSD_980_500GB_S64DNX0R", "Samsung SSD 980 500GB", "S64DNX0R", Terabyte / 2, "nvme", [], true),
+            new Disk("/dev/sda", "/dev/disk/by-id/ata-WDC_WD20EFRX-68EUZN0_WD-WCC4M1", "WDC WD20EFRX-68EUZN0", "WD-WCC4M1", 2 * Terabyte, "sata", [new Volume("/dev/sda1", "ext4", "Music", "5f1c2a9e-8b0d-4d0e-9a51-0c6f7d2e1a11", 2 * Terabyte)]),
+            new Disk("/dev/sdb", "/dev/disk/by-id/ata-WDC_WD40EFPX-68C6CN0_WD-WX12", "WDC WD40EFPX-68C6CN0", "WD-WX12", 4 * Terabyte, "sata", []),
+            new Disk("/dev/sdc", "/dev/disk/by-id/ata-WDC_WD40EFPX-68C6CN0_WD-WX34", "WDC WD40EFPX-68C6CN0", "WD-WX34", 4 * Terabyte, "sata", []),
+            new Disk("/dev/sdd", "/dev/disk/by-id/usb-Samsung_Portable_SSD_T7_S5SX", "Samsung Portable SSD T7", "S5SX", 1 * Terabyte, "usb", [new Volume("/dev/sdd1", "exfat", "Archivio", "6A3B-1F20", 1 * Terabyte)]),
             .. StorageStandIns.ArchiveDisks,
         ]);
     }

@@ -110,27 +110,34 @@ public static class StorageTexts
     };
 
     /// <summary>
-    /// The health of a disk with its temperature and its wear, those known
+    /// The health of a disk in a word
+    /// </summary>
+    /// <param name="texts">The texts of the interface</param>
+    /// <param name="health">The health, none when it was not read</param>
+    /// <returns>The text</returns>
+    public static string HealthText(this IStringLocalizer<Strings> texts, DiskHealth? health) => texts["storage.health." + health switch
+    {
+        { Asleep: true } => "asleep",
+        { Failing: true } => "failing",
+        { Hot: true } => "hot",
+        { Passed: true } => "good",
+        _ => "unknown",
+    }];
+
+    /// <summary>
+    /// The temperature and the wear of a disk, those known
     /// </summary>
     /// <param name="texts">The texts of the interface</param>
     /// <param name="health">The health</param>
-    /// <returns>The text</returns>
-    public static string HealthDetail(this IStringLocalizer<Strings> texts, DiskHealth? health)
+    /// <returns>The text, a dash when neither is known</returns>
+    public static string DiskFigures(this IStringLocalizer<Strings> texts, DiskHealth? health)
     {
-        string state = health switch
-        {
-            { Asleep: true } => "asleep",
-            { Failing: true } => "failing",
-            { Hot: true } => "hot",
-            { Passed: true } => "good",
-            _ => "unknown",
-        };
-        List<string> parts = [texts["storage.health." + state]];
+        List<string> parts = [];
         if (health?.TemperatureCelsius is int celsius)
             parts.Add(Quantities.Celsius(celsius));
         if (health?.WearPercent is int wear)
             parts.Add(texts["storage.wearOf", Quantities.Percent(wear)]);
-        return string.Join(" · ", parts);
+        return parts.Count == 0 ? "—" : string.Join(" · ", parts);
     }
 
     #endregion

@@ -106,6 +106,8 @@ code { font: var(--lux-type-mono); overflow-wrap: anywhere; }
 .list-supporting { overflow: hidden; white-space: nowrap; font: var(--lux-type-caption); color: var(--lux-text-2); }
 /* A row with its command at the end. */
 .list-row.action-row { gap: var(--lux-space-16); padding-inline-end: var(--lux-space-16); }
+/* The text of a row that opens what it tells of. */
+button.list-text { align-self: stretch; align-content: center; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 
 .wizard-actions { border-top: var(--lux-stroke-hair) solid var(--lux-rule); }
 
@@ -161,6 +163,10 @@ code { font: var(--lux-type-mono); overflow-wrap: anywhere; }
 .data-rows dt { flex: none; white-space: nowrap; color: var(--lux-text-2); }
 .data-rows dd { margin: 0; min-width: 0; text-align: end; color: var(--lux-text-1); }
 .data-rows .mono dd { font: var(--lux-type-mono); }
+/* A row that opens what it tells of, and the node of a state before a value. */
+.data-rows > [role="button"] { cursor: pointer; }
+@media (hover: hover) { .data-rows > [role="button"]:hover dt { color: var(--lux-text-1); } }
+.data-rows dd .lux-node { margin-inline-end: var(--lux-space-8); vertical-align: middle; }
 .data-rows-title, .card-header > .data-rows-title { margin: var(--lux-space-16) 0 var(--lux-space-4); font: var(--lux-type-label); letter-spacing: var(--lux-type-label-tracking); text-transform: uppercase; color: var(--lux-text-2); }
 /* A group title with actions beside it sits in a header row of its own. */
 .card-header > .data-rows-title { margin-block: 0; }
