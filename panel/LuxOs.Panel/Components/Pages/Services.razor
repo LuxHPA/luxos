@@ -1,19 +1,21 @@
 @page "/services"
 @using LuxOs.Panel.Releases
 @using LuxOs.Panel.SystemImage
+@using LuxOs.Panel.Components.Updates
 @implements IDisposable
 @inject ServiceBoard Board
 @inject ServiceOperations Operations
 @inject ServiceCatalog Catalog
 @inject UpdateCheck Check
 @inject SystemUpdate OsUpdate
+@inject BundleUpload Upload
 @inject Toasts Toasts
 
 @*
     Every component of the appliance, Lux OS first: its state, the version installed and the one available, its update
-    when a newer version is out, its installation or uninstallation after a confirmation. The update of Lux OS shows its
-    progress on its command and asks to restart when it ends; its card offers the restart until the system runs the new
-    slot
+    when a newer version is out, its installation or uninstallation after a confirmation. The update of Lux OS, from its
+    latest release or from a bundle uploaded from the computer, shows its progress on its command and asks to restart
+    when it ends; its card offers the restart until the system runs the new slot
 *@
 <PageHeader Title="@L["titles.services"]" DocumentTitle="@L["titles.services"]">
     <Actions>
@@ -46,14 +48,22 @@
                 <LuxButton Appearance="LuxButtonAppearance.Primary" OnClick="AskRestartAsync">@L["updates.restart"]</LuxButton>
             </div>
         }
-        else if (systemRelease?.Value is SystemRelease latest && system?.Version is SemanticVersion installed && installed < latest.Version)
+        else if (system is not null)
         {
+            bool uploaded = Upload.State?.Phase == UploadPhase.Installing;
             <div class="actions widget-actions">
-                <LuxButton Appearance="LuxButtonAppearance.Primary"
-                           Disabled="@Busy"
-                           Loading="@(OsUpdate.Step is not null)"
+                @if (systemRelease?.Value is SystemRelease latest && system.Version is SemanticVersion installed && installed < latest.Version)
+                {
+                    <LuxButton Appearance="LuxButtonAppearance.Primary"
+                               Disabled="@Busy"
+                               Loading="@(OsUpdate.Step is not null && !uploaded)"
+                               LoadingLabel="@StepText()"
+                               OnClick="@(() => AskSystemAsync(latest))">@L["updates.update"]</LuxButton>
+                }
+                <LuxButton Disabled="@Busy"
+                           Loading="@(OsUpdate.Step is not null && uploaded)"
                            LoadingLabel="@StepText()"
-                           OnClick="@(() => AskSystemAsync(latest))">@L["updates.update"]</LuxButton>
+                           OnClick="AskUploadAsync">@L["updates.system.upload"]</LuxButton>
             </div>
         }
     </section>
@@ -144,6 +154,7 @@
                CancelLabel="@L["common.cancel"]"
                ConfirmLabel="@L["updates.update"]"
                Confirmed="UpdateSystemAsync" />
+<BundleUploadDialog @ref="_uploadDialog" Installed="AskRestartAsync" />
 <ConfirmDialog @ref="_restartDialog"
                Title="@L["updates.system.restartTitle"]"
                CancelLabel="@L["updates.later"]"
@@ -174,6 +185,11 @@
     /// The confirmation of the update of Lux OS
     /// </summary>
     private ConfirmDialog? _systemDialog;
+
+    /// <summary>
+    /// The update of Lux OS from a bundle on the computer
+    /// </summary>
+    private BundleUploadDialog? _uploadDialog;
 
     /// <summary>
     /// The confirmation of the restart
@@ -216,6 +232,7 @@
         this.Board.Changed -= this.Refresh;
         this.Operations.Changed -= this.Refresh;
         this.OsUpdate.Changed -= this.Refresh;
+        this.Upload.Changed -= this.Refresh;
     }
 
     #endregion
@@ -229,6 +246,7 @@
         this.Board.Changed += this.Refresh;
         this.Operations.Changed += this.Refresh;
         this.OsUpdate.Changed += this.Refresh;
+        this.Upload.Changed += this.Refresh;
         if (this.OsUpdate.Step is null)
             await this.OsUpdate.RefreshAsync(CancellationToken.None);
         await this.Board.RefreshAsync(CancellationToken.None);
@@ -426,6 +444,15 @@
             return;
         }
         await this.AskRestartAsync();
+    }
+
+    /// <summary>
+    /// Opens the update of Lux OS from a bundle on the computer
+    /// </summary>
+    /// <returns>A task that completes when the dialog is open</returns>
+    private async Task AskUploadAsync()
+    {
+        await this._uploadDialog!.ShowAsync();
     }
 
     /// <summary>

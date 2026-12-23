@@ -11,9 +11,9 @@ namespace LuxOs.Panel.SystemImage;
 /// <summary>
 /// The update of Lux OS, one at a time for the whole panel: the bundle of the release is downloaded to the data
 /// partition, resuming an earlier download of the same bundle, checked against the checksums of the release, installed
-/// by RAUC in the other slot and deleted; the new system runs after a restart. RAUC writes only the other slot, so a
-/// failure leaves the running system as it was. The update goes on when the page that asked for it closes; its outcome
-/// is recorded among the alerts
+/// by RAUC in the other slot and deleted, or a bundle uploaded from a computer is installed; the new system runs after a
+/// restart. RAUC writes only the other slot, so a failure leaves the running system as it was. The update goes on when
+/// the page that asked for it closes; its outcome is recorded among the alerts
 /// </summary>
 public sealed class SystemUpdate
 {
@@ -114,42 +114,68 @@ public sealed class SystemUpdate
     /// </summary>
     /// <param name="release">The release</param>
     /// <returns>A task that completes when the other slot holds the release, which runs after a restart</returns>
-    public async Task UpdateAsync(SystemRelease release)
+    public Task UpdateAsync(SystemRelease release) => this.RunAsync(release.Version.ToString(), async cancellation =>
+    {
+        string bundle = Path.Combine(this._folder, release.BundleName);
+        Directory.CreateDirectory(this._folder);
+        // A partial download of another bundle has no use any more
+        foreach (string file in Directory.EnumerateFiles(this._folder).Where(file => file != bundle))
+            File.Delete(file);
+
+        this.Report(SystemUpdateStep.Downloading, 0);
+        ChecksumList checksums = ChecksumList.Parse(await this._http.GetStringAsync(release.Checksums, cancellation));
+        await new BundleDownload(this._http).DownloadAsync(release.Bundle, bundle, percent => this.Report(SystemUpdateStep.Downloading, percent), cancellation);
+
+        this.Report(SystemUpdateStep.Verifying, null);
+        try
+        {
+            await using FileStream file = File.OpenRead(bundle);
+            await checksums.VerifyAsync(release.BundleName, file, cancellation);
+            await this.InstallBundleAsync(bundle, cancellation);
+        }
+        finally
+        {
+            File.Delete(bundle);
+        }
+    });
+
+    /// <summary>
+    /// Installs in the other slot a bundle already on the data partition, whose signature RAUC checks again
+    /// </summary>
+    /// <param name="bundle">The bundle</param>
+    /// <param name="version">The version it declares</param>
+    /// <returns>A task that completes when the other slot holds the bundle, which runs after a restart</returns>
+    public Task InstallAsync(string bundle, string version) => this.RunAsync(version, cancellation => this.InstallBundleAsync(bundle, cancellation));
+
+    /// <summary>
+    /// Restarts the host, which boots the slot of the last installation
+    /// </summary>
+    /// <returns>A task that completes when the restart started</returns>
+    public Task RebootAsync() => this._image.RebootAsync(this._stopping);
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// Runs an update, the only one, and records its outcome among the alerts
+    /// </summary>
+    /// <param name="version">The version it installs</param>
+    /// <param name="work">The update, stopped when the panel stops</param>
+    /// <returns>A task that completes when the update ended</returns>
+    private async Task RunAsync(string version, Func<CancellationToken, Task> work)
     {
         if (!await this._running.WaitAsync(0))
             throw new InvalidOperationException("the system is updating");
 
         try
         {
-            CancellationToken cancellation = this._stopping;
-            string bundle = Path.Combine(this._folder, release.BundleName);
-            Directory.CreateDirectory(this._folder);
-            // A partial download of another bundle has no use any more
-            foreach (string file in Directory.EnumerateFiles(this._folder).Where(file => file != bundle))
-                File.Delete(file);
-
-            this.Report(SystemUpdateStep.Downloading, 0);
-            ChecksumList checksums = ChecksumList.Parse(await this._http.GetStringAsync(release.Checksums, cancellation));
-            await new BundleDownload(this._http).DownloadAsync(release.Bundle, bundle, percent => this.Report(SystemUpdateStep.Downloading, percent), cancellation);
-
-            this.Report(SystemUpdateStep.Verifying, null);
-            try
-            {
-                await using FileStream file = File.OpenRead(bundle);
-                await checksums.VerifyAsync(release.BundleName, file, cancellation);
-
-                this.Report(SystemUpdateStep.Installing, 0);
-                await this._image.InstallAsync(bundle, percent => this.Report(SystemUpdateStep.Installing, percent), cancellation);
-            }
-            finally
-            {
-                File.Delete(bundle);
-            }
-            this._alerts.Record(AlertSeverity.Success, AlertCode.UpdateSucceeded, Name, release.Version.ToString());
+            await work(this._stopping);
+            this._alerts.Record(AlertSeverity.Success, AlertCode.UpdateSucceeded, Name, version);
         }
         catch (Exception error)
         {
-            this._alerts.Record(AlertSeverity.Failure, AlertCode.UpdateFailed, Name, release.Version.ToString(), error.Message);
+            this._alerts.Record(AlertSeverity.Failure, AlertCode.UpdateFailed, Name, version, error.Message);
             throw;
         }
         finally
@@ -162,14 +188,16 @@ public sealed class SystemUpdate
     }
 
     /// <summary>
-    /// Restarts the host, which boots the slot of the last installation
+    /// Has RAUC write a bundle in the other slot
     /// </summary>
-    /// <returns>A task that completes when the restart started</returns>
-    public Task RebootAsync() => this._image.RebootAsync(this._stopping);
-
-    #endregion
-
-    #region Private methods
+    /// <param name="bundle">The bundle</param>
+    /// <param name="cancellation">Cancels the wait for the installation</param>
+    /// <returns>A task that completes when the slot holds the new system</returns>
+    private async Task InstallBundleAsync(string bundle, CancellationToken cancellation)
+    {
+        this.Report(SystemUpdateStep.Installing, 0);
+        await this._image.InstallAsync(bundle, percent => this.Report(SystemUpdateStep.Installing, percent), cancellation);
+    }
 
     /// <summary>
     /// Records the step of the update and its progress

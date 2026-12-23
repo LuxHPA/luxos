@@ -4,9 +4,10 @@
 // it runs the setup, which names the appliance, sets its network, its layout, its music, its media server and the
 // graphics card of LuxDSP, or restores a backup; then it installs, uninstalls and updates the services of the catalog
 // through the Docker Engine of the host and systemd, looks after the archives, the disks and the sources of music, the
-// remote access to LuxDSP and the backups, and shows the statistics, the alerts and the SSH access for assistance. With
-// the arguments "replace <container> <image>" it is instead the short-lived container that puts a new version of the
-// panel in place of the running one
+// remote access to LuxDSP and the backups, updates Lux OS from its releases or from a bundle uploaded from a computer,
+// and shows the statistics, the alerts and the SSH access for assistance. With the arguments
+// "replace <container> <image>" it is instead the short-lived container that puts a new version of the panel in place
+// of the running one
 
 using System.Globalization;
 using LuxOs.Panel.Alerts;
@@ -113,6 +114,8 @@ builder.Services.AddHostedService<ConsoleServiceList>();
 builder.Services.AddSingleton<ServiceOperations>();
 builder.Services.AddSingleton<UpdateCheck>();
 builder.Services.AddSingleton(services => ActivatorUtilities.CreateInstance<SystemUpdate>(services, clients.Web));
+builder.Services.AddSingleton<BundleUpload>();
+builder.Services.AddHostedService(services => services.GetRequiredService<BundleUpload>());
 builder.Services.AddSingleton<AlertBoard>();
 builder.Services.AddSingleton<DiskSpaces>();
 builder.Services.AddSingleton<MusicSpaces>();
@@ -166,6 +169,7 @@ WebApplication app = builder.Build();
 app.UseRequestLocalization();
 app.UseAntiforgery();
 app.MapStaticAssets();
+BundleUploadEndpoints.Map(app);
 app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
 await app.RunAsync();
 return 0;

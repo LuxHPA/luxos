@@ -14,6 +14,7 @@ export function guardUnload(guard) {
 
 export { themeMode, chooseTheme } from './theme.js';
 export { showDialog, closeDialog } from './controls.js';
+export { uploadFile } from './upload.js';
 
 /** The time zone of the browser, by its IANA name. */
 export function timeZone() {

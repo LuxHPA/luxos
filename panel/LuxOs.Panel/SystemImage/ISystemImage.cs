@@ -25,6 +25,15 @@ public interface ISystemImage
     Task<SlotOverview> SlotsAsync(CancellationToken cancellation);
 
     /// <summary>
+    /// Reads a bundle and checks its signature against the keyring of the system
+    /// </summary>
+    /// <param name="bundle">The bundle, a path of the host</param>
+    /// <param name="cancellation">Cancels the reading</param>
+    /// <returns>What the bundle declares</returns>
+    /// <exception cref="HostSystem.HostCommandException">The bundle is not one, or its signature does not hold</exception>
+    Task<BundleInfo> InspectAsync(string bundle, CancellationToken cancellation);
+
+    /// <summary>
     /// Installs a bundle in the slot the system does not run from, which the next boot starts
     /// </summary>
     /// <param name="bundle">The bundle, a path of the host</param>

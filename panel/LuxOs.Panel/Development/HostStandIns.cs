@@ -162,8 +162,9 @@ public static class HostStandIns
 
 
     /// <summary>
-    /// Lux OS 0.3.0 from slot A, with slot B good; an installation reports the steps of RAUC over a few seconds, after
-    /// which the next boot starts slot B
+    /// Lux OS 0.3.0 from slot A, with slot B good; a file that starts as a squashfs, as a bundle does, is a bundle of
+    /// Lux OS 0.4.0, any other is refused as RAUC refuses it; an installation reports the steps of RAUC over a few
+    /// seconds, after which the next boot starts slot B
     /// </summary>
     private sealed class SampleSystemImage : ISystemImage
     {
@@ -194,6 +195,18 @@ public static class HostStandIns
             $$$"""
             {"compatible":"luxos-x86-64","variant":null,"system_version":null,"booted":"A","boot_primary":"{{{(this._installed ? "system.1" : "system.0")}}}","slots":[{"system.1":{"class":"system","device":"/dev/disk/by-partuuid/b","type":"raw","bootname":"B","state":"inactive","parent":null,"mountpoint":null,"boot_status":"good"}},{"system.0":{"class":"system","device":"/dev/disk/by-partuuid/a","type":"raw","bootname":"A","state":"booted","parent":null,"mountpoint":null,"boot_status":"good"}}]}
             """));
+
+        /// <inheritdoc />
+        public async Task<BundleInfo> InspectAsync(string bundle, CancellationToken cancellation)
+        {
+            await Task.Delay(1500, cancellation);
+            byte[] magic = new byte[4];
+            await using (FileStream file = File.OpenRead(bundle))
+                await file.ReadAtLeastAsync(magic, magic.Length, false, cancellation);
+            if (!magic.AsSpan().SequenceEqual("hsqs"u8))
+                throw new HostCommandException("rauc", 1, "Reading bundle: " + bundle + "\nInvalid bundle format: Signature size is 0");
+            return new BundleInfo("luxos-x86-64", "0.4.0");
+        }
 
         /// <inheritdoc />
         public async Task InstallAsync(string bundle, Action<int> progress, CancellationToken cancellation)

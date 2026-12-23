@@ -70,6 +70,19 @@ public sealed class PageScript : IAsyncDisposable
     /// <returns>A task that completes when the dialog is closed</returns>
     public async Task CloseDialogAsync(ElementReference dialog) => await (await this.ModuleAsync()).InvokeVoidAsync("closeDialog", dialog);
 
+    /// <summary>
+    /// Starts the upload of the file chosen in a file input, in pieces over HTTP; the server reports its progress
+    /// </summary>
+    /// <param name="input">The file input</param>
+    /// <param name="address">The address that receives the pieces</param>
+    /// <param name="ticket">The ticket of the upload</param>
+    /// <param name="owner">The object told, through its <c>UploadStopped</c> method with the ticket, when the upload gives up</param>
+    /// <typeparam name="TOwner">The type of the owner</typeparam>
+    /// <returns>A task that completes when the upload started</returns>
+    public async Task UploadFileAsync<TOwner>(ElementReference input, string address, string ticket, DotNetObjectReference<TOwner> owner)
+        where TOwner : class =>
+        await (await this.ModuleAsync()).InvokeVoidAsync("uploadFile", input, address, ticket, owner);
+
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {

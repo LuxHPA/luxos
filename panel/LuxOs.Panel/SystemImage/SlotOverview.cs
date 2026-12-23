@@ -4,18 +4,21 @@ namespace LuxOs.Panel.SystemImage;
 
 /// <summary>
 /// The two system slots as the user sees them: the one the system runs from, the other one with whether it boots, and
-/// whether the next boot moves to the other one
+/// whether the next boot moves to the other one; with the compatible string of the system, which a bundle must declare
+/// to be installed
 /// </summary>
+/// <param name="Compatible">The compatible string of the system, as <c>luxos-x86-64</c></param>
 /// <param name="Booted">The boot name of the slot the system runs from, as <c>A</c></param>
 /// <param name="Other">The boot name of the other slot, or <see langword="null"/> when the system has one slot</param>
 /// <param name="OtherHealth">Whether the other slot boots</param>
 /// <param name="RestartPending">The next boot starts the other slot, which holds a newly installed system</param>
-public sealed record SlotOverview(string Booted, string? Other, SlotHealth OtherHealth, bool RestartPending)
+public sealed record SlotOverview(string Compatible, string Booted, string? Other, SlotHealth OtherHealth, bool RestartPending)
 {
     #region Public methods
 
     /// <summary>
-    /// Reads the output of <c>rauc status --output-format=json</c>: <c>booted</c> is the boot name of the slot the system
+    /// Reads the output of <c>rauc status --output-format=json</c>: <c>compatible</c> is the compatible string of the
+    /// system, <c>booted</c> is the boot name of the slot the system
     /// runs from, <c>boot_primary</c> the name of the slot the next boot starts, <c>slots</c> one object per slot, keyed
     /// by its name, with its <c>bootname</c> and its <c>boot_status</c>
     /// </summary>
@@ -26,6 +29,7 @@ public sealed record SlotOverview(string Booted, string? Other, SlotHealth Other
     {
         using JsonDocument document = JsonDocument.Parse(json);
         JsonElement root = document.RootElement;
+        string compatible = root.GetProperty("compatible").GetString() ?? throw new JsonException("RAUC names no compatible string");
         string booted = root.GetProperty("booted").GetString() ?? throw new JsonException("RAUC names no booted slot");
         string? primary = root.TryGetProperty("boot_primary", out JsonElement primaryElement) ? primaryElement.GetString() : null;
 
@@ -51,7 +55,7 @@ public sealed record SlotOverview(string Booted, string? Other, SlotHealth Other
                 _ => SlotHealth.Unknown,
             };
         }
-        return new SlotOverview(booted, other, health, primaryBootName is not null && primaryBootName != booted);
+        return new SlotOverview(compatible, booted, other, health, primaryBootName is not null && primaryBootName != booted);
     }
 
     #endregion

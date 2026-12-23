@@ -4,8 +4,8 @@ using LuxOs.Panel.Releases;
 namespace LuxOs.Panel.SystemImage;
 
 /// <summary>
-/// Lux OS on the host: its version from <c>/etc/os-release</c>, its slots and its installations through the RAUC client
-/// of the host, which drives the RAUC service, and the restart through systemd
+/// Lux OS on the host: its version from <c>/etc/os-release</c>, its slots, the bundles and their installations through
+/// the RAUC client of the host, which drives the RAUC service, and the restart through systemd
 /// </summary>
 public sealed class RaucSystemImage : ISystemImage
 {
@@ -53,6 +53,10 @@ public sealed class RaucSystemImage : ISystemImage
     /// <inheritdoc />
     public async Task<SlotOverview> SlotsAsync(CancellationToken cancellation) =>
         SlotOverview.Parse(await this._shell.RunAsync("rauc", ["status", "--output-format=json"], null, cancellation));
+
+    /// <inheritdoc />
+    public async Task<BundleInfo> InspectAsync(string bundle, CancellationToken cancellation) =>
+        BundleInfo.Parse(await this._shell.RunAsync("rauc", ["info", "--output-format=json", bundle], null, cancellation));
 
     /// <inheritdoc />
     public async Task InstallAsync(string bundle, Action<int> progress, CancellationToken cancellation)

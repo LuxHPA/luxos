@@ -1,0 +1,249 @@
+@using LuxOs.Panel.SystemImage
+@using Microsoft.JSInterop
+@inherits CircuitComponent
+@implements IAsyncDisposable
+@inject BundleUpload Upload
+@inject SystemUpdate OsUpdate
+@inject PageScript Script
+@inject Toasts Toasts
+
+@*
+    The update of Lux OS from a bundle on the computer: the file chosen arrives with its progress and RAUC reads it; a
+    refused bundle tells why, the others ask to update to the version they declare and install with their progress. The
+    upload belongs to the page that began it: cancelled, or with the page gone, the bundle is deleted
+*@
+<LuxDialog @ref="_dialog" Title="@TitleText()" Width="480" OnCancel="CancelAsync">
+    <ChildContent>
+        <InputFile @key="_picks" @ref="_input" id="@_inputId" hidden accept=".raucb" OnChange="ChosenAsync" />
+        @if (Upload.State is UploadState state)
+        {
+            <dl class="data-rows">
+                <KeyValue Key="@L["updates.system.file"]">@state.Name</KeyValue>
+                <KeyValue Key="@L["storage.size"]">@Quantities.Bytes(state.Size)</KeyValue>
+            </dl>
+            @switch (state.Phase)
+            {
+                case UploadPhase.Receiving:
+                    double share = state.Size > 0 ? 100.0 * state.Received / state.Size : 0;
+                    <Meter Name="@L["updates.system.uploading"]"
+                           Value="@Quantities.Percent(share)"
+                           Detail="@L["updates.system.uploaded", Quantities.Bytes(state.Received), Quantities.Bytes(state.Size)]"
+                           Share="share" />
+                    break;
+                case UploadPhase.Installing:
+                    <Meter Name="@L["updates.system.steps.installing"]" Value="@Quantities.Percent(OsUpdate.Percent ?? 0)" Share="@(OsUpdate.Percent ?? 0)" />
+                    break;
+                case UploadPhase.Refused when state.Refusal is UploadRefusal refusal:
+                    <p class="field-error" role="alert" data-marquee><span class="marquee-text">@RefusalText(refusal)</span></p>
+                    break;
+            }
+        }
+    </ChildContent>
+    <Actions>
+        @switch (Upload.State?.Phase)
+        {
+            case null or UploadPhase.Refused:
+                <LuxButton OnClick="CancelAsync">@L["common.cancel"]</LuxButton>
+                <LuxButton Appearance="LuxButtonAppearance.Primary" data-chooses-files="@_inputId">@L["updates.system.chooseFile"]</LuxButton>
+                break;
+            case UploadPhase.Receiving:
+                <LuxButton OnClick="CancelAsync">@L["common.cancel"]</LuxButton>
+                break;
+            case UploadPhase.Inspecting or UploadPhase.Ready:
+                <LuxButton OnClick="CancelAsync">@L["common.cancel"]</LuxButton>
+                <LuxButton Appearance="LuxButtonAppearance.Primary"
+                           Disabled="@(OsUpdate.Step is not null)"
+                           Loading="@(Upload.State?.Phase == UploadPhase.Inspecting)"
+                           LoadingLabel="@L["updates.system.steps.verifying"]"
+                           OnClick="InstallAsync">@L["updates.update"]</LuxButton>
+                break;
+            case UploadPhase.Installing:
+                <LuxButton Appearance="LuxButtonAppearance.Primary" Loading LoadingLabel="@L["updates.system.steps.installing"]">@L["updates.update"]</LuxButton>
+                break;
+        }
+    </Actions>
+</LuxDialog>
+
+@code {
+    #region Fields
+
+    /// <summary>
+    /// The dialog
+    /// </summary>
+    private LuxDialog? _dialog;
+
+    /// <summary>
+    /// The file input
+    /// </summary>
+    private InputFile? _input;
+
+    /// <summary>
+    /// The id of the file input, which the button that chooses the file opens
+    /// </summary>
+    private readonly string _inputId = LuxId.New();
+
+    /// <summary>
+    /// The files chosen so far: each one gets a new file input, so the same file can be chosen again
+    /// </summary>
+    private int _picks;
+
+    /// <summary>
+    /// This dialog, for the page that uploads
+    /// </summary>
+    private DotNetObjectReference<BundleUploadDialog>? _owner;
+
+    /// <summary>
+    /// Whether this dialog began an upload
+    /// </summary>
+    private bool _began;
+
+    #endregion
+
+    #region Public methods
+
+    /// <summary>
+    /// Opens the dialog on the upload under way, or on the choice of a file
+    /// </summary>
+    /// <returns>A task that completes when the dialog is open</returns>
+    public Task ShowAsync()
+    {
+        return this._dialog!.ShowAsync();
+    }
+
+    /// <summary>
+    /// The page gave up the upload, which could not send the rest of the bundle
+    /// </summary>
+    /// <param name="ticket">The ticket of the upload</param>
+    /// <returns>A task that completes when the bundle is deleted</returns>
+    [JSInvokable]
+    public Task UploadStopped(string ticket)
+    {
+        return this.Upload.InterruptAsync(ticket);
+    }
+
+    /// <inheritdoc />
+    public async ValueTask DisposeAsync()
+    {
+        this.Upload.Changed -= this.Refresh;
+        this.OsUpdate.Changed -= this.Refresh;
+        if (this._began)
+            await this.Upload.DiscardAsync();
+        this._owner?.Dispose();
+    }
+
+    #endregion
+
+    #region Protected methods
+
+    /// <inheritdoc />
+    protected override void OnInitialized()
+    {
+        this.Upload.Changed += this.Refresh;
+        this.OsUpdate.Changed += this.Refresh;
+    }
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// The title: the update to the version of the bundle once RAUC read it, else the upload
+    /// </summary>
+    /// <returns>The title</returns>
+    private string TitleText() => this.Upload.State is { Phase: UploadPhase.Ready or UploadPhase.Installing } state
+        ? L["updates.confirmTitle", SystemUpdate.Name, string.IsNullOrEmpty(state.Version) ? "—" : state.Version]
+        : L["updates.system.upload"];
+
+    /// <summary>
+    /// Why the bundle was refused
+    /// </summary>
+    /// <param name="refusal">The refusal</param>
+    /// <returns>The text</returns>
+    private string RefusalText(UploadRefusal refusal) => refusal.Reason switch
+    {
+        UploadRefusalReason.TooLarge => L["updates.system.refused.tooLarge", Quantities.Bytes(BundleUpload.MaxSize)],
+        UploadRefusalReason.NoSpace => L["updates.system.refused.noSpace", Quantities.Bytes(refusal.Free ?? 0)],
+        UploadRefusalReason.Incompatible => L["updates.system.refused.incompatible", refusal.Detail ?? "—"],
+        UploadRefusalReason.Interrupted => L["updates.system.refused.interrupted"],
+        _ => refusal.Detail is string detail ? $"{L["updates.system.refused.unverified"]}: {detail}" : L["updates.system.refused.unverified"],
+    };
+
+    /// <summary>
+    /// Begins the upload of the file chosen, in place of the previous one
+    /// </summary>
+    /// <param name="args">The file chosen</param>
+    /// <returns>A task that completes when the upload started, or its refusal is shown</returns>
+    private async Task ChosenAsync(InputFileChangeEventArgs args)
+    {
+        string? ticket;
+        try
+        {
+            ticket = this.Upload.Begin(args.File.Name, args.File.Size);
+        }
+        catch (Exception error) when (error is InvalidOperationException or IOException or UnauthorizedAccessException)
+        {
+            await this.Toasts.ErrorAsync(L["updates.system.uploadFailed"], error.Message);
+            return;
+        }
+        if (ticket is null)
+            return;
+
+        this._began = true;
+        this._owner ??= DotNetObjectReference.Create(this);
+        await this.Script.UploadFileAsync(this._input!.Element!.Value, BundleUploadEndpoints.Path, ticket, this._owner);
+        this._picks++;
+    }
+
+    /// <summary>
+    /// Installs the bundle, then closes and has the page ask to restart, or shows the failure
+    /// </summary>
+    /// <returns>A task that completes when the installation ended</returns>
+    private async Task InstallAsync()
+    {
+        try
+        {
+            await this.Upload.InstallAsync();
+        }
+        catch (Exception error)
+        {
+            await this._dialog!.HideAsync();
+            await this.Toasts.ErrorAsync(L["updates.failed", SystemUpdate.Name], error.Message);
+            return;
+        }
+        await this._dialog!.HideAsync();
+        await this.Installed.InvokeAsync();
+    }
+
+    /// <summary>
+    /// Closes the dialog and deletes the bundle, unless it is being installed
+    /// </summary>
+    /// <returns>A task that completes when the dialog is closed</returns>
+    private async Task CancelAsync()
+    {
+        if (this.Upload.State?.Phase == UploadPhase.Installing)
+            return;
+
+        await this.Upload.DiscardAsync();
+        await this._dialog!.HideAsync();
+    }
+
+    /// <summary>
+    /// Draws the dialog again
+    /// </summary>
+    private void Refresh()
+    {
+        _ = this.InvokeAsync(this.StateHasChanged);
+    }
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>
+    /// Raised when the bundle is installed, and the new system runs after a restart
+    /// </summary>
+    [Parameter]
+    public EventCallback Installed { get; set; }
+
+    #endregion
+}

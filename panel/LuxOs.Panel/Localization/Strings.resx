@@ -195,6 +195,39 @@
   <data name="updates.system.restartFailed" xml:space="preserve">
     <value>Lux OS did not restart</value>
   </data>
+  <data name="updates.system.upload" xml:space="preserve">
+    <value>Upload update</value>
+  </data>
+  <data name="updates.system.chooseFile" xml:space="preserve">
+    <value>Choose file</value>
+  </data>
+  <data name="updates.system.file" xml:space="preserve">
+    <value>File</value>
+  </data>
+  <data name="updates.system.uploading" xml:space="preserve">
+    <value>Uploading</value>
+  </data>
+  <data name="updates.system.uploaded" xml:space="preserve">
+    <value>{0} of {1}</value>
+  </data>
+  <data name="updates.system.uploadFailed" xml:space="preserve">
+    <value>Upload not started</value>
+  </data>
+  <data name="updates.system.refused.tooLarge" xml:space="preserve">
+    <value>Larger than {0}</value>
+  </data>
+  <data name="updates.system.refused.noSpace" xml:space="preserve">
+    <value>Not enough space: {0} free</value>
+  </data>
+  <data name="updates.system.refused.unverified" xml:space="preserve">
+    <value>Not a valid bundle</value>
+  </data>
+  <data name="updates.system.refused.incompatible" xml:space="preserve">
+    <value>For another system: {0}</value>
+  </data>
+  <data name="updates.system.refused.interrupted" xml:space="preserve">
+    <value>Upload interrupted</value>
+  </data>
   <data name="alerts.none" xml:space="preserve">
     <value>No alerts</value>
   </data>
