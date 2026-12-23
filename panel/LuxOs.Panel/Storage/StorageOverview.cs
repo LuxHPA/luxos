@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using LuxOs.Panel.Alerts;
 using LuxOs.Panel.Configuration;
+using LuxOs.Panel.Interface;
 using Microsoft.Extensions.Options;
 
 namespace LuxOs.Panel.Storage;
@@ -142,6 +143,8 @@ public sealed class StorageOverview : IAlertSource
                 faults.Add(($"unprotected:{archive.Guid}", AlertCode.ArchiveUnprotected, [archive.Name]));
             if (archive.Scan is { Function: ArchiveScan.Scrub, State: ArchiveScan.Finished, Errors: > 0 } scrub)
                 faults.Add(($"scrub:{archive.Guid}:{scrub.End?.ToUnixTimeSeconds()}", AlertCode.ScrubErrors, [archive.Name, scrub.Errors.ToString(System.Globalization.CultureInfo.CurrentCulture)]));
+            else if (archive.Scan is { Function: ArchiveScan.Scrub, State: ArchiveScan.Finished, Repaired: > 0 } repair)
+                faults.Add(($"repaired:{archive.Guid}:{repair.End?.ToUnixTimeSeconds()}", AlertCode.ScrubRepaired, [archive.Name, Quantities.Bytes(repair.Repaired)]));
         }
         foreach (DiskView disk in snapshot.Disks)
         {

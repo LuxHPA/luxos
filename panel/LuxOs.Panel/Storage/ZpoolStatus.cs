@@ -115,6 +115,7 @@ public static class ZpoolStatus
             Number(scan, "skipped"),
             Number(scan, "issued"),
             Number(scan, "errors"),
+            Number(scan, "processed"),
             Time(scan, "pass_start"),
             Number(scan, "issued_bytes_per_scan"),
             Number(scan, "scrub_spent_paused"))

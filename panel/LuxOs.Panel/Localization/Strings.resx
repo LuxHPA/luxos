@@ -228,6 +228,9 @@
   <data name="alerts.codes.scrubErrors" xml:space="preserve">
     <value>Check of {0}: {1} errors</value>
   </data>
+  <data name="alerts.codes.scrubRepaired" xml:space="preserve">
+    <value>Check of {0}: {1} repaired</value>
+  </data>
   <data name="alerts.codes.backupSucceeded" xml:space="preserve">
     <value>Backup to {0} completed</value>
   </data>

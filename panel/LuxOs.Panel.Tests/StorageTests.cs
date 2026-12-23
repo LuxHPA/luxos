@@ -257,7 +257,7 @@ public sealed class StorageTests
     public void SlowRebuildHasNoEstimate()
     {
         DateTimeOffset start = DateTimeOffset.FromUnixTimeSeconds(1764554400);
-        ArchiveScan scan = new ArchiveScan(ArchiveScan.Resilver, ArchiveScan.Scanning, start, null, 1_000_000_000_000, 0, 1_000_000, 0, start, 1_000_000, 0);
+        ArchiveScan scan = new ArchiveScan(ArchiveScan.Resilver, ArchiveScan.Scanning, start, null, 1_000_000_000_000, 0, 1_000_000, 0, 0, start, 1_000_000, 0);
 
         Assert.Null(scan.Progress(start.AddSeconds(10)).Left);
     }

@@ -119,7 +119,8 @@ public sealed record ArchiveMember(string Name, string Guid, string? Path, strin
 /// <param name="ToExamine">The bytes it has to go through</param>
 /// <param name="Skipped">The bytes it skips</param>
 /// <param name="Issued">The bytes it went through so far</param>
-/// <param name="Errors">The errors it found</param>
+/// <param name="Errors">The errors it found and could not repair</param>
+/// <param name="Repaired">The bytes it repaired</param>
 /// <param name="PassStart">When its current pass started</param>
 /// <param name="PassIssued">The bytes its current pass went through</param>
 /// <param name="PausedSeconds">The seconds its current pass spent paused</param>
@@ -132,6 +133,7 @@ public sealed record ArchiveScan(
     long Skipped,
     long Issued,
     long Errors,
+    long Repaired,
     DateTimeOffset? PassStart,
     long PassIssued,
     long PausedSeconds)

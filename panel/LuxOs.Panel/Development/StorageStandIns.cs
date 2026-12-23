@@ -136,7 +136,7 @@ public static class StorageStandIns
             DateTimeOffset now = DateTimeOffset.UtcNow;
             ArchiveMember first = Online("ata-WDC_WD40EFPX-68C6CN0_WD-WX61", "4021", 4);
             ArchiveMember second = Online("ata-WDC_WD40EFPX-68C6CN0_WD-WX62", "4022", 4);
-            ArchiveScan scrub = new ArchiveScan(ArchiveScan.Scrub, ArchiveScan.Finished, now.AddDays(-12), now.AddDays(-12).AddHours(7), 5_100_000_000_000, 0, 5_100_000_000_000, 0, null, 0, 0);
+            ArchiveScan scrub = new ArchiveScan(ArchiveScan.Scrub, ArchiveScan.Finished, now.AddDays(-12), now.AddDays(-12).AddHours(7), 5_100_000_000_000, 0, 5_100_000_000_000, 0, 0, null, 0, 0);
             if (this._replacement is not (string disk, DateTimeOffset start))
                 return new Archive("music", "9001", "DEGRADED", [new ArchiveGroup("raidz1-0", "raidz", "DEGRADED", [first, second, s_gone])], scrub, null, 0, 6_900_000_000_000, 12 * Terabyte);
 
@@ -144,11 +144,11 @@ public static class StorageStandIns
             double done = Math.Min((now - start) / s_duration, 1);
             if (done >= 1)
             {
-                ArchiveScan finished = new ArchiveScan(ArchiveScan.Resilver, ArchiveScan.Finished, start, start + s_duration, 3_400_000_000_000, 0, 3_400_000_000_000, 0, start, 3_400_000_000_000, 0);
+                ArchiveScan finished = new ArchiveScan(ArchiveScan.Resilver, ArchiveScan.Finished, start, start + s_duration, 3_400_000_000_000, 0, 3_400_000_000_000, 0, 0, start, 3_400_000_000_000, 0);
                 return new Archive("music", "9001", Archive.Online, [new ArchiveGroup("raidz1-0", "raidz", Archive.Online, [first, second, added])], finished, null, 0, 6_900_000_000_000, 12 * Terabyte);
             }
             long issued = (long)(3_400_000_000_000 * done);
-            ArchiveScan resilver = new ArchiveScan(ArchiveScan.Resilver, ArchiveScan.Scanning, start, null, 3_400_000_000_000, 0, issued, 0, start, issued, 0);
+            ArchiveScan resilver = new ArchiveScan(ArchiveScan.Resilver, ArchiveScan.Scanning, start, null, 3_400_000_000_000, 0, issued, 0, 0, start, issued, 0);
             return new Archive("music", "9001", "DEGRADED", [new ArchiveGroup("raidz1-0", "raidz", "DEGRADED", [first, second, s_gone with { Replacing = true }, added with { Replacing = true }])], resilver, null, 0, 6_900_000_000_000, 12 * Terabyte);
         }
 
@@ -160,13 +160,13 @@ public static class StorageStandIns
         {
             DateTimeOffset now = DateTimeOffset.UtcNow;
             List<ArchiveMember> members = [Online("ata-ST2000VN004-2E4164_Z52A1", "5011", 2), Online("ata-ST2000VN004-2E4164_Z52A2", "5012", 2)];
-            ArchiveScan scan = new ArchiveScan(ArchiveScan.Scrub, ArchiveScan.Finished, now.AddDays(-20), now.AddDays(-20).AddHours(3), 1_240_000_000_000, 0, 1_240_000_000_000, 0, null, 0, 0);
+            ArchiveScan scan = new ArchiveScan(ArchiveScan.Scrub, ArchiveScan.Finished, now.AddDays(-20), now.AddDays(-20).AddHours(3), 1_240_000_000_000, 0, 1_240_000_000_000, 0, 0, null, 0, 0);
             if (this._additions.TryGetValue("vault", out (string Disk, DateTimeOffset Start) addition))
             {
                 double done = Math.Min((now - addition.Start) / s_duration, 1);
                 long issued = (long)(1_240_000_000_000 * done);
                 members.Add(Online(addition.Disk["/dev/disk/by-id/".Length..], "5013", 4));
-                scan = new ArchiveScan(ArchiveScan.Resilver, done >= 1 ? ArchiveScan.Finished : ArchiveScan.Scanning, addition.Start, done >= 1 ? addition.Start + s_duration : null, 1_240_000_000_000, 0, issued, 0, addition.Start, issued, 0);
+                scan = new ArchiveScan(ArchiveScan.Resilver, done >= 1 ? ArchiveScan.Finished : ArchiveScan.Scanning, addition.Start, done >= 1 ? addition.Start + s_duration : null, 1_240_000_000_000, 0, issued, 0, 0, addition.Start, issued, 0);
             }
             return new Archive("vault", "9002", Archive.Online, [new ArchiveGroup("mirror-0", "mirror", Archive.Online, members)], scan, null, 0, 1_240_000_000_000, 2 * Terabyte);
         }

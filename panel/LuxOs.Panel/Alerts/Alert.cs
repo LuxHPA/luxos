@@ -74,6 +74,11 @@ public enum AlertCode
     ScrubErrors,
 
     /// <summary>
+    /// A scrub repaired data a disk returned wrong: the archive, the amount repaired
+    /// </summary>
+    ScrubRepaired,
+
+    /// <summary>
     /// A backup completed: the destination
     /// </summary>
     BackupSucceeded,
