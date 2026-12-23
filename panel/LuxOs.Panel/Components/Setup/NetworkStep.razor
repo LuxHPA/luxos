@@ -32,8 +32,8 @@ else
                 }
                 <KeyValue Key="@L["setup.network.address"]" Mono>@string.Join(" · ", entry.Addresses)</KeyValue>
                 <KeyValue Key="@L["setup.network.addressing"]">@L["setup.network.addressings." + entry.Addressing.ToString()!.ToLowerInvariant()]</KeyValue>
-                <KeyValue Key="@L["setup.network.gateway"]" Mono>@(entry.Gateway?.ToString() ?? "—")</KeyValue>
-                <KeyValue Key="@L["setup.network.dns"]" Mono>@(entry.Dns.Count > 0 ? string.Join(" · ", entry.Dns) : "—")</KeyValue>
+                <KeyValue Key="@L["setup.network.gateway"]" Mono="@(entry.Gateway is not null)">@(entry.Gateway?.ToString() ?? "—")</KeyValue>
+                <KeyValue Key="@L["setup.network.dns"]" Mono="@(entry.Dns.Count > 0)">@(entry.Dns.Count > 0 ? string.Join(" · ", entry.Dns) : "—")</KeyValue>
             }
         </dl>
     }

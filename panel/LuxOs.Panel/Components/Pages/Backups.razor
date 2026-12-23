@@ -24,7 +24,7 @@
         <dl class="data-rows">
             <KeyValue Key="@L["backup.lastRun"]">@(Service.Settings.LastRun is DateTimeOffset last ? Quantities.Time(last) : "—")</KeyValue>
             <KeyValue Key="@L["backup.nextRun"]">@(Service.Settings.Destination is null ? "—" : Quantities.Time(Service.NextRun))</KeyValue>
-            <KeyValue Key="@L["backup.destination"]" Mono>@(Service.Settings.Destination?.ToString() ?? "—")</KeyValue>
+            <KeyValue Key="@L["backup.destination"]" Mono="@(Service.Settings.Destination is not null)">@(Service.Settings.Destination?.ToString() ?? "—")</KeyValue>
         </dl>
         @if (Service.Settings.LastError is string lastError && !Service.Running)
         {

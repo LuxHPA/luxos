@@ -290,7 +290,7 @@ else
     {
         <dl class="data-rows">
             <KeyValue Key="@L["storage.failedDisk"]">@MemberTitle(replaced)</KeyValue>
-            <KeyValue Key="@L["storage.serial"]" Mono>@(replaced.Description?.Serial ?? "—")</KeyValue>
+            <KeyValue Key="@L["storage.serial"]" Mono="@(replaced.Description?.Serial is not null)">@(replaced.Description?.Serial ?? "—")</KeyValue>
             <KeyValue Key="@L["storage.size"]">@(replaced.Description is DiskDescription described ? Quantities.Bytes(described.SizeBytes) : replaced.Member.SizeBytes is long size ? Quantities.Bytes(size) : "—")</KeyValue>
         </dl>
         @if (Replacements(replacedArchive, replaced) is { Count: > 0 } choices)

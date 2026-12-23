@@ -25,7 +25,7 @@
         else
         {
             <dl class="data-rows">
-                <KeyValue Key="@L["remote.publicAddress"]" Mono>@(status.PublicAddress?.ToString() ?? "—")</KeyValue>
+                <KeyValue Key="@L["remote.publicAddress"]" Mono="@(status.PublicAddress is not null)">@(status.PublicAddress?.ToString() ?? "—")</KeyValue>
                 <KeyValue Key="@L["remote.resolves"]">
                     @if (Remote.Settings.Domain is null)
                     {
