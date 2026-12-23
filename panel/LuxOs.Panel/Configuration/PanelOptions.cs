@@ -75,7 +75,7 @@ public sealed class PanelOptions
     /// <summary>
     /// The seconds between two readings of the statistics
     /// </summary>
-    public int StatsIntervalSeconds { get; set; } = 3;
+    public int StatsIntervalSeconds { get; set; } = 1;
 
     #endregion
 }

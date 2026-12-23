@@ -9,6 +9,15 @@ namespace LuxOs.Panel.Catalog;
 /// </summary>
 public sealed class ServiceCatalog
 {
+    #region Static properties
+
+    /// <summary>
+    /// The services in the order the pages show them, after Lux OS
+    /// </summary>
+    public static IReadOnlyList<ServiceId> Shown { get; } = [ServiceId.Panel, ServiceId.LuxDsp, ServiceId.LuxPlayer, ServiceId.Lms, ServiceId.Roon, ServiceId.Caddy];
+
+    #endregion
+
     #region Constructor
 
     /// <summary>

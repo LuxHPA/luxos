@@ -90,9 +90,6 @@
   <data name="status.disks.data" xml:space="preserve">
     <value>System data</value>
   </data>
-  <data name="status.disks.music" xml:space="preserve">
-    <value>Music</value>
-  </data>
   <data name="services.version" xml:space="preserve">
     <value>Version</value>
   </data>
@@ -487,10 +484,10 @@
     <value>Mirror</value>
   </data>
   <data name="setup.music.modes.raidz1" xml:space="preserve">
-    <value>Single parity (RAIDZ1)</value>
+    <value>Single parity</value>
   </data>
   <data name="setup.music.modes.raidz2" xml:space="preserve">
-    <value>Double parity (RAIDZ2)</value>
+    <value>Double parity</value>
   </data>
   <data name="setup.music.capacity" xml:space="preserve">
     <value>Capacity</value>
@@ -1118,5 +1115,50 @@
   </data>
   <data name="services.slots" xml:space="preserve">
     <value>Slots</value>
+  </data>
+  <data name="titles.music" xml:space="preserve">
+    <value>Music</value>
+  </data>
+  <data name="status.overview" xml:space="preserve">
+    <value>Overview</value>
+  </data>
+  <data name="status.state" xml:space="preserve">
+    <value>State</value>
+  </data>
+  <data name="status.update" xml:space="preserve">
+    <value>Update</value>
+  </data>
+  <data name="status.updateAvailable" xml:space="preserve">
+    <value>{0} available</value>
+  </data>
+  <data name="status.disksGood" xml:space="preserve">
+    <value>All good</value>
+  </data>
+  <data name="status.disksFaulty" xml:space="preserve">
+    <value>{0} to check</value>
+  </data>
+  <data name="backup.kept" xml:space="preserve">
+    <value>Kept</value>
+  </data>
+  <data name="storage.titles.archive" xml:space="preserve">
+    <value>Archive {0}</value>
+  </data>
+  <data name="storage.titles.volume" xml:space="preserve">
+    <value>Storage {0}</value>
+  </data>
+  <data name="storage.titles.share" xml:space="preserve">
+    <value>Share {0}</value>
+  </data>
+  <data name="storage.survives.none" xml:space="preserve">
+    <value>no protection</value>
+  </data>
+  <data name="storage.survives.one" xml:space="preserve">
+    <value>survives 1 failed disk</value>
+  </data>
+  <data name="storage.survives.many" xml:space="preserve">
+    <value>survives {0} failed disks</value>
+  </data>
+  <data name="storage.wearOf" xml:space="preserve">
+    <value>wear {0}</value>
   </data>
 </root>

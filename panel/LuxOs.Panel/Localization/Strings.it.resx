@@ -90,9 +90,6 @@
   <data name="status.disks.data" xml:space="preserve">
     <value>Dati di sistema</value>
   </data>
-  <data name="status.disks.music" xml:space="preserve">
-    <value>Musica</value>
-  </data>
   <data name="services.version" xml:space="preserve">
     <value>Versione</value>
   </data>
@@ -487,10 +484,10 @@
     <value>Mirror</value>
   </data>
   <data name="setup.music.modes.raidz1" xml:space="preserve">
-    <value>Parità singola (RAIDZ1)</value>
+    <value>Parità singola</value>
   </data>
   <data name="setup.music.modes.raidz2" xml:space="preserve">
-    <value>Parità doppia (RAIDZ2)</value>
+    <value>Parità doppia</value>
   </data>
   <data name="setup.music.capacity" xml:space="preserve">
     <value>Capacità</value>
@@ -730,7 +727,7 @@
     <value>Spazio</value>
   </data>
   <data name="storage.spaceOf" xml:space="preserve">
-    <value>{0} di {1}</value>
+    <value>{0} su {1}</value>
   </data>
   <data name="storage.lastCheck" xml:space="preserve">
     <value>Ultimo controllo</value>
@@ -1118,5 +1115,50 @@
   </data>
   <data name="services.slots" xml:space="preserve">
     <value>Slot</value>
+  </data>
+  <data name="titles.music" xml:space="preserve">
+    <value>Musica</value>
+  </data>
+  <data name="status.overview" xml:space="preserve">
+    <value>Panoramica</value>
+  </data>
+  <data name="status.state" xml:space="preserve">
+    <value>Stato</value>
+  </data>
+  <data name="status.update" xml:space="preserve">
+    <value>Aggiornamento</value>
+  </data>
+  <data name="status.updateAvailable" xml:space="preserve">
+    <value>{0} disponibile</value>
+  </data>
+  <data name="status.disksGood" xml:space="preserve">
+    <value>Tutti buoni</value>
+  </data>
+  <data name="status.disksFaulty" xml:space="preserve">
+    <value>{0} da controllare</value>
+  </data>
+  <data name="backup.kept" xml:space="preserve">
+    <value>Conservati</value>
+  </data>
+  <data name="storage.titles.archive" xml:space="preserve">
+    <value>Archivio {0}</value>
+  </data>
+  <data name="storage.titles.volume" xml:space="preserve">
+    <value>Storage {0}</value>
+  </data>
+  <data name="storage.titles.share" xml:space="preserve">
+    <value>Condivisione {0}</value>
+  </data>
+  <data name="storage.survives.none" xml:space="preserve">
+    <value>nessuna protezione</value>
+  </data>
+  <data name="storage.survives.one" xml:space="preserve">
+    <value>resiste a 1 disco guasto</value>
+  </data>
+  <data name="storage.survives.many" xml:space="preserve">
+    <value>resiste a {0} dischi guasti</value>
+  </data>
+  <data name="storage.wearOf" xml:space="preserve">
+    <value>usura {0}</value>
   </data>
 </root>

@@ -57,12 +57,12 @@
             </div>
         }
     </section>
-    @foreach (ServiceId id in s_order)
+    @foreach (ServiceId id in ServiceCatalog.Shown)
     {
         ServiceStatus status = Board[id];
         CatalogEntry entry = status.Entry;
-        (SemanticVersion? available, string? error) = Available(id);
-        bool update = available is SemanticVersion target && Behind(status, target);
+        (SemanticVersion? available, string? error) = ServiceUpdates.Available(Check.Result, entry);
+        SemanticVersion? update = ServiceUpdates.Update(Check.Result, status);
         bool install = status.State == ServiceState.NotInstalled;
         bool uninstall = status.Installed && entry.Removable;
         <section @key="id" class="card widget" aria-labelledby="@($"service-{id}")">
@@ -74,17 +74,17 @@
                 <KeyValue Key="@L["services.version"]">@(status.Version ?? "—")</KeyValue>
                 <KeyValue Key="@L["services.available"]">@AvailableText(available, error)</KeyValue>
             </dl>
-            @if (update || install || uninstall)
+            @if (update is not null || install || uninstall)
             {
                 bool running = Operations.Running?.Service == id;
                 <div class="actions widget-actions">
-                    @if (update)
+                    @if (update is SemanticVersion version)
                     {
                         <LuxButton Appearance="LuxButtonAppearance.Primary"
                                    Disabled="@Busy"
                                    Loading="@(running && Operations.Running?.Kind == OperationKind.Update)"
                                    LoadingLabel="@L["updates.updating"]"
-                                   OnClick="@(() => AskUpdateAsync(id, available!.Value))">@L["updates.update"]</LuxButton>
+                                   OnClick="@(() => AskUpdateAsync(id, version))">@L["updates.update"]</LuxButton>
                     }
                     @if (install)
                     {
@@ -153,15 +153,6 @@
                Confirmed="RestartAsync" />
 
 @code {
-    #region Static fields
-
-    /// <summary>
-    /// The services after Lux OS, in the order shown
-    /// </summary>
-    private static readonly ServiceId[] s_order = [ServiceId.Panel, ServiceId.LuxDsp, ServiceId.LuxPlayer, ServiceId.Lms, ServiceId.Roon, ServiceId.Caddy];
-
-    #endregion
-
     #region Fields
 
     /// <summary>
@@ -248,36 +239,6 @@
     #endregion
 
     #region Private methods
-
-    /// <summary>
-    /// The version a service can move to, with the reason it is not known when its source did not answer: for LuxDSP
-    /// and LuxPlayer their latest release, for a service in an image its latest release tag, none for Roon Server,
-    /// which updates itself
-    /// </summary>
-    /// <param name="id">The service</param>
-    /// <returns>The version and the reason</returns>
-    private (SemanticVersion? Version, string? Error) Available(ServiceId id)
-    {
-        if (this.Check.Result is not UpdateResult result)
-            return (null, null);
-        return this.Catalog[id].Update switch
-        {
-            UpdatePolicy.Lux => (result.Lux.Value?.VersionOf(id), result.Lux.Error),
-            UpdatePolicy.Image when result.Images.GetValueOrDefault(id) is Available<SemanticVersion?> image => (image.Value, image.Error),
-            _ => (null, null),
-        };
-    }
-
-    /// <summary>
-    /// Whether a service runs a version older than <paramref name="latest"/>; the panel updates itself only from its
-    /// container
-    /// </summary>
-    /// <param name="status">The service</param>
-    /// <param name="latest">The version available</param>
-    /// <returns>Whether the service can be updated</returns>
-    private static bool Behind(ServiceStatus status, SemanticVersion latest) =>
-        (status.Entry.Id != ServiceId.Panel || status.ContainerId is not null)
-        && SemanticVersion.TryParse(status.Version, out SemanticVersion installed) && installed < latest;
 
     /// <summary>
     /// The version available as the card shows it: the version, the source out of reach, or a dash

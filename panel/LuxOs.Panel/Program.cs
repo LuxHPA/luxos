@@ -115,6 +115,7 @@ builder.Services.AddSingleton<UpdateCheck>();
 builder.Services.AddSingleton(services => ActivatorUtilities.CreateInstance<SystemUpdate>(services, clients.Web));
 builder.Services.AddSingleton<AlertBoard>();
 builder.Services.AddSingleton<DiskSpaces>();
+builder.Services.AddSingleton<MusicSpaces>();
 if (OperatingSystem.IsLinux())
     builder.Services.AddSingleton<IHostMetrics, ProcHostMetrics>();
 else
