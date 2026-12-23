@@ -144,7 +144,7 @@ public sealed class ServiceBoard
             "restarting" or "created" => ServiceState.Starting,
             _ => ServiceState.Stopped,
         };
-        return new ServiceStatus(entry, state, ContainerServices.TagOf(container.Image), container.ID);
+        return new ServiceStatus(entry, state, entry.Container!.VersionOf(ContainerServices.TagOf(container.Image)), container.ID);
     }
 
     /// <summary>

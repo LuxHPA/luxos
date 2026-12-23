@@ -26,6 +26,25 @@ public sealed class RoonBlueprint(PanelOptions options) : ContainerBlueprint(opt
 
     #endregion
 
+    #region Public methods
+
+    /// <summary>
+    /// The version of Roon Server the container downloaded into its data, as its <c>VERSION</c> file names it on its
+    /// second line, as <c>2.0 (build 1490) production</c>, without the channel
+    /// </summary>
+    /// <param name="tag">The tag of the image, which tells no version</param>
+    /// <returns>The version, none before Roon Server is downloaded</returns>
+    public override string? VersionOf(string tag)
+    {
+        string file = Path.Combine(this.DataFolder, "app", "RoonServer", "VERSION");
+        if (!File.Exists(file) || File.ReadLines(file).Skip(1).FirstOrDefault()?.Trim() is not { Length: > 0 } line)
+            return null;
+        int build = line.IndexOf(')', StringComparison.Ordinal);
+        return build < 0 ? line : line[..(build + 1)];
+    }
+
+    #endregion
+
     #region Properties
 
     /// <inheritdoc />

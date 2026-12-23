@@ -7,7 +7,7 @@ namespace LuxOs.Panel.Operations;
 /// </summary>
 /// <param name="Entry">The service</param>
 /// <param name="State">Its state</param>
-/// <param name="Version">The version it runs, or the tag of its image when the tag is no version; <see langword="null"/> when not installed</param>
+/// <param name="Version">The version it runs; <see langword="null"/> when not installed or not known</param>
 /// <param name="ContainerId">The id of its container, for a service in a container</param>
 public sealed record ServiceStatus(CatalogEntry Entry, ServiceState State, string? Version, string? ContainerId)
 {
