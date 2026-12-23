@@ -151,7 +151,9 @@ public sealed class HostMusicStorage : IMusicStorage
                 }
                 catch (HostCommandException failure)
                 {
-                    error = failure.Error;
+                    // An older dialect the server does not speak says nothing of why a newer one was refused
+                    if (error is null || !failure.Error.Contains("error(95)", StringComparison.Ordinal))
+                        error = failure.Error;
                 }
                 catch (OperationCanceledException) when (!cancellation.IsCancellationRequested)
                 {
