@@ -1,0 +1,115 @@
+#!/bin/bash
+# The support SSH access of Lux OS, shared by the console menu and the control panel.
+#
+#   luxos-ssh enable [--password-stdin] [--authorized-key KEY]...
+#       Sets the credentials of the support user and turns SSH on, also at every boot, until it is disabled.
+#       The password is read from the first line of standard input. Every enable replaces the previous credentials.
+#   luxos-ssh disable
+#       Turns SSH off, closes the open sessions and forgets the credentials.
+#   luxos-ssh status
+#       Prints state, active, user, port and the LAN prefixes allowed to connect, one key=value per line.
+#
+# lux-sshd.service keeps port 22 reachable from the LAN only, through luxos-lan-firewall.
+#
+# Exit codes: 0 done, 1 failed, 2 wrong usage, 3 credentials refused (no credentials, password shorter than 8
+# characters or with control characters, malformed key).
+set -euo pipefail
+
+readonly STATE=/var/lib/lux/ssh
+readonly SUPPORT_USER=lux
+readonly PORT=22
+readonly SERVICE=lux-sshd.service
+readonly MIN_PASSWORD=8
+
+usage() {
+    echo "usage: luxos-ssh enable [--password-stdin] [--authorized-key KEY]... | disable | status" >&2
+    exit 2
+}
+
+refuse() {
+    echo "luxos-ssh: $1" >&2
+    exit 3
+}
+
+fail() {
+    echo "luxos-ssh: $1" >&2
+    exit 1
+}
+
+host_keys() {
+    [[ -f $STATE/ssh_host_ed25519_key ]] || ssh-keygen -q -t ed25519 -N '' -C '' -f "$STATE/ssh_host_ed25519_key"
+    [[ -f $STATE/ssh_host_rsa_key ]] || ssh-keygen -q -t rsa -b 3072 -N '' -C '' -f "$STATE/ssh_host_rsa_key"
+}
+
+enable() {
+    local read_password=0 password='' keys=() key
+    while (($#)); do
+        case $1 in
+        --password-stdin) read_password=1 ;;
+        --authorized-key)
+            (($# >= 2)) || usage
+            keys+=("$2")
+            shift
+            ;;
+        *) usage ;;
+        esac
+        shift
+    done
+    if ((read_password)); then
+        IFS= read -r password || true
+        ((${#password} >= MIN_PASSWORD)) || refuse "the password needs at least $MIN_PASSWORD characters"
+        [[ $password != *[[:cntrl:]]* ]] || refuse "the password contains control characters"
+    fi
+    [[ -n $password || ${#keys[@]} -gt 0 ]] || refuse "no password and no key"
+    for key in "${keys[@]}"; do
+        printf '%s\n' "$key" | ssh-keygen -l -f - >/dev/null 2>&1 || refuse "not a public key: ${key:0:40}"
+    done
+
+    install -d -m 0755 "$STATE"
+    host_keys
+    umask 077
+    if [[ -n $password ]]; then
+        printf '%s:%s\n' "$SUPPORT_USER" "$(printf '%s\n' "$password" | openssl passwd -6 -stdin)" >"$STATE/password.new"
+        mv -f "$STATE/password.new" "$STATE/password"
+    else
+        rm -f "$STATE/password"
+    fi
+    if ((${#keys[@]})); then
+        printf '%s\n' "${keys[@]}" >"$STATE/authorized_keys.new"
+        chmod 0644 "$STATE/authorized_keys.new"
+        mv -f "$STATE/authorized_keys.new" "$STATE/authorized_keys"
+    else
+        rm -f "$STATE/authorized_keys"
+    fi
+    install -d -m 0700 -o "$SUPPORT_USER" -g "$SUPPORT_USER" "$STATE/home"
+    touch "$STATE/enabled"
+    systemctl start "$SERVICE" || fail "$SERVICE did not start"
+    systemctl -q is-active "$SERVICE" || fail "$SERVICE is not active"
+}
+
+disable() {
+    rm -f "$STATE/enabled" "$STATE/password" "$STATE/authorized_keys"
+    systemctl stop "$SERVICE" || fail "$SERVICE did not stop"
+}
+
+status() {
+    local state=disabled active=no
+    [[ -e $STATE/enabled ]] && state=enabled
+    systemctl -q is-active "$SERVICE" && active=yes
+    echo "state=$state"
+    echo "active=$active"
+    echo "user=$SUPPORT_USER"
+    echo "port=$PORT"
+    echo "lan=$(/usr/sbin/luxos-lan-firewall prefixes | paste -sd ' ')"
+}
+
+((EUID == 0)) || fail "needs root"
+(($# >= 1)) || usage
+command=$1
+shift
+case $command in
+enable) enable "$@" ;;
+disable) (($# == 0)) || usage; disable ;;
+status) (($# == 0)) || usage; status ;;
+*) usage ;;
+esac

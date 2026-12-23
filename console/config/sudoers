@@ -1,0 +1,2 @@
+# The support user administers the appliance.
+lux ALL=(ALL:ALL) NOPASSWD: ALL

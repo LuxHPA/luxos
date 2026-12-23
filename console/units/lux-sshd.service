@@ -1,0 +1,22 @@
+[Unit]
+Description=Lux support SSH server
+ConditionPathExists=/var/lib/lux/ssh/enabled
+RequiresMountsFor=/var/lib/lux
+Requires=lux-lan-firewall.service
+After=network.target lux-storage.service lux-lan-firewall.service
+
+[Service]
+Type=notify
+ExecStartPre=/usr/sbin/luxos-lan-firewall guard 22
+ExecStartPre=/usr/sbin/sshd -t
+ExecStart=/usr/sbin/sshd -D
+ExecReload=/usr/sbin/sshd -t
+ExecReload=/bin/kill -HUP $MAINPID
+ExecStopPost=/usr/sbin/luxos-lan-firewall unguard 22
+Restart=on-failure
+RestartPreventExitStatus=255
+RuntimeDirectory=sshd
+RuntimeDirectoryMode=0755
+
+[Install]
+WantedBy=multi-user.target

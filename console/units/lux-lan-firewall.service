@@ -1,0 +1,17 @@
+[Unit]
+Description=Lux LAN-only access to the control panel
+# Closed until the network is up: the chain starts with loopback only and NetworkManager adds the LAN prefixes.
+# nftables.service flushes the whole rule set when it loads, so the chain comes after it.
+DefaultDependencies=no
+After=local-fs.target nftables.service
+Before=network-pre.target docker.service lux-sshd.service
+Wants=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/luxos-lan-firewall refresh
+ExecStart=/usr/sbin/luxos-lan-firewall guard 80
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,21 @@
+[Unit]
+Description=Lux console recovery menu
+After=systemd-user-sessions.service plymouth-quit-wait.service lux-storage.service
+Conflicts=getty@tty2.service
+Before=getty.target
+
+[Service]
+ExecStart=/usr/bin/lux-console menu
+StandardInput=tty
+StandardOutput=tty
+StandardError=journal
+TTYPath=/dev/tty2
+TTYReset=yes
+TTYVHangup=yes
+Restart=always
+RestartSec=1
+RuntimeDirectory=lux-console
+RuntimeDirectoryMode=0700
+
+[Install]
+WantedBy=multi-user.target

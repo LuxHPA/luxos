@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Lux
+Description=The mark of Lux on the dark background, with the loading thread
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/lux
+ScriptFile=/usr/share/plymouth/themes/lux/lux.script

@@ -1,0 +1,37 @@
+# The mark in the middle of the screen and the loading thread under it. The images are drawn for a screen 1080
+# lines high and scaled to the screen.
+
+# surface.bg, #090a0c: each channel in the middle of its level, which Plymouth truncates
+red = 9.5 / 255;
+green = 10.5 / 255;
+blue = 12.5 / 255;
+Window.SetBackgroundTopColor(red, green, blue);
+Window.SetBackgroundBottomColor(red, green, blue);
+
+scale = Window.GetHeight() / 1080;
+
+mark.image = Image("mark.png");
+mark.image = mark.image.Scale(mark.image.GetWidth() * scale, mark.image.GetHeight() * scale);
+mark.sprite = Sprite(mark.image);
+mark.x = Window.GetX() + (Window.GetWidth() - mark.image.GetWidth()) / 2;
+mark.y = Window.GetY() + (Window.GetHeight() - mark.image.GetHeight()) / 2 - 40 * scale;
+mark.sprite.SetPosition(mark.x, mark.y, 0);
+
+frames = 70;
+for (i = 0; i < frames; i++)
+{
+    image = Image("thread-" + i + ".png");
+    thread[i] = image.Scale(image.GetWidth() * scale, image.GetHeight() * scale);
+}
+thread.sprite = Sprite(thread[0]);
+thread.sprite.SetPosition(Window.GetX() + (Window.GetWidth() - thread[0].GetWidth()) / 2,
+                          mark.y + mark.image.GetHeight() + 24 * scale, 1);
+
+# The refresh runs 50 times a second: 70 frames make the cycle of 1.4 seconds
+tick = 0;
+fun refresh()
+{
+    tick = (tick + 1) % frames;
+    thread.sprite.SetImage(thread[tick]);
+}
+Plymouth.SetRefreshFunction(refresh);

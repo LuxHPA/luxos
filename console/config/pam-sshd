@@ -1,0 +1,8 @@
+# The password of the support access is the one set by luxos-ssh, not an account password.
+auth     required  pam_pwdfile.so pwdfile=/var/lib/lux/ssh/password
+account  required  pam_nologin.so
+account  required  pam_permit.so
+password required  pam_deny.so
+session  required  pam_loginuid.so
+session  required  pam_limits.so
+@include common-session

@@ -1,0 +1,13 @@
+# The support access: only the lux user, with the password or the keys set by luxos-ssh.
+HostKey /var/lib/lux/ssh/ssh_host_ed25519_key
+HostKey /var/lib/lux/ssh/ssh_host_rsa_key
+Port 22
+PermitRootLogin no
+AllowUsers lux
+UsePAM yes
+PasswordAuthentication yes
+KbdInteractiveAuthentication no
+PubkeyAuthentication yes
+AuthorizedKeysFile /var/lib/lux/ssh/authorized_keys
+X11Forwarding no
+PrintMotd no

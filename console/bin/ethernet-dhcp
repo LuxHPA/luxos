@@ -1,0 +1,36 @@
+#!/bin/bash
+# Sets the Ethernet connections to take their addresses automatically: DHCP for IPv4, router advertisements and
+# DHCPv6 for IPv6. Creates a connection for each Ethernet interface that has none, and activates them.
+set -euo pipefail
+
+mapfile -t devices < <(nmcli -g DEVICE,TYPE device | awk -F: '$2 == "ethernet" { print $1 }')
+mapfile -t connections < <(nmcli -g UUID,TYPE connection show | awk -F: '$2 == "802-3-ethernet" { print $1 }')
+
+for uuid in "${connections[@]}"; do
+    nmcli connection modify "$uuid" \
+        connection.autoconnect yes \
+        ipv4.method auto ipv4.addresses '' ipv4.gateway '' ipv4.dns '' ipv4.routes '' ipv4.ignore-auto-dns no \
+        ipv6.method auto ipv6.addresses '' ipv6.gateway '' ipv6.dns '' ipv6.routes '' ipv6.ignore-auto-dns no
+done
+
+for device in "${devices[@]}"; do
+    bound=0
+    for uuid in "${connections[@]}"; do
+        interface=$(nmcli -g connection.interface-name connection show "$uuid")
+        [[ -z $interface || $interface == "$device" ]] && bound=1
+    done
+    if ((!bound)); then
+        nmcli connection add type ethernet ifname "$device" con-name "Ethernet $device" \
+            connection.autoconnect yes ipv4.method auto ipv6.method auto >/dev/null
+    fi
+done
+
+# Activation waits for an address; a cable that is not connected activates as soon as it is
+for device in "${devices[@]}"; do
+    active=$(nmcli -g GENERAL.CON-UUID device show "$device" 2>/dev/null || true)
+    if [[ -n $active ]]; then
+        nmcli --wait 20 connection up "$active" ifname "$device" >/dev/null 2>&1 || true
+    else
+        nmcli --wait 20 device connect "$device" >/dev/null 2>&1 || true
+    fi
+done

@@ -1,0 +1,83 @@
+#!/bin/bash
+# Keeps TCP ports of Lux OS reachable from the LAN only: loopback and the prefixes reachable without a router on the
+# Ethernet and Wi-Fi interfaces. One chain, LUX-LAN, holds the allowed sources for IPv4 and IPv6; every guarded port
+# jumps to it from INPUT, which sees the services on the host network.
+#
+#   luxos-lan-firewall refresh
+#       Rewrites the allowed sources from the current routes, in one transaction per family.
+#   luxos-lan-firewall guard PORT
+#       Sends PORT through the chain; the chain is created first, with the current prefixes.
+#   luxos-lan-firewall unguard PORT
+#       Takes PORT out of the chain.
+#   luxos-lan-firewall prefixes
+#       Prints the allowed prefixes, one per line.
+#
+# Exit codes: 0 done, 1 failed, 2 wrong usage.
+set -euo pipefail
+
+readonly CHAIN=LUX-LAN
+
+usage() {
+    echo "usage: luxos-lan-firewall refresh | guard PORT | unguard PORT | prefixes" >&2
+    exit 2
+}
+
+# The prefixes reachable without a router on the LAN interfaces: Ethernet and Wi-Fi, not containers or bridges.
+lan_prefixes() {
+    ip -o "-$1" route show table main 2>/dev/null |
+        awk '$1 != "default" && $0 !~ / via / {
+                 dev = ""
+                 for (i = 2; i < NF; i++) if ($i == "dev") dev = $(i + 1)
+                 if (dev !~ /^(lo|docker|br-|veth|virbr|vnet|tun|tap|wg)/) print $1
+             }' |
+        sort -u
+}
+
+refresh() {
+    local family tool prefix
+    for family in 4 6; do
+        tool=iptables
+        [[ $family == 6 ]] && tool=ip6tables
+        # Declaring the chain in a restore flushes it: the new list replaces the old one in one transaction
+        {
+            echo "*filter"
+            echo ":$CHAIN - [0:0]"
+            echo "-A $CHAIN -i lo -j RETURN"
+            for prefix in $(lan_prefixes "$family"); do
+                echo "-A $CHAIN -s $prefix -j RETURN"
+            done
+            echo "-A $CHAIN -j DROP"
+            echo "COMMIT"
+        } | "$tool-restore" -w --noflush
+    done
+}
+
+guard() {
+    local tool
+    for tool in iptables ip6tables; do
+        "$tool" -w -n -L "$CHAIN" >/dev/null 2>&1 || refresh
+        "$tool" -w -C INPUT -p tcp --dport "$1" -j "$CHAIN" 2>/dev/null ||
+            "$tool" -w -I INPUT -p tcp --dport "$1" -j "$CHAIN"
+    done
+}
+
+unguard() {
+    local tool
+    for tool in iptables ip6tables; do
+        while "$tool" -w -D INPUT -p tcp --dport "$1" -j "$CHAIN" 2>/dev/null; do :; done
+    done
+}
+
+port() {
+    [[ $1 =~ ^[0-9]+$ ]] && (($1 >= 1 && $1 <= 65535)) || usage
+}
+
+((EUID == 0)) || { echo "luxos-lan-firewall: needs root" >&2; exit 1; }
+(($# >= 1)) || usage
+case $1 in
+refresh) (($# == 1)) || usage; refresh ;;
+guard) (($# == 2)) || usage; port "$2"; guard "$2" ;;
+unguard) (($# == 2)) || usage; port "$2"; unguard "$2" ;;
+prefixes) (($# == 1)) || usage; { lan_prefixes 4; lan_prefixes 6; } ;;
+*) usage ;;
+esac
