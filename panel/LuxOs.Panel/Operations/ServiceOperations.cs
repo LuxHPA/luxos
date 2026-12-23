@@ -3,6 +3,7 @@ using LuxOs.Panel.Catalog;
 using LuxOs.Panel.Containers;
 using LuxOs.Panel.Player;
 using LuxOs.Panel.Releases;
+using LuxOs.Panel.Setup;
 
 namespace LuxOs.Panel.Operations;
 
@@ -65,6 +66,11 @@ public sealed class ServiceOperations
     private readonly LuxDspClient _luxDsp;
 
     /// <summary>
+    /// The configuration of the appliance, which names its media server
+    /// </summary>
+    private readonly ApplianceStore _appliance;
+
+    /// <summary>
     /// Stops the operations when the panel stops
     /// </summary>
     private readonly CancellationToken _stopping;
@@ -91,6 +97,7 @@ public sealed class ServiceOperations
     /// <param name="panel">The update of the panel by itself</param>
     /// <param name="alerts">The alerts</param>
     /// <param name="luxDsp">The API of LuxDSP</param>
+    /// <param name="appliance">The configuration of the appliance</param>
     /// <param name="lifetime">The life of the panel</param>
     public ServiceOperations(
         ServiceCatalog catalog,
@@ -103,6 +110,7 @@ public sealed class ServiceOperations
         PanelUpdate panel,
         AlertBoard alerts,
         LuxDspClient luxDsp,
+        ApplianceStore appliance,
         IHostApplicationLifetime lifetime)
     {
         this._catalog = catalog;
@@ -115,6 +123,7 @@ public sealed class ServiceOperations
         this._panel = panel;
         this._alerts = alerts;
         this._luxDsp = luxDsp;
+        this._appliance = appliance;
         this._stopping = lifetime.ApplicationStopping;
     }
 
@@ -150,6 +159,8 @@ public sealed class ServiceOperations
             string tag = blueprint.FixedTag ?? (await this.LatestTagAsync(blueprint.Repository, cancellation)).ToString();
             await this._containers.InstallAsync(id, blueprint, tag, cancellation);
         }
+        if (entry.MediaServer)
+            await this._appliance.UpdateAsync(settings => settings with { MediaServer = id });
 
         if (link)
         {
@@ -177,6 +188,8 @@ public sealed class ServiceOperations
             await this._player.UninstallAsync();
         else
             await this._containers.UninstallAsync(entry.Container!, deleteData, cancellation);
+        if (entry.MediaServer && this._appliance.Current.MediaServer == id)
+            await this._appliance.UpdateAsync(settings => settings with { MediaServer = null });
     });
 
     /// <summary>
