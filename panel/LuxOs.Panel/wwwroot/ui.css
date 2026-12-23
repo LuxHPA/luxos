@@ -77,6 +77,9 @@ code { font: var(--lux-type-mono); overflow-wrap: anywhere; }
 /* A name written in a field in the header of a card. */
 .card-header .title-input .field-control input { font: var(--lux-type-body-strong); }
 .card-actions { display: flex; align-items: center; gap: 0; flex: none; margin-inline-end: calc(-1 * var(--lux-space-8)); }
+/* A widget: its header, its data, then its actions at the end of the card. */
+.card.widget { display: flex; flex-direction: column; gap: var(--lux-space-12); }
+.widget-actions { margin-block-start: auto; justify-content: flex-end; }
 .page-section { display: grid; gap: var(--lux-space-12); margin-block-start: var(--lux-space-36); }
 
 @media (width < 600px) {

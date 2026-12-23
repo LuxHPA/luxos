@@ -191,20 +191,22 @@ public sealed class ServiceOperations
     });
 
     /// <summary>
-    /// Moves LuxDSP and LuxPlayer, those installed, to their versions in a release of Lux
+    /// Moves LuxDSP or LuxPlayer to its version in a release of Lux
     /// </summary>
+    /// <param name="id">LuxDSP or LuxPlayer</param>
     /// <param name="release">The release of Lux</param>
-    /// <returns>A task that completes when the installed services run their versions</returns>
-    public Task UpdateLuxAsync(LuxRelease release) => this.RunAsync(null, OperationKind.Update, async cancellation =>
+    /// <returns>A task that completes when the service runs the version</returns>
+    public Task UpdateLuxAsync(ServiceId id, LuxRelease release) => this.RunAsync(id, OperationKind.Update, async cancellation =>
     {
+        string version = release.VersionOf(id)?.ToString() ?? string.Empty;
         try
         {
-            await this._lux.UpdateAsync(release, cancellation);
-            this._alerts.Record(AlertSeverity.Success, AlertCode.UpdateSucceeded, "Lux", release.ToString());
+            await this._lux[id].InstallAsync(release, cancellation);
+            this._alerts.Record(AlertSeverity.Success, AlertCode.UpdateSucceeded, id.ToString(), version);
         }
         catch (Exception error)
         {
-            this._alerts.Record(AlertSeverity.Failure, AlertCode.UpdateFailed, "Lux", release.ToString(), error.Message);
+            this._alerts.Record(AlertSeverity.Failure, AlertCode.UpdateFailed, id.ToString(), version, error.Message);
             throw;
         }
     });
@@ -255,11 +257,11 @@ public sealed class ServiceOperations
     /// <summary>
     /// Runs an operation when none runs, then reads the state of the services again
     /// </summary>
-    /// <param name="service">The service it acts on, or <see langword="null"/> for Lux</param>
+    /// <param name="service">The service it acts on</param>
     /// <param name="kind">What it does</param>
     /// <param name="operation">The operation</param>
     /// <returns>A task that completes when the operation ends</returns>
-    private async Task RunAsync(ServiceId? service, OperationKind kind, Func<CancellationToken, Task> operation)
+    private async Task RunAsync(ServiceId service, OperationKind kind, Func<CancellationToken, Task> operation)
     {
         if (!await this._running.WaitAsync(0))
             throw new InvalidOperationException("another operation is running");
@@ -313,9 +315,9 @@ public sealed class ServiceOperations
 /// <summary>
 /// An operation running
 /// </summary>
-/// <param name="Service">The service it acts on, or <see langword="null"/> for the update of Lux</param>
+/// <param name="Service">The service it acts on</param>
 /// <param name="Kind">What it does</param>
-public sealed record RunningOperation(ServiceId? Service, OperationKind Kind);
+public sealed record RunningOperation(ServiceId Service, OperationKind Kind);
 
 /// <summary>
 /// What an operation does
@@ -333,7 +335,7 @@ public enum OperationKind
     Uninstall,
 
     /// <summary>
-    /// Updates a service, or Lux
+    /// Updates a service
     /// </summary>
     Update,
 }

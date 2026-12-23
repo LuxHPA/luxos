@@ -51,21 +51,5 @@ public sealed class LuxSuite
         return versions;
     }
 
-    /// <summary>
-    /// Moves every installed service of the suite to its version in a release of Lux; a service not installed stays so
-    /// </summary>
-    /// <param name="release">The release of Lux</param>
-    /// <param name="cancellation">Cancels the installations</param>
-    /// <returns>A task that completes when every installed service runs its version</returns>
-    public async Task UpdateAsync(LuxRelease release, CancellationToken cancellation)
-    {
-        foreach (ILuxComponent component in this._components)
-        {
-            SemanticVersion? installed = await component.InstalledVersionAsync(cancellation);
-            if (installed is not null && release.VersionOf(component.Id) is SemanticVersion target && installed != target)
-                await component.InstallAsync(release, cancellation);
-        }
-    }
-
     #endregion
 }

@@ -1,59 +1,104 @@
 @page "/services"
+@using LuxOs.Panel.Releases
+@using LuxOs.Panel.SystemImage
 @implements IDisposable
-@inject StatsMonitor Monitor
 @inject ServiceBoard Board
 @inject ServiceOperations Operations
 @inject ServiceCatalog Catalog
+@inject UpdateCheck Check
+@inject SystemUpdate OsUpdate
 @inject Toasts Toasts
-@inject NavigationManager Navigation
 
-@* The services of the catalog, each with its state, its version, its use and its address, installed and uninstalled after a confirmation *@
-<PageHeader Title="@L["titles.services"]" DocumentTitle="@L["titles.services"]" />
+@*
+    Every component of the appliance, Lux OS first: its state, the version installed and the one available, its update
+    when a newer version is out, its installation or uninstallation after a confirmation. The update of Lux OS shows its
+    progress on its command and asks to restart when it ends; its card offers the restart until the system runs the new
+    slot
+*@
+<PageHeader Title="@L["titles.services"]" DocumentTitle="@L["titles.services"]">
+    <Actions>
+        <IconButton Icon="LuxIcons.Retry" Label="@L["updates.check"]" Loading="@Check.Checking" LoadingLabel="@L["updates.checking"]" OnClick="CheckAsync" />
+    </Actions>
+</PageHeader>
 
 @if (Board.DockerProblem is string problem)
 {
     <p class="field-error" role="alert" data-marquee><span class="marquee-text">@L["services.dockerUnreachable", problem]</span></p>
 }
 <div class="card-grid">
-    @foreach (ServiceStatus status in Board.Statuses)
+    @{
+        SystemState? system = OsUpdate.State;
+        Available<SystemRelease?>? systemRelease = Check.Result?.System;
+    }
+    <section class="card widget" aria-labelledby="service-system">
+        <div class="card-header">
+            <h2 id="service-system" data-marquee><span class="marquee-text">@SystemUpdate.Name</span></h2>
+            <ServiceStateTag State="ServiceState.Running" />
+        </div>
+        <dl class="data-rows">
+            <KeyValue Key="@L["services.version"]">@(system?.Version?.ToString() ?? "—")</KeyValue>
+            <KeyValue Key="@L["services.available"]">@AvailableText(systemRelease?.Value?.Version, systemRelease?.Error)</KeyValue>
+            <KeyValue Key="@L["services.slots"]">@SlotsText(system)</KeyValue>
+        </dl>
+        @if (system?.Slots.RestartPending == true)
+        {
+            <div class="actions widget-actions">
+                <LuxButton Appearance="LuxButtonAppearance.Primary" OnClick="AskRestartAsync">@L["updates.restart"]</LuxButton>
+            </div>
+        }
+        else if (systemRelease?.Value is SystemRelease latest && system?.Version is SemanticVersion installed && installed < latest.Version)
+        {
+            <div class="actions widget-actions">
+                <LuxButton Appearance="LuxButtonAppearance.Primary"
+                           Disabled="@Busy"
+                           Loading="@(OsUpdate.Step is not null)"
+                           LoadingLabel="@StepText()"
+                           OnClick="@(() => AskSystemAsync(latest))">@L["updates.update"]</LuxButton>
+            </div>
+        }
+    </section>
+    @foreach (ServiceId id in s_order)
     {
+        ServiceStatus status = Board[id];
         CatalogEntry entry = status.Entry;
-        ServiceUsage? usage = Monitor.Services.GetValueOrDefault(entry.Id);
-        bool running = Operations.Running?.Service == entry.Id;
-        <section @key="entry.Id" class="card service" aria-labelledby="@($"service-{entry.Id}")">
+        (SemanticVersion? available, string? error) = Available(id);
+        bool update = available is SemanticVersion target && Behind(status, target);
+        bool install = status.State == ServiceState.NotInstalled;
+        bool uninstall = status.Installed && entry.Removable;
+        <section @key="id" class="card widget" aria-labelledby="@($"service-{id}")">
             <div class="card-header">
-                <h2 id="@($"service-{entry.Id}")" data-marquee><span class="marquee-text">@entry.Name</span></h2>
+                <h2 id="@($"service-{id}")" data-marquee><span class="marquee-text">@entry.Name</span></h2>
                 <ServiceStateTag State="status.State" />
             </div>
             <dl class="data-rows">
                 <KeyValue Key="@L["services.version"]">@(status.Version ?? "—")</KeyValue>
-                @if (status.State == ServiceState.Running)
-                {
-                    <KeyValue Key="@L["status.cpu"]">@(usage?.CpuPercent is double cpu ? Quantities.Percent(cpu) : "—")</KeyValue>
-                    <KeyValue Key="@L["status.memory"]">@(usage?.MemoryBytes is long bytes ? Quantities.Bytes(bytes) : "—")</KeyValue>
-                }
-                @if (status.Installed && entry.WebPort is int port)
-                {
-                    string address = $"http://{new Uri(Navigation.BaseUri).Host}:{port}/";
-                    <KeyValue Key="@L["services.address"]"><a href="@address" target="_blank" rel="noopener">@address</a></KeyValue>
-                }
+                <KeyValue Key="@L["services.available"]">@AvailableText(available, error)</KeyValue>
             </dl>
-            @if (status.State == ServiceState.NotInstalled || (status.Installed && entry.Removable))
+            @if (update || install || uninstall)
             {
-                <div class="actions service-actions">
-                    @if (status.State == ServiceState.NotInstalled)
+                bool running = Operations.Running?.Service == id;
+                <div class="actions widget-actions">
+                    @if (update)
                     {
                         <LuxButton Appearance="LuxButtonAppearance.Primary"
-                                   Disabled="@(Operations.Running is not null || Blocked(entry))"
+                                   Disabled="@Busy"
+                                   Loading="@(running && Operations.Running?.Kind == OperationKind.Update)"
+                                   LoadingLabel="@L["updates.updating"]"
+                                   OnClick="@(() => AskUpdateAsync(id, available!.Value))">@L["updates.update"]</LuxButton>
+                    }
+                    @if (install)
+                    {
+                        <LuxButton Appearance="LuxButtonAppearance.Primary"
+                                   Disabled="@(Busy || Blocked(entry))"
                                    Loading="running"
                                    LoadingLabel="@L["services.installing"]"
                                    OnClick="@(() => AskInstallAsync(entry))">@L["services.install"]</LuxButton>
                     }
-                    else
+                    else if (uninstall)
                     {
                         <LuxButton Appearance="LuxButtonAppearance.GhostDanger"
-                                   Disabled="@(Operations.Running is not null)"
-                                   Loading="running"
+                                   Disabled="@Busy"
+                                   Loading="@(running && Operations.Running?.Kind == OperationKind.Uninstall)"
                                    LoadingLabel="@L["services.uninstalling"]"
                                    OnClick="@(() => AskUninstallAsync(entry))">@L["services.uninstall"]</LuxButton>
                     }
@@ -62,6 +107,10 @@
         </section>
     }
 </div>
+@if (Check.Result is UpdateResult result)
+{
+    <p class="muted checked" data-marquee><span class="marquee-text">@L["updates.checkedAt", Quantities.Time(result.Time)]</span></p>
+}
 
 <ConfirmDialog @ref="_installDialog"
                Title="@L["services.installTitle", _chosen?.Name ?? string.Empty]"
@@ -83,8 +132,36 @@
         <LuxCheckbox Label="@L["services.deleteData"]" @bind-Value="_deleteData" />
     }
 </ConfirmDialog>
+<ConfirmDialog @ref="_updateDialog"
+               Title="@L["updates.confirmTitle", _chosen?.Name ?? string.Empty, _version?.ToString() ?? string.Empty]"
+               CancelLabel="@L["common.cancel"]"
+               ConfirmLabel="@L["updates.update"]"
+               Loading="@(Operations.Running is not null)"
+               LoadingLabel="@L["updates.updating"]"
+               Confirmed="UpdateAsync" />
+<ConfirmDialog @ref="_systemDialog"
+               Title="@L["updates.confirmTitle", SystemUpdate.Name, _systemRelease?.Version.ToString() ?? string.Empty]"
+               CancelLabel="@L["common.cancel"]"
+               ConfirmLabel="@L["updates.update"]"
+               Confirmed="UpdateSystemAsync" />
+<ConfirmDialog @ref="_restartDialog"
+               Title="@L["updates.system.restartTitle"]"
+               CancelLabel="@L["updates.later"]"
+               ConfirmLabel="@L["updates.restart"]"
+               Loading="_restarting"
+               LoadingLabel="@L["updates.restarting"]"
+               Confirmed="RestartAsync" />
 
 @code {
+    #region Static fields
+
+    /// <summary>
+    /// The services after Lux OS, in the order shown
+    /// </summary>
+    private static readonly ServiceId[] s_order = [ServiceId.Panel, ServiceId.LuxDsp, ServiceId.LuxPlayer, ServiceId.Lms, ServiceId.Roon, ServiceId.Caddy];
+
+    #endregion
+
     #region Fields
 
     /// <summary>
@@ -98,9 +175,34 @@
     private ConfirmDialog? _uninstallDialog;
 
     /// <summary>
+    /// The confirmation of the update of a service
+    /// </summary>
+    private ConfirmDialog? _updateDialog;
+
+    /// <summary>
+    /// The confirmation of the update of Lux OS
+    /// </summary>
+    private ConfirmDialog? _systemDialog;
+
+    /// <summary>
+    /// The confirmation of the restart
+    /// </summary>
+    private ConfirmDialog? _restartDialog;
+
+    /// <summary>
     /// The service of the open confirmation
     /// </summary>
     private CatalogEntry? _chosen;
+
+    /// <summary>
+    /// The version the open confirmation updates the service to
+    /// </summary>
+    private SemanticVersion? _version;
+
+    /// <summary>
+    /// The release of Lux OS the open confirmation installs
+    /// </summary>
+    private SystemRelease? _systemRelease;
 
     /// <summary>
     /// Whether the uninstallation deletes the data too
@@ -108,9 +210,9 @@
     private bool _deleteData;
 
     /// <summary>
-    /// The watch of the statistics while the page is open
+    /// Whether the restart was asked for
     /// </summary>
-    private IDisposable? _watch;
+    private bool _restarting;
 
     #endregion
 
@@ -119,9 +221,10 @@
     /// <inheritdoc />
     public void Dispose()
     {
-        this.Monitor.Updated -= this.Refresh;
+        this.Check.Changed -= this.Refresh;
+        this.Board.Changed -= this.Refresh;
         this.Operations.Changed -= this.Refresh;
-        this._watch?.Dispose();
+        this.OsUpdate.Changed -= this.Refresh;
     }
 
     #endregion
@@ -129,16 +232,96 @@
     #region Protected methods
 
     /// <inheritdoc />
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
-        this.Monitor.Updated += this.Refresh;
+        this.Check.Changed += this.Refresh;
+        this.Board.Changed += this.Refresh;
         this.Operations.Changed += this.Refresh;
-        this._watch = this.Monitor.Watch();
+        this.OsUpdate.Changed += this.Refresh;
+        if (this.OsUpdate.Step is null)
+            await this.OsUpdate.RefreshAsync(CancellationToken.None);
+        await this.Board.RefreshAsync(CancellationToken.None);
+        if (this.Check.Result is null && !this.Check.Checking)
+            _ = this.CheckAsync();
     }
 
     #endregion
 
     #region Private methods
+
+    /// <summary>
+    /// The version a service can move to, with the reason it is not known when its source did not answer: for LuxDSP
+    /// and LuxPlayer their latest release, for a service in an image its latest release tag, none for Roon Server,
+    /// which updates itself
+    /// </summary>
+    /// <param name="id">The service</param>
+    /// <returns>The version and the reason</returns>
+    private (SemanticVersion? Version, string? Error) Available(ServiceId id)
+    {
+        if (this.Check.Result is not UpdateResult result)
+            return (null, null);
+        return this.Catalog[id].Update switch
+        {
+            UpdatePolicy.Lux => (result.Lux.Value?.VersionOf(id), result.Lux.Error),
+            UpdatePolicy.Image when result.Images.GetValueOrDefault(id) is Available<SemanticVersion?> image => (image.Value, image.Error),
+            _ => (null, null),
+        };
+    }
+
+    /// <summary>
+    /// Whether a service runs a version older than <paramref name="latest"/>; the panel updates itself only from its
+    /// container
+    /// </summary>
+    /// <param name="status">The service</param>
+    /// <param name="latest">The version available</param>
+    /// <returns>Whether the service can be updated</returns>
+    private static bool Behind(ServiceStatus status, SemanticVersion latest) =>
+        (status.Entry.Id != ServiceId.Panel || status.ContainerId is not null)
+        && SemanticVersion.TryParse(status.Version, out SemanticVersion installed) && installed < latest;
+
+    /// <summary>
+    /// The version available as the card shows it: the version, the source out of reach, or a dash
+    /// </summary>
+    /// <param name="version">The version</param>
+    /// <param name="error">Why the source did not answer</param>
+    /// <returns>The value</returns>
+    private RenderFragment AvailableText(SemanticVersion? version, string? error) => @<text>
+        @if (error is not null)
+        {
+            <Tag Tone="LuxTone.Error" Dot>@L["updates.unreachable"]</Tag>
+        }
+        else
+        {
+            @(version?.ToString() ?? "—")
+        }
+    </text>;
+
+    /// <summary>
+    /// The slot the system runs and the other one with its health
+    /// </summary>
+    /// <param name="system">The version and the slots of the system, when they could be read</param>
+    /// <returns>The text</returns>
+    private string SlotsText(SystemState? system)
+    {
+        if (system is null)
+            return "—";
+        List<string> parts = [L["updates.system.booted", system.Slots.Booted]];
+        if (system.Slots.Other is string other)
+            parts.Add(L["updates.system.other." + system.Slots.OtherHealth.ToString().ToLowerInvariant(), other]);
+        return string.Join(" · ", parts);
+    }
+
+    /// <summary>
+    /// The step of the update of Lux OS running, with its progress
+    /// </summary>
+    /// <returns>The text</returns>
+    private string StepText()
+    {
+        if (this.OsUpdate.Step is not SystemUpdateStep step)
+            return L["updates.updating"];
+        string name = L["updates.system.steps." + step.ToString().ToLowerInvariant()];
+        return this.OsUpdate.Percent is int percent ? $"{name} · {Quantities.Percent(percent)}" : name;
+    }
 
     /// <summary>
     /// Whether another installed service stops <paramref name="entry"/> from being installed
@@ -147,6 +330,15 @@
     /// <returns>Whether it is blocked</returns>
     private bool Blocked(CatalogEntry entry) =>
         this.Catalog.Blocker(entry.Id, this.Board.Statuses.Where(status => status.Installed).Select(status => status.Entry.Id)) is not null;
+
+    /// <summary>
+    /// Checks the versions available again
+    /// </summary>
+    /// <returns>A task that completes when the check ended</returns>
+    private async Task CheckAsync()
+    {
+        await this.Check.CheckAsync(CancellationToken.None);
+    }
 
     /// <summary>
     /// Opens the confirmation of the installation of a service
@@ -172,6 +364,19 @@
     }
 
     /// <summary>
+    /// Opens the confirmation of the update of a service
+    /// </summary>
+    /// <param name="id">The service</param>
+    /// <param name="version">The version it moves to</param>
+    /// <returns>A task that completes when the confirmation is open</returns>
+    private async Task AskUpdateAsync(ServiceId id, SemanticVersion version)
+    {
+        this._chosen = this.Catalog[id];
+        this._version = version;
+        await this._updateDialog!.ShowAsync();
+    }
+
+    /// <summary>
     /// Installs the chosen service
     /// </summary>
     /// <returns>A task that completes when the installation ended</returns>
@@ -190,6 +395,22 @@
         CatalogEntry entry = this._chosen!;
         bool deleteData = this._deleteData;
         await this.RunAsync(this._uninstallDialog!, () => this.Operations.UninstallAsync(entry.Id, deleteData), L["services.uninstalled", entry.Name], L["services.uninstallFailed", entry.Name]);
+    }
+
+    /// <summary>
+    /// Updates the chosen service: LuxDSP and LuxPlayer to their latest release, the others to the release tag of their
+    /// image
+    /// </summary>
+    /// <returns>A task that completes when the update ended</returns>
+    private async Task UpdateAsync()
+    {
+        CatalogEntry entry = this._chosen!;
+        SemanticVersion version = this._version!.Value;
+        LuxRelease? lux = this.Check.Result?.Lux.Value;
+        Func<Task> update = entry.Update == UpdatePolicy.Lux
+            ? () => this.Operations.UpdateLuxAsync(entry.Id, lux!)
+            : () => this.Operations.UpdateImageAsync(entry.Id, version);
+        await this.RunAsync(this._updateDialog!, update, L["updates.updated", entry.Name, version.ToString()], L["updates.failed", entry.Name]);
     }
 
     /// <summary>
@@ -216,12 +437,80 @@
     }
 
     /// <summary>
-    /// Draws the page again after a reading or an operation
+    /// Opens the confirmation of the update of Lux OS
+    /// </summary>
+    /// <param name="release">The release it installs</param>
+    /// <returns>A task that completes when the confirmation is open</returns>
+    private async Task AskSystemAsync(SystemRelease release)
+    {
+        this._systemRelease = release;
+        await this._systemDialog!.ShowAsync();
+    }
+
+    /// <summary>
+    /// Runs the update of Lux OS, whose progress its command shows, then asks to restart, or shows the failure
+    /// </summary>
+    /// <returns>A task that completes when the update ended</returns>
+    private async Task UpdateSystemAsync()
+    {
+        SystemRelease release = this._systemRelease!;
+        await this._systemDialog!.HideAsync();
+        try
+        {
+            await this.OsUpdate.UpdateAsync(release);
+        }
+        catch (Exception error)
+        {
+            await this.Toasts.ErrorAsync(L["updates.failed", SystemUpdate.Name], error.Message);
+            return;
+        }
+        await this.AskRestartAsync();
+    }
+
+    /// <summary>
+    /// Opens the confirmation of the restart
+    /// </summary>
+    /// <returns>A task that completes when the confirmation is open</returns>
+    private async Task AskRestartAsync()
+    {
+        await this._restartDialog!.ShowAsync();
+    }
+
+    /// <summary>
+    /// Restarts the host; the page reconnects when the panel is back
+    /// </summary>
+    /// <returns>A task that completes when the restart started, or its failure is shown</returns>
+    private async Task RestartAsync()
+    {
+        this._restarting = true;
+        try
+        {
+            await this.OsUpdate.RebootAsync();
+        }
+        catch (Exception error)
+        {
+            this._restarting = false;
+            await this._restartDialog!.HideAsync();
+            await this.Toasts.ErrorAsync(L["updates.system.restartFailed"], error.Message);
+        }
+    }
+
+    /// <summary>
+    /// Draws the page again
     /// </summary>
     private void Refresh()
     {
         _ = this.InvokeAsync(this.StateHasChanged);
     }
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>
+    /// An operation on the services or the update of Lux OS runs, and no other can start
+    /// </summary>
+    private bool Busy => this.Operations.Running is not null || this.OsUpdate.Step is not null;
 
     #endregion
 }

@@ -1,5 +1,0 @@
-/* A row: the service and its version, the version available, then the update. */
-.update-row { gap: var(--lux-space-16); min-height: var(--lux-row-2); padding-inline-end: var(--lux-space-16); }
-.checked { margin-block-start: var(--lux-space-12); }
-/* A version available longer than half the row scrolls instead of pushing the update out of it. */
-.update-row ::deep .available { flex: 0 0 auto; max-width: 50%; }

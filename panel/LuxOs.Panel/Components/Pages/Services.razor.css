@@ -1,3 +1,2 @@
-/* A service: its header, its data, then its action at the bottom of the card. */
-.service { display: flex; flex-direction: column; gap: var(--lux-space-12); }
-.service-actions { margin-block-start: auto; justify-content: flex-end; }
+/* The time of the last check under the cards. */
+.checked { margin-block-start: var(--lux-space-12); }

@@ -51,9 +51,6 @@
   <data name="titles.services" xml:space="preserve">
     <value>Servizi</value>
   </data>
-  <data name="titles.updates" xml:space="preserve">
-    <value>Aggiornamenti</value>
-  </data>
   <data name="titles.alerts" xml:space="preserve">
     <value>Avvisi</value>
   </data>
@@ -162,23 +159,20 @@
   <data name="updates.failed" xml:space="preserve">
     <value>{0} non aggiornato</value>
   </data>
-  <data name="updates.selfUpdating" xml:space="preserve">
-    <value>Si aggiorna da solo</value>
-  </data>
   <data name="updates.unreachable" xml:space="preserve">
     <value>Non raggiungibile</value>
   </data>
   <data name="updates.system.booted" xml:space="preserve">
-    <value>Slot {0} in uso</value>
+    <value>{0} in uso</value>
   </data>
   <data name="updates.system.other.good" xml:space="preserve">
-    <value>Slot {0} pronto</value>
+    <value>{0} pronto</value>
   </data>
   <data name="updates.system.other.bad" xml:space="preserve">
-    <value>Slot {0} non avviabile</value>
+    <value>{0} non avviabile</value>
   </data>
   <data name="updates.system.other.unknown" xml:space="preserve">
-    <value>Slot {0} non verificato</value>
+    <value>{0} non verificato</value>
   </data>
   <data name="updates.system.steps.downloading" xml:space="preserve">
     <value>Download</value>
@@ -1118,5 +1112,11 @@
   </data>
   <data name="status.timeZoneFailed" xml:space="preserve">
     <value>Fuso orario non cambiato</value>
+  </data>
+  <data name="services.available" xml:space="preserve">
+    <value>Disponibile</value>
+  </data>
+  <data name="services.slots" xml:space="preserve">
+    <value>Slot</value>
   </data>
 </root>
