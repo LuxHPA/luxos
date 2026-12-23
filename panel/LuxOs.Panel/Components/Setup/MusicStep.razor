@@ -41,7 +41,7 @@
                 </LuxCheckbox>
                 @foreach ((Disk disk, Volume volume) in _disks.SelectMany(disk => disk.Volumes.Select(volume => (disk, volume))))
                 {
-                    <LuxCheckbox @key="volume.Uuid" Value="@Answers.Volumes.Contains(volume.Uuid)" ValueChanged="@(taken => Toggle(Answers.Volumes, volume.Uuid, taken))">
+                    <LuxCheckbox @key="volume.Uuid" Value="@Answers.Volumes.ContainsKey(volume.Uuid)" ValueChanged="@(taken => ToggleVolume(volume, taken))">
                         <span class="choice-text">
                             <span class="choice-title" data-marquee><span class="marquee-text">@(volume.Label ?? volume.Path)</span></span>
                             <span class="choice-detail" data-marquee><span class="marquee-text">@disk.Model · @volume.FileSystem · @Quantities.Bytes(volume.SizeBytes)@(disk.Usb ? " · USB" : null)</span></span>
@@ -199,6 +199,19 @@ else
             chosen.Add(item);
         else
             chosen.Remove(item);
+    }
+
+    /// <summary>
+    /// Takes a filesystem as it is or leaves it out, with the name it shows
+    /// </summary>
+    /// <param name="volume">The filesystem</param>
+    /// <param name="taken">Whether it is taken</param>
+    private void ToggleVolume(Volume volume, bool taken)
+    {
+        if (taken)
+            this.Answers.Volumes[volume.Uuid] = volume.Label ?? volume.Path;
+        else
+            this.Answers.Volumes.Remove(volume.Uuid);
     }
 
     /// <summary>

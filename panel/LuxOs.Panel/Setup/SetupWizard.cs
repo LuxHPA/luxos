@@ -359,9 +359,9 @@ public sealed class SetupWizard
         {
             if (answers.SystemDiskMusic)
                 yield return new SetupTask("systemFolder", null, this._library.UseSystemFolderAsync);
-            foreach (string uuid in answers.Volumes)
+            foreach ((string uuid, string name) in answers.Volumes)
             {
-                yield return new SetupTask("mountVolume", uuid, async () =>
+                yield return new SetupTask("mountVolume", name, async () =>
                 {
                     Volume volume = (await this._disks.DisksAsync(CancellationToken.None)).SelectMany(disk => disk.Volumes).Single(volume => volume.Uuid == uuid);
                     await this._library.AddVolumeAsync(volume, CancellationToken.None);

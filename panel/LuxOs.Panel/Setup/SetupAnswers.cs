@@ -69,9 +69,9 @@ public sealed class SetupAnswers
     public bool SystemDiskMusic { get; set; }
 
     /// <summary>
-    /// The filesystems used as they are, by identifier
+    /// The filesystems used as they are: the name each shows, by identifier
     /// </summary>
-    public HashSet<string> Volumes { get; } = [];
+    public Dictionary<string, string> Volumes { get; } = [];
 
     /// <summary>
     /// The disks of the new archive, by device
