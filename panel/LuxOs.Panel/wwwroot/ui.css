@@ -220,6 +220,8 @@ code { font: var(--lux-type-mono); overflow-wrap: anywhere; }
   overflow-wrap: anywhere;
 }
 .data-table td { height: 36px; color: var(--lux-text-1); }
+/* A value of a cell that scrolls when it does not fit. */
+.data-table td > [data-marquee] { display: block; }
 @media (hover: hover) { .data-table tbody tr:hover { background: var(--lux-surface-2); } }
 /* The empty state is a sentence of the interface, also in tables drawn in the log font. */
 .data-table .no-data td { font: var(--lux-type-body); color: var(--lux-text-2); }
@@ -239,6 +241,15 @@ code { font: var(--lux-type-mono); overflow-wrap: anywhere; }
   .data-table td:has(+ td)::after { content: '·'; margin-inline-start: var(--lux-space-8); color: var(--lux-text-2); }
   .data-table .no-data td { flex: 1 0 100%; }
   .log-table td:last-child { color: var(--lux-text-1); }
+  /* A table of labelled values: each row a block of rows as the data of a card, its first value on top, then every
+     value on the right of its label on the left. */
+  .data-table.labelled tbody tr { display: block; min-height: 0; padding: var(--lux-space-12) 0 0; border-bottom: 0; }
+  .data-table.labelled td { display: flex; align-items: baseline; justify-content: space-between; gap: var(--lux-space-16); padding-block: var(--lux-space-12); border-top: 1px solid var(--lux-rule); font: var(--lux-type-body); color: var(--lux-text-1); white-space: nowrap; }
+  .data-table.labelled td:first-child { padding-block-start: 0; border-top: 0; font: var(--lux-type-body-strong); }
+  .data-table.labelled td[data-label]::before { content: attr(data-label); flex: none; color: var(--lux-text-2); }
+  .data-table.labelled td:has(+ td)::after { content: none; }
+  .data-table.labelled td > [data-marquee] { min-width: 0; }
+  .data-table.labelled .no-data td { font: var(--lux-type-body); color: var(--lux-text-2); }
   /* The log, the open impulse, the element of a profile and its response lie on the screen surface. */
   .card:is(.log-card, .detail, .inspector, .response-page) { background: none; border: 0; }
   .inspector .response-panel { border-block-start: 0; }

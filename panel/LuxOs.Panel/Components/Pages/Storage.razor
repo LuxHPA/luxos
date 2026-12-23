@@ -97,7 +97,7 @@ else
     <section class="page-section" aria-labelledby="disks-title">
         <h2 id="disks-title">@L["storage.disks"]</h2>
         <div class="card">
-            <table class="data-table disk-table">
+            <table class="data-table labelled">
                 <thead>
                     <tr>
                         <th>@L["storage.disk"]</th>
@@ -116,15 +116,15 @@ else
                     {
                         DiskHealth? health = view.Health;
                         <tr @key="view.Disk.StablePath">
-                            <td>@view.Disk.Model</td>
-                            <td data-label="@L["storage.serial"]">@(view.Disk.Serial ?? "—")</td>
-                            <td class="numeric" data-label="@L["storage.size"]">@Quantities.Bytes(view.Disk.SizeBytes)</td>
-                            <td class="numeric" data-label="@L["storage.temperature"]">@(health?.TemperatureCelsius is int celsius ? Quantities.Celsius(celsius) : "—")</td>
-                            <td class="numeric" data-label="@L["storage.reallocated"]">@(health?.ReallocatedSectors?.ToString(System.Globalization.CultureInfo.CurrentCulture) ?? "—")</td>
-                            <td class="numeric" data-label="@L["storage.wear"]">@(health?.WearPercent is int wear ? Quantities.Percent(wear) : "—")</td>
+                            <td><span data-marquee><span class="marquee-text">@view.Disk.Model</span></span></td>
+                            <td data-label="@L["storage.serial"]"><span data-marquee><span class="marquee-text">@(view.Disk.Serial ?? "—")</span></span></td>
+                            <td class="numeric" data-label="@L["storage.size"]"><span data-marquee><span class="marquee-text">@Quantities.Bytes(view.Disk.SizeBytes)</span></span></td>
+                            <td class="numeric" data-label="@L["storage.temperature"]"><span data-marquee><span class="marquee-text">@(health?.TemperatureCelsius is int celsius ? Quantities.Celsius(celsius) : "—")</span></span></td>
+                            <td class="numeric" data-label="@L["storage.reallocated"]"><span data-marquee><span class="marquee-text">@(health?.ReallocatedSectors?.ToString(System.Globalization.CultureInfo.CurrentCulture) ?? "—")</span></span></td>
+                            <td class="numeric" data-label="@L["storage.wear"]"><span data-marquee><span class="marquee-text">@(health?.WearPercent is int wear ? Quantities.Percent(wear) : "—")</span></span></td>
                             <td data-label="@L["storage.smart"]"><Tag Tone="@HealthTone(health)" Dot>@L["storage.health." + HealthKey(health)]</Tag></td>
-                            <td data-label="@L["storage.lastTest"]">@TestText(health)</td>
-                            <td data-label="@L["storage.use"]">@UseText(view)</td>
+                            <td data-label="@L["storage.lastTest"]"><span data-marquee><span class="marquee-text">@TestText(health)</span></span></td>
+                            <td data-label="@L["storage.use"]"><span data-marquee><span class="marquee-text">@UseText(view)</span></span></td>
                         </tr>
                     }
                 </tbody>

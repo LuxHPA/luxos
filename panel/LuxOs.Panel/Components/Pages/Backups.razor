@@ -106,7 +106,7 @@
             }
             else
             {
-                <table class="data-table">
+                <table class="data-table labelled">
                     <thead>
                         <tr>
                             <th>@L["backup.created"]</th>
@@ -122,9 +122,9 @@
                         @foreach (BackupFile file in _files)
                         {
                             <tr @key="file.FileName">
-                                <td>@Quantities.Time(file.Created)</td>
-                                <td>@file.HostName</td>
-                                <td class="numeric">@Quantities.Bytes(file.SizeBytes)</td>
+                                <td><span data-marquee><span class="marquee-text">@Quantities.Time(file.Created)</span></span></td>
+                                <td data-label="@L["setup.summary.name"]"><span data-marquee><span class="marquee-text">@file.HostName</span></span></td>
+                                <td class="numeric" data-label="@L["storage.size"]"><span data-marquee><span class="marquee-text">@Quantities.Bytes(file.SizeBytes)</span></span></td>
                             </tr>
                         }
                     </tbody>
