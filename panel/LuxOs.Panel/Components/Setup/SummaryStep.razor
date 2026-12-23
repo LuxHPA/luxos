@@ -56,7 +56,7 @@
     </ol>
 }
 <div class="wizard-actions">
-    @if (Wizard.Tasks is null)
+    @if (Wizard.Tasks is null || (Failed && !Running))
     {
         <LuxButton Disabled="@(_timeZone is null)" OnClick="@(() => Wizard.Back())">@L["setup.back"]</LuxButton>
     }

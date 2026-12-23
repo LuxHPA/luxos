@@ -93,6 +93,11 @@ public sealed class SetupWizard
     /// </summary>
     private readonly PanelOptions _options;
 
+    /// <summary>
+    /// The tasks done before the user went back from a failed task, by key and subject: a new plan does not run them again
+    /// </summary>
+    private HashSet<(string Key, string? Subject)> _done = [];
+
     #endregion
 
     #region Constructor
@@ -163,10 +168,15 @@ public sealed class SetupWizard
     }
 
     /// <summary>
-    /// Opens the previous step
+    /// Opens the previous step; leaving the summary after a failed task drops the tasks, keeping in mind those done
     /// </summary>
     public void Back()
     {
+        if (this.Tasks is not null && this.Finishing is not { IsCompleted: false })
+        {
+            this._done = this.Tasks.Where(task => task.State == SetupTaskState.Done).Select(task => (task.Key, task.Subject)).ToHashSet();
+            this.Tasks = null;
+        }
         this.Step = this.Steps[this.Steps.IndexOf(this.Step) - 1];
         this.Changed?.Invoke();
     }
@@ -264,7 +274,12 @@ public sealed class SetupWizard
     /// <returns>A task that completes when the setup is complete or a task failed</returns>
     public Task FinishAsync(string timeZone)
     {
-        this.Tasks ??= this.PlanTasks(timeZone);
+        if (this.Tasks is null)
+        {
+            this.Tasks = this.PlanTasks(timeZone);
+            foreach (SetupTask task in this.Tasks.Where(task => this._done.Contains((task.Key, task.Subject))))
+                task.State = SetupTaskState.Done;
+        }
         this.Finishing = Task.Run(this.RunTasksAsync);
         return this.Finishing;
     }
