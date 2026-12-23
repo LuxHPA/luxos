@@ -64,7 +64,7 @@
     <value>Non installato</value>
   </data>
   <data name="states.running" xml:space="preserve">
-    <value>In esecuzione</value>
+    <value>In funzione</value>
   </data>
   <data name="states.starting" xml:space="preserve">
     <value>In avvio</value>
