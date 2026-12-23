@@ -120,17 +120,18 @@ previous slot after three tries.
 
 ## Installation stick
 
-`luxos-<version>.iso` is a hybrid ISO image that boots with BIOS and UEFI, written
-to a USB stick or burnt. GRUB (El Torito for BIOS and UEFI, an MBR for BIOS and
-an EFI partition for UEFI on a stick) boots the live system: its initrd
+`luxos-<version>.iso` is a hybrid ISO image that boots with BIOS and UEFI,
+written to a USB stick or burnt. GRUB (El Torito for BIOS and UEFI, an MBR for
+BIOS and an EFI partition for UEFI on a stick) boots the live system: its initrd
 (`stick/initrd/`) mounts the medium, found by the label `LUXOS`, on
-`/run/luxos/medium`, and the squashfs of the live system (`stick/`) under a layer
-in RAM. The FAT partition `LUXOS-NET` holds `network.txt.example`; the live
-system mounts it on `/run/luxos/stick`, turns its `network.txt` into
-NetworkManager connections at every start (`luxos-installer network`), shows the
-addresses of the installation page or the mistake of `network.txt` on the screen,
-and serves the page on port 80 as `lux.local`. The page installs the slot image
-and the `grub.cfg` of the medium.
+`/run/luxos/medium`, and the squashfs of the live system (`stick/`), copied into
+RAM, under a layer in RAM: the live system keeps running and restarts once the
+stick is taken out after the installation. The FAT partition `LUXOS-NET` holds
+`network.txt.example`; the live system mounts it on `/run/luxos/stick`, turns
+its `network.txt` into NetworkManager connections at every start
+(`luxos-installer network`), shows the addresses of the installation page or the
+mistake of `network.txt` on the screen, and serves the page on port 80 as
+`lux.local`. The page installs the slot image and the `grub.cfg` of the medium.
 
 ## Build
 
