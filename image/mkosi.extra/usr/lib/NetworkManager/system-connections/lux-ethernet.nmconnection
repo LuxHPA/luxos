@@ -1,0 +1,15 @@
+# Every wired interface connects with DHCP: one profile active on any number of Ethernet interfaces at once, the last
+# choice of each, below a profile made for an interface or by the installer.
+[connection]
+id=Ethernet (DHCP)
+uuid=6b1f5a2c-3d0e-4c57-9f0a-1c2d3e4f5a6b
+type=ethernet
+autoconnect=true
+autoconnect-priority=-100
+multi-connect=3
+
+[ipv4]
+method=auto
+
+[ipv6]
+method=auto

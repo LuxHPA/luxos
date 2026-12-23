@@ -77,6 +77,11 @@ public sealed class NetworkManagerSettings(SystemBus bus) : INetworkSettings
     private const uint ConnectionActivated = 2;
 
     /// <summary>
+    /// The <c>multi-connect</c> of a profile active on any number of interfaces at once
+    /// </summary>
+    private const int MultiConnectMultiple = 3;
+
+    /// <summary>
     /// The state of an active connection that went down
     /// </summary>
     private const uint ConnectionDeactivated = 4;
@@ -194,10 +199,12 @@ public sealed class NetworkManagerSettings(SystemBus bus) : INetworkSettings
         string device = await this.DeviceAsync(change.Interface);
         string active;
         string current = (await bus.PropertyAsync(Service, device, DeviceInterface, "ActiveConnection")).GetObjectPathAsString();
-        if (change.Kind == NetworkKind.Ethernet && current != NoObject)
+        string? connection = change.Kind == NetworkKind.Ethernet && current != NoObject ? await this.ConnectionOfAsync(current) : null;
+        Dictionary<string, Dictionary<string, VariantValue>>? settings = connection is null ? null : await this.SettingsAsync(connection);
+        // The profile of the image that every wired interface shares stays as it is: the interface gets a profile of its own
+        if (connection is not null && settings is not null
+            && !(settings["connection"].TryGetValue("multi-connect", out VariantValue shared) && shared.GetInt32() == MultiConnectMultiple))
         {
-            string connection = await this.ConnectionOfAsync(current);
-            Dictionary<string, Dictionary<string, VariantValue>> settings = await this.SettingsAsync(connection);
             settings["ipv4"] = Ipv4(change.Static);
             await bus.CallAsync(new BusCall(Service, connection, ConnectionInterface, "Update"), "a{sa{sv}}", (ref MessageWriter writer) => WriteSettings(ref writer, settings));
             active = await bus.CallAsync(
@@ -213,13 +220,13 @@ public sealed class NetworkManagerSettings(SystemBus bus) : INetworkSettings
         }
         else
         {
-            Dictionary<string, Dictionary<string, VariantValue>> settings = NewConnection(change);
+            Dictionary<string, Dictionary<string, VariantValue>> created = NewConnection(change);
             active = await bus.CallAsync(
                 new BusCall(Service, ManagerPath, Service, "AddAndActivateConnection"),
                 "a{sa{sv}}oo",
                 (ref MessageWriter writer) =>
                 {
-                    WriteSettings(ref writer, settings);
+                    WriteSettings(ref writer, created);
                     writer.WriteObjectPath(device);
                     writer.WriteObjectPath(NoObject);
                 },

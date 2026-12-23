@@ -43,6 +43,9 @@ snapshot of snapshot.debian.org, plus the Docker and NVIDIA Debian repositories
   from the booted slot. The users and groups of the image are added again at
   every boot by systemd-sysusers. ZFS imports the pools from
   `/etc/zfs/zpool.cache`, and scans the disks when there is none.
+- Every Ethernet interface connects with DHCP through the profile of the image
+  (`/usr/lib/NetworkManager/system-connections/lux-ethernet.nmconnection`), active on any number of interfaces at
+  once; a profile of the installer or of the panel for an interface comes first.
 - `/srv/music` is a shared mount point: disks and shares mounted under it
   appear in the containers that bind it with `rslave`.
 - OpenSSH is installed and its own service disabled: the support access of the

@@ -33,3 +33,6 @@ ln -sf /run/NetworkManager/resolv.conf "$BUILDROOT/etc/resolv.conf"
 } >"$BUILDROOT/usr/lib/sysusers.d/00-lux-image.conf"
 
 mkdir -p "$BUILDROOT/data" "$BUILDROOT/srv/music" "$BUILDROOT/usr/lib/lux/health.d"
+
+# NetworkManager reads only keyfiles that root alone can read
+chmod 0600 "$BUILDROOT"/usr/lib/NetworkManager/system-connections/*.nmconnection
