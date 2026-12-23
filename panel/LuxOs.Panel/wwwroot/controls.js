@@ -383,22 +383,28 @@ const TAPER = '[data-taper-steps]';
 /** The width each title was fitted at, so that a change of its height alone fits nothing again. */
 const fittedWidths = new WeakMap();
 
-/** Fits a title on one line, stepping down from the size of the window class. */
+/** Fits a title on one line, stepping down from the size of the window class; a title that still does not fit scrolls. */
 function fitTitle(title, force) {
   const width = title.clientWidth;
   if (!width || (!force && fittedWidths.get(title) === width)) {
     return;
   }
   fittedWidths.set(title, width);
+  // A scrolling title is measured standing still
+  title.removeAttribute('data-overflowing');
   const scope = title.closest('[data-taper-scope]') ?? title;
   const steps = title.dataset.taperSteps.split(' ');
   const first = Number(getComputedStyle(title).getPropertyValue('--lux-taper-first')) || 0;
   for (let index = first; index < steps.length; index++) {
     scope.style.setProperty('--taper-font', `var(--lux-${steps[index]})`);
     scope.style.setProperty('--taper-tracking', `var(--lux-${steps[index]}-tracking)`);
-    if (title.scrollWidth <= title.clientWidth) {
-      return;
+    // A title as wide as its text measures a pixel less than the text when the text ends within a pixel
+    if (title.scrollWidth <= title.clientWidth + 1) {
+      break;
     }
+  }
+  if (title.matches(MARQUEE)) {
+    fitMarquee(title);
   }
 }
 
@@ -451,7 +457,8 @@ function fitMarquee(label) {
     return;
   }
   const overflow = text.scrollWidth - label.clientWidth;
-  if (overflow > 0) {
+  // A label as wide as its text measures a pixel less than the text when the text ends within a pixel
+  if (overflow > 1) {
     label.style.setProperty('--marquee-shift', `${-overflow}px`);
     label.style.setProperty('--marquee-time', `${Math.max(4, (2 * overflow) / MARQUEE_SPEED + 3)}s`);
     label.setAttribute('data-overflowing', '');

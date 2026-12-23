@@ -4,3 +4,15 @@
 .card-grid + .card-grid { margin-block-start: var(--lux-space-24); }
 /* The progress of a rebuild beside its archive keeps its own height. */
 .archive-grid { align-items: start; }
+
+/*
+    Phones: each disk is a block of rows as the data of a card, its name on top, then every value on the right of its
+    label on the left.
+*/
+@media (width < 600px) {
+  .disk-table tbody tr { display: block; padding: var(--lux-space-12) 0 0; }
+  .disk-table td { display: flex; align-items: baseline; justify-content: space-between; gap: var(--lux-space-16); padding-block: var(--lux-space-12); border-top: 1px solid var(--lux-rule); font: var(--lux-type-body); color: var(--lux-text-1); white-space: nowrap; }
+  .disk-table td:first-child { padding-block-start: 0; border-top: 0; font: var(--lux-type-body-strong); }
+  .disk-table td[data-label]::before { content: attr(data-label); flex: none; color: var(--lux-text-2); }
+  .disk-table td:has(+ td)::after { content: none; }
+}

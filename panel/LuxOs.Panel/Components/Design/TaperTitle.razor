@@ -5,22 +5,22 @@
 @*
     The tapered title: one line where every letter has its own weight, from the first to the last, spaces included. It
     starts at its size, or at the size of the window class, and steps down while it does not fit (controls.js); past the
-    last step it ends with an ellipsis in the last weight. A heading of its level, or a line of text, is read by its
+    last step it scrolls back and forth, as the labels do. A heading of its level, or a line of text, is read by its
     text; a drawing only draws a title a field holds
 *@
 @switch (Level)
 {
     case null when Drawing:
-        <span class="taper-title @Class" style="@_style" aria-hidden="true" data-taper-steps="@s_steps">@_letters</span>
+        <span class="taper-title @Class" style="@_style" aria-hidden="true" data-taper-steps="@s_steps" data-marquee>@_letters</span>
         break;
     case null:
-        <p class="taper-title @Class" style="@_style" data-taper-steps="@s_steps">@_letters<span class="visually-hidden">@Text</span></p>
+        <p class="taper-title @Class" style="@_style" data-taper-steps="@s_steps" data-marquee>@_letters<span class="visually-hidden">@Text</span></p>
         break;
     case 1:
-        <h1 @ref="_heading" id="@Id" class="taper-title @Class" style="@_style" tabindex="-1" data-taper-steps="@s_steps">@_letters<span class="visually-hidden">@Text</span></h1>
+        <h1 @ref="_heading" id="@Id" class="taper-title @Class" style="@_style" tabindex="-1" data-taper-steps="@s_steps" data-marquee>@_letters<span class="visually-hidden">@Text</span></h1>
         break;
     default:
-        <h2 @ref="_heading" id="@Id" class="taper-title @Class" style="@_style" tabindex="-1" data-taper-steps="@s_steps">@_letters<span class="visually-hidden">@Text</span></h2>
+        <h2 @ref="_heading" id="@Id" class="taper-title @Class" style="@_style" tabindex="-1" data-taper-steps="@s_steps" data-marquee>@_letters<span class="visually-hidden">@Text</span></h2>
         break;
 }
 
@@ -73,7 +73,7 @@
         for (int index = 0; elements.MoveNext(); index++)
             letters[index] = elements.GetTextElement();
 
-        StringBuilder markup = new StringBuilder("<span aria-hidden=\"true\">");
+        StringBuilder markup = new StringBuilder("<span class=\"marquee-text\" aria-hidden=\"true\">");
         for (int index = 0; index < letters.Length; index++)
         {
             int weight = (int)Math.Round(TaperWeights.Weight(index, letters.Length));

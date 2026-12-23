@@ -97,7 +97,7 @@ else
     <section class="page-section" aria-labelledby="disks-title">
         <h2 id="disks-title">@L["storage.disks"]</h2>
         <div class="card">
-            <table class="data-table">
+            <table class="data-table disk-table">
                 <thead>
                     <tr>
                         <th>@L["storage.disk"]</th>
@@ -117,14 +117,14 @@ else
                         DiskHealth? health = view.Health;
                         <tr @key="view.Disk.StablePath">
                             <td>@view.Disk.Model</td>
-                            <td>@(view.Disk.Serial ?? "—")</td>
-                            <td class="numeric">@Quantities.Bytes(view.Disk.SizeBytes)</td>
-                            <td class="numeric">@(health?.TemperatureCelsius is int celsius ? Quantities.Celsius(celsius) : "—")</td>
-                            <td class="numeric">@(health?.ReallocatedSectors?.ToString(System.Globalization.CultureInfo.CurrentCulture) ?? "—")</td>
-                            <td class="numeric">@(health?.WearPercent is int wear ? Quantities.Percent(wear) : "—")</td>
-                            <td><Tag Tone="@HealthTone(health)" Dot>@L["storage.health." + HealthKey(health)]</Tag></td>
-                            <td>@TestText(health)</td>
-                            <td>@UseText(view)</td>
+                            <td data-label="@L["storage.serial"]">@(view.Disk.Serial ?? "—")</td>
+                            <td class="numeric" data-label="@L["storage.size"]">@Quantities.Bytes(view.Disk.SizeBytes)</td>
+                            <td class="numeric" data-label="@L["storage.temperature"]">@(health?.TemperatureCelsius is int celsius ? Quantities.Celsius(celsius) : "—")</td>
+                            <td class="numeric" data-label="@L["storage.reallocated"]">@(health?.ReallocatedSectors?.ToString(System.Globalization.CultureInfo.CurrentCulture) ?? "—")</td>
+                            <td class="numeric" data-label="@L["storage.wear"]">@(health?.WearPercent is int wear ? Quantities.Percent(wear) : "—")</td>
+                            <td data-label="@L["storage.smart"]"><Tag Tone="@HealthTone(health)" Dot>@L["storage.health." + HealthKey(health)]</Tag></td>
+                            <td data-label="@L["storage.lastTest"]">@TestText(health)</td>
+                            <td data-label="@L["storage.use"]">@UseText(view)</td>
                         </tr>
                     }
                 </tbody>
@@ -354,13 +354,24 @@ else
                Confirmed="RemoveAsync" />
 <ConfirmDialog @ref="_eraseDialog"
                Title="@L["setup.summary.eraseTitle"]"
-               Text="@string.Join(" · ", ErasedDisks)"
                CancelLabel="@L["common.cancel"]"
                ConfirmLabel="@L["setup.summary.erase"]"
                Danger
                Loading="_adding"
                LoadingLabel="@L["storage.adding"]"
-               Confirmed="CreateArchiveAsync" />
+               Confirmed="CreateArchiveAsync">
+    <ul class="list">
+        @foreach (Disk disk in ErasedDisks)
+        {
+            <li @key="disk.Path" class="list-row">
+                <div class="list-text">
+                    <span class="list-headline" data-marquee><span class="marquee-text">@disk.Model · @Quantities.Bytes(disk.SizeBytes)</span></span>
+                    <span class="list-supporting" data-marquee><span class="marquee-text">@string.Join(" · ", new[] { disk.Serial, disk.Path }.OfType<string>())</span></span>
+                </div>
+            </li>
+        }
+    </ul>
+</ConfirmDialog>
 
 @code {
     #region Static fields
@@ -1073,9 +1084,7 @@ else
     /// <summary>
     /// The disks the new archive erases
     /// </summary>
-    private IEnumerable<string> ErasedDisks => this._snapshot?.AllDisks
-        .Where(disk => this._archiveDisks.Contains(disk.Path))
-        .Select(disk => $"{disk.Model} {disk.Serial} ({disk.Path})") ?? [];
+    private IEnumerable<Disk> ErasedDisks => this._snapshot?.AllDisks.Where(disk => this._archiveDisks.Contains(disk.Path)) ?? [];
 
     /// <summary>
     /// Whether a change runs
