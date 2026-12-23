@@ -9,6 +9,18 @@ public static class DiskChoice
     #region Public methods
 
     /// <summary>
+    /// The disks that belong to no archive and hold no filesystem among the sources of the music
+    /// </summary>
+    /// <param name="disks">The disks</param>
+    /// <param name="archives">The archives</param>
+    /// <param name="music">The sources of the music</param>
+    /// <returns>The free disks</returns>
+    public static IEnumerable<Disk> Free(IReadOnlyList<Disk> disks, IReadOnlyList<Archive> archives, IReadOnlyList<MusicLocation> music) =>
+        disks.Where(disk => !disk.System
+                            && ArchiveOf(disk, archives) is null
+                            && !disk.Volumes.Any(volume => music.Any(location => location.Kind == MusicLocationKind.Volume && location.Key == volume.Uuid)));
+
+    /// <summary>
     /// The disks that can take the place of a disk of an archive: at least as large as the disk replaced, or as the
     /// largest disk of its group when its size is not known
     /// </summary>
@@ -77,22 +89,6 @@ public static class DiskChoice
     public static bool Holds(ArchiveMember member, Disk disk) =>
         (member.DiskId is string id && disk.StablePath == $"/dev/disk/by-id/{id}")
         || (member.Path is string path && path.StartsWith(disk.Path, StringComparison.Ordinal) && (path.Length == disk.Path.Length || char.IsAsciiDigit(path[disk.Path.Length]) || path[disk.Path.Length] == 'p'));
-
-    #endregion
-
-    #region Private methods
-
-    /// <summary>
-    /// The disks that belong to no archive and hold no filesystem among the sources of the music
-    /// </summary>
-    /// <param name="disks">The disks</param>
-    /// <param name="archives">The archives</param>
-    /// <param name="music">The sources of the music</param>
-    /// <returns>The free disks</returns>
-    private static IEnumerable<Disk> Free(IReadOnlyList<Disk> disks, IReadOnlyList<Archive> archives, IReadOnlyList<MusicLocation> music) =>
-        disks.Where(disk => !disk.System
-                            && ArchiveOf(disk, archives) is null
-                            && !disk.Volumes.Any(volume => music.Any(location => location.Kind == MusicLocationKind.Volume && location.Key == volume.Uuid)));
 
     #endregion
 }

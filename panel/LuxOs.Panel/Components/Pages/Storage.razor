@@ -847,7 +847,7 @@ else
     /// <param name="snapshot">The storage</param>
     /// <returns>The disks</returns>
     private IReadOnlyList<Disk> FreeDisks(StorageSnapshot snapshot) =>
-        DiskChoice.Additions(new ArchiveGroup(string.Empty, string.Empty, string.Empty, []), snapshot.AllDisks, this.AllArchives, this.Library.Locations);
+        DiskChoice.Free(snapshot.AllDisks, this.AllArchives, this.Library.Locations).OrderBy(disk => disk.SizeBytes).ToList();
 
     /// <summary>
     /// The filesystems of the disks that are not a source yet
