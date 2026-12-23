@@ -280,6 +280,7 @@ public sealed class SetupWizard
         {
             await this._identity.SetTimeZoneAsync(timeZone, CancellationToken.None);
             this._options.TimeZone = timeZone;
+            HostClock.Follow(timeZone);
             await this._store.UpdateAsync(settings => settings with { TimeZone = timeZone });
         }));
 

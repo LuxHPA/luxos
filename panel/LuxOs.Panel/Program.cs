@@ -49,11 +49,14 @@ builder.Services.PostConfigure<PanelOptions>(options =>
     options.DataRoot = Path.GetFullPath(options.DataRoot);
     options.MusicPath = Path.GetFullPath(options.MusicPath);
 });
-// The time zone of the media servers is the one of the appliance once the first setup set it
+// The time zone of the media servers and of the pages is the one of the appliance once the first setup set it
 builder.Services.PostConfigure<PanelOptions>(options =>
 {
     if (new ApplianceStore(Options.Create(options)).Current.TimeZone is string zone)
+    {
         options.TimeZone = zone;
+        HostClock.Follow(zone);
+    }
 });
 
 // The pages, in English or Italian as the browser prefers
