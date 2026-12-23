@@ -112,7 +112,10 @@ public static class DiskListing
                 .Select(member => new Volume(Text(member, "path")!, Text(member, "fstype")!, Text(member, "label"), Text(member, "uuid")!, Size(member)))
                 .ToList();
             string path = Text(device, "path")!;
-            string model = string.Join(' ', new[] { Text(device, "vendor"), Text(device, "model") }.Where(part => !string.IsNullOrWhiteSpace(part)).Select(part => part!.Trim()));
+            // virtio disks report the PCI vendor id ("0x1af4") as vendor, which names nothing to a person
+            string model = string.Join(' ', new[] { Text(device, "vendor"), Text(device, "model") }
+                .Where(part => !string.IsNullOrWhiteSpace(part) && !part.Trim().StartsWith("0x", StringComparison.OrdinalIgnoreCase))
+                .Select(part => part!.Trim()));
             disks.Add(new Disk(
                 path,
                 Text(device, "id-link") is string link ? $"/dev/disk/by-id/{link}" : path,
