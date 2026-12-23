@@ -29,8 +29,8 @@ else
         }
         @foreach (DiskReading disk in host.Disks)
         {
-            <Meter @key="disk.Kind"
-                   Name="@L["status.disks." + disk.Kind.ToString().ToLowerInvariant()]"
+            <Meter @key="(disk.Kind, disk.Name)"
+                   Name="@(disk.Name ?? L["status.disks." + disk.Kind.ToString().ToLowerInvariant()])"
                    Value="@Quantities.Bytes(disk.UsedBytes)"
                    Detail="@L["status.of", Quantities.Bytes(disk.TotalBytes)]"
                    Share="@(100.0 * disk.UsedBytes / disk.TotalBytes)" />

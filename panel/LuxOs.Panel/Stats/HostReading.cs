@@ -20,9 +20,10 @@ public sealed record MemoryReading(long UsedBytes, long TotalBytes);
 /// The space of a disk
 /// </summary>
 /// <param name="Kind">What the disk holds</param>
+/// <param name="Name">The name of the place of the music, none for the data and the folder of the system disk</param>
 /// <param name="UsedBytes">The space in use</param>
 /// <param name="TotalBytes">The size of the disk</param>
-public sealed record DiskReading(DiskKind Kind, long UsedBytes, long TotalBytes);
+public sealed record DiskReading(DiskKind Kind, string? Name, long UsedBytes, long TotalBytes);
 
 /// <summary>
 /// What a disk holds
