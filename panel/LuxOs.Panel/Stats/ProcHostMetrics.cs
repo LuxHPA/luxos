@@ -20,7 +20,7 @@ public sealed class ProcHostMetrics : IHostMetrics
     #region Fields
 
     /// <summary>
-    /// The space of the disks
+    /// The space of the disk of the data
     /// </summary>
     private readonly DiskSpaces _disks;
 
@@ -36,7 +36,7 @@ public sealed class ProcHostMetrics : IHostMetrics
     /// <summary>
     /// Creates the reader
     /// </summary>
-    /// <param name="disks">The space of the disks</param>
+    /// <param name="disks">The space of the disk of the data</param>
     public ProcHostMetrics(DiskSpaces disks)
     {
         this._disks = disks;

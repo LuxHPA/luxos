@@ -38,18 +38,5 @@ public sealed class LuxSuite
     /// <returns>The service</returns>
     public ILuxComponent this[ServiceId id] => this._components.Single(component => component.Id == id);
 
-    /// <summary>
-    /// The versions installed
-    /// </summary>
-    /// <param name="cancellation">Cancels the requests</param>
-    /// <returns>The version of each service, <see langword="null"/> for a service not installed</returns>
-    public async Task<IReadOnlyDictionary<ServiceId, SemanticVersion?>> InstalledVersionsAsync(CancellationToken cancellation)
-    {
-        Dictionary<ServiceId, SemanticVersion?> versions = [];
-        foreach (ILuxComponent component in this._components)
-            versions[component.Id] = await component.InstalledVersionAsync(cancellation);
-        return versions;
-    }
-
     #endregion
 }

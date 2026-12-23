@@ -98,22 +98,6 @@ public static class StorageTexts
     };
 
     /// <summary>
-    /// The health of a disk
-    /// </summary>
-    /// <param name="texts">The texts of the interface</param>
-    /// <param name="health">The health, none when it was not read</param>
-    /// <returns>The text</returns>
-    public static string HealthText(this IStringLocalizer<Strings> texts, DiskHealth? health) => texts["storage.health." + health switch
-    {
-        null => "unknown",
-        { Asleep: true } => "asleep",
-        { Failing: true } => "failing",
-        { Hot: true } => "hot",
-        { Passed: true } => "good",
-        _ => "unknown",
-    }];
-
-    /// <summary>
     /// The tone of the health of a disk
     /// </summary>
     /// <param name="health">The health</param>
@@ -133,7 +117,15 @@ public static class StorageTexts
     /// <returns>The text</returns>
     public static string HealthDetail(this IStringLocalizer<Strings> texts, DiskHealth? health)
     {
-        List<string> parts = [texts.HealthText(health)];
+        string state = health switch
+        {
+            { Asleep: true } => "asleep",
+            { Failing: true } => "failing",
+            { Hot: true } => "hot",
+            { Passed: true } => "good",
+            _ => "unknown",
+        };
+        List<string> parts = [texts["storage.health." + state]];
         if (health?.TemperatureCelsius is int celsius)
             parts.Add(Quantities.Celsius(celsius));
         if (health?.WearPercent is int wear)

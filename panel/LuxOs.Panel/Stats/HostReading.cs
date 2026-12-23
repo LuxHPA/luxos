@@ -6,8 +6,8 @@ namespace LuxOs.Panel.Stats;
 /// <param name="CpuPercent">The use of all the processors since the previous reading, 0 to 100</param>
 /// <param name="TemperatureCelsius">The temperature of the processor</param>
 /// <param name="Memory">The memory</param>
-/// <param name="Disks">The space of the disks</param>
-public sealed record HostReading(double? CpuPercent, double? TemperatureCelsius, MemoryReading? Memory, IReadOnlyList<DiskReading> Disks);
+/// <param name="Data">The space of the disk of the data</param>
+public sealed record HostReading(double? CpuPercent, double? TemperatureCelsius, MemoryReading? Memory, DiskReading? Data);
 
 /// <summary>
 /// The memory of the host
@@ -19,27 +19,9 @@ public sealed record MemoryReading(long UsedBytes, long TotalBytes);
 /// <summary>
 /// The space of a disk
 /// </summary>
-/// <param name="Kind">What the disk holds</param>
-/// <param name="Name">The name of the place of the music, none for the data and the folder of the system disk</param>
 /// <param name="UsedBytes">The space in use</param>
 /// <param name="TotalBytes">The size of the disk</param>
-public sealed record DiskReading(DiskKind Kind, string? Name, long UsedBytes, long TotalBytes);
-
-/// <summary>
-/// What a disk holds
-/// </summary>
-public enum DiskKind
-{
-    /// <summary>
-    /// The data of the appliance and of its services
-    /// </summary>
-    Data,
-
-    /// <summary>
-    /// The music
-    /// </summary>
-    Music,
-}
+public sealed record DiskReading(long UsedBytes, long TotalBytes);
 
 /// <summary>
 /// The resources a service uses; a value not measured is <see langword="null"/>

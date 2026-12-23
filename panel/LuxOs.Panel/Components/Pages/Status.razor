@@ -42,7 +42,7 @@ else
                    Detail="@L["status.of", Quantities.Bytes(memory.TotalBytes)]"
                    Share="@(100.0 * memory.UsedBytes / memory.TotalBytes)" />
         }
-        @if (host.Disks.FirstOrDefault(disk => disk.Kind == DiskKind.Data) is DiskReading data)
+        @if (host.Data is DiskReading data)
         {
             <Meter Name="@L["status.disks.data"]"
                    Value="@Quantities.Bytes(data.UsedBytes)"
