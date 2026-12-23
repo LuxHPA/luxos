@@ -1,5 +1,5 @@
-@page "/remote"
 @using System.Net
+@using LuxOs.Panel.Interface
 @using LuxOs.Panel.Player
 @using LuxOs.Panel.RemoteAccess
 @implements IDisposable
@@ -7,14 +7,13 @@
 @inject Toasts Toasts
 
 @*
-    The remote access to LuxDSP: its state, with the public address, the addresses the public name resolves to, the
-    expiry of the certificate and the dynamic DNS; then the public name, the dynamic DNS provider with its account, and
-    how Let's Encrypt checks the name, with the account of the DNS provider for the DNS challenge
+    The remote access to LuxDSP: its state, with its address, the addresses the public name resolves to, the expiry of
+    the certificate and the dynamic DNS; configured, managed and turned off in a dialog with the public name, the
+    dynamic DNS provider with its account, and how Let's Encrypt checks the name, with the account of the DNS provider
+    for the DNS challenge
 *@
-<PageHeader Title="@L["titles.remote"]" DocumentTitle="@L["titles.remote"]" />
-
-<div class="card-grid remote-grid">
-    <section class="card remote" aria-labelledby="remote-state">
+<div class="card-grid">
+    <section class="card widget" aria-labelledby="remote-state">
         <div class="card-header">
             <h2 id="remote-state" data-marquee><span class="marquee-text">@L["remote.state"]</span></h2>
             <Tag Tone="@(Remote.Settings.Enabled ? LuxTone.Good : LuxTone.Neutral)" Dot>@L[Remote.Settings.Enabled ? "remote.on" : "remote.off"]</Tag>
@@ -26,7 +25,7 @@
         else
         {
             <dl class="data-rows">
-                <KeyValue Key="@L["remote.publicAddress"]" Mono="@(status.PublicAddress is not null)">@(status.PublicAddress?.ToString() ?? "—")</KeyValue>
+                <KeyValue Key="@L["services.address"]" Mono="@(Remote.Settings.Domain is not null)">@(Remote.Settings.Domain is string domain ? $"https://{domain}" : "—")</KeyValue>
                 <KeyValue Key="@L["remote.resolves"]">
                     @if (Remote.Settings.Domain is null)
                     {
@@ -37,23 +36,36 @@
                         <Tag Tone="@(status.Resolves ? LuxTone.Good : LuxTone.Error)" Dot>@(status.Resolved.Count == 0 ? L["remote.notResolved"] : string.Join(" · ", status.Resolved))</Tag>
                     }
                 </KeyValue>
-                <KeyValue Key="@L["remote.certificate"]">@(status.CertificateExpiry is DateTimeOffset expiry ? L["remote.expires", Quantities.Time(expiry)] : "—")</KeyValue>
+                <KeyValue Key="@L["remote.certificate"]">@(status.CertificateExpiry is DateTimeOffset expiry ? $"{L["remote.expires", Quantities.Time(expiry)]} · {L["remote.challenges." + Camel(Remote.Settings.Challenge.ToString())]}" : "—")</KeyValue>
                 <KeyValue Key="@L["remote.ddns"]">
+                    @if (DdnsProvider.Of(Remote.Settings.DdnsProtocol) is DdnsProvider provider)
+                    {
+                        <span>@provider.Name · </span>
+                    }
                     <Tag Tone="@(status.Ddns == UnitState.Active ? LuxTone.Good : LuxTone.Neutral)" Dot>@L[status.Ddns == UnitState.Active ? "remote.running" : "remote.stopped"]</Tag>
                 </KeyValue>
             </dl>
         }
-        @if (Remote.Settings.Enabled)
+        @if (Remote.Error is string failure && Remote.Running is null && !_dialogOpen)
         {
-            <div class="actions remote-actions">
-                <LuxButton Appearance="LuxButtonAppearance.GhostDanger" Disabled="Busy" Loading="@(Remote.Running == RemoteAccessChange.Disable)" LoadingLabel="@L["remote.disabling"]" OnClick="DisableAsync">@L["remote.disable"]</LuxButton>
-            </div>
+            <p class="field-error" role="alert" data-marquee><span class="marquee-text">@failure</span></p>
         }
+        <div class="actions widget-actions">
+            @if (Remote.Settings.Enabled)
+            {
+                <LuxButton Disabled="Busy" OnClick="AskManageAsync">@L["common.manage"]</LuxButton>
+                <LuxButton Appearance="LuxButtonAppearance.GhostDanger" Disabled="Busy" Loading="@(Remote.Running == RemoteAccessChange.Disable)" LoadingLabel="@L["remote.disabling"]" OnClick="DisableAsync">@L["remote.disable"]</LuxButton>
+            }
+            else
+            {
+                <LuxButton Appearance="LuxButtonAppearance.Primary" Disabled="Busy" OnClick="AskManageAsync">@L["remote.configure"]</LuxButton>
+            }
+        </div>
     </section>
+</div>
 
-    <section class="card remote" aria-labelledby="remote-settings">
-        <div class="card-header"><h2 id="remote-settings" data-marquee><span class="marquee-text">@L["remote.settings"]</span></h2></div>
-        <form class="stack" @onsubmit="EnableAsync">
+<LuxDialog @ref="_dialog" Title="@L["remote.state"]" Width="640" Closed="@(() => _dialogOpen = false)">
+    <ChildContent>
             <div class="form-grid">
                 <LuxTextInput Class="wide" Label="@L["remote.domain"]" Mono Immediate AutoComplete="off" spellcheck="false" Disabled="Busy"
                               @bind-Value="_domain" Invalid="@(_domain is { Length: > 0 } && !Certificates.ValidDomain(_domain.Trim().ToLowerInvariant()))" />
@@ -150,16 +162,16 @@
             {
                 <p class="field-error" role="alert" data-marquee><span class="marquee-text">@error</span></p>
             }
-            <div class="actions remote-actions">
-                <LuxButton Type="submit"
-                           Appearance="LuxButtonAppearance.Primary"
-                           Disabled="@(!Complete || Busy)"
-                           Loading="@(Remote.Running == RemoteAccessChange.Enable)"
-                           LoadingLabel="@L["remote.enabling"]">@L[Remote.Settings.Enabled ? "storage.apply" : "remote.enable"]</LuxButton>
-            </div>
-        </form>
-    </section>
-</div>
+    </ChildContent>
+    <Actions>
+        <LuxButton OnClick="@(() => _dialog!.HideAsync())">@L["common.cancel"]</LuxButton>
+        <LuxButton Appearance="LuxButtonAppearance.Primary"
+                   Disabled="@(!Complete || Busy)"
+                   Loading="@(Remote.Running == RemoteAccessChange.Enable)"
+                   LoadingLabel="@L["remote.enabling"]"
+                   OnClick="EnableAsync">@L[Remote.Settings.Enabled ? "backup.save" : "remote.enable"]</LuxButton>
+    </Actions>
+</LuxDialog>
 
 @code {
     #region Static fields
@@ -222,6 +234,16 @@
     /// Why the DNS providers could not be read
     /// </summary>
     private string? _error;
+
+    /// <summary>
+    /// The dialog of the settings
+    /// </summary>
+    private LuxDialog? _dialog;
+
+    /// <summary>
+    /// Whether the dialog of the settings is open, which then shows why the remote access did not turn on
+    /// </summary>
+    private bool _dialogOpen;
 
     #endregion
 
@@ -301,7 +323,7 @@
     }
 
     /// <summary>
-    /// Turns the remote access on with the settings of the form, or applies them again
+    /// Turns the remote access on with the settings of the dialog, or applies them again
     /// </summary>
     /// <returns>A task that completes when Caddy serves the public name or a step failed</returns>
     private async Task EnableAsync()
@@ -326,12 +348,23 @@
             foreach ((DdnsField field, string value) in ddnsValues.Where(entry => !Secret(entry.Key)))
                 this._ddnsValues[field] = value;
             this._dnsValues.Clear();
+            await this._dialog!.HideAsync();
             await this.Toasts.SuccessAsync(L["remote.enabled"]);
         }
         catch (Exception)
         {
-            // The service keeps the reason, which the page shows
+            // The service keeps the reason, which the dialog shows
         }
+    }
+
+    /// <summary>
+    /// Opens the dialog of the settings
+    /// </summary>
+    /// <returns>A task that completes when the dialog is open</returns>
+    private async Task AskManageAsync()
+    {
+        this._dialogOpen = true;
+        await this._dialog!.ShowAsync();
     }
 
     /// <summary>

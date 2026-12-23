@@ -1,13 +1,11 @@
-@page "/alerts"
 @using LuxOs.Panel.Alerts
 @using LuxOs.Panel.Catalog
+@using LuxOs.Panel.Interface
 @implements IDisposable
 @inject AlertBoard Board
 @inject ServiceCatalog Catalog
 
 @* The faults of the system and the outcomes of the updates, the most recent first; an outcome can be dismissed *@
-<PageHeader Title="@L["titles.alerts"]" DocumentTitle="@L["titles.alerts"]" />
-
 @if (_alerts is null)
 {
     <LoadingThread />

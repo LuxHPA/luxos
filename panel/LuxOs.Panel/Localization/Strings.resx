@@ -867,9 +867,6 @@
   <data name="remote.off" xml:space="preserve">
     <value>Off</value>
   </data>
-  <data name="remote.publicAddress" xml:space="preserve">
-    <value>Public address</value>
-  </data>
   <data name="remote.resolves" xml:space="preserve">
     <value>Name resolves to</value>
   </data>
@@ -890,9 +887,6 @@
   </data>
   <data name="remote.stopped" xml:space="preserve">
     <value>Stopped</value>
-  </data>
-  <data name="remote.settings" xml:space="preserve">
-    <value>Settings</value>
   </data>
   <data name="remote.domain" xml:space="preserve">
     <value>Public name</value>
@@ -1181,5 +1175,23 @@
   </data>
   <data name="backup.keeps" xml:space="preserve">
     <value>keeps {0}</value>
+  </data>
+  <data name="titles.settings" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="remote.configure" xml:space="preserve">
+    <value>Configure</value>
+  </data>
+  <data name="ssh.enableTitle" xml:space="preserve">
+    <value>Turn on SSH</value>
+  </data>
+  <data name="ssh.homeOnly" xml:space="preserve">
+    <value>Home network only</value>
+  </data>
+  <data name="settings.zone" xml:space="preserve">
+    <value>Zone</value>
+  </data>
+  <data name="settings.time" xml:space="preserve">
+    <value>Time</value>
   </data>
 </root>

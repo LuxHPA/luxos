@@ -1,0 +1,84 @@
+@page "/settings"
+@page "/settings/{Tab}"
+@using LuxOs.Panel.Components.Settings
+@inject NavigationManager Navigation
+
+@* The settings, one tab each: the remote access, the alerts, the SSH access and the time zone *@
+<PageHeader Title="@L["titles.settings"]" DocumentTitle="@L["titles.settings"]" />
+
+<LuxTabs Class="content-tabs" AriaLabel="@L["titles.settings"]" ActiveId="@Active" ActiveIdChanged="Choose">
+    <LuxTab Id="@RemoteTab" Header="@L["titles.remote"]" />
+    <LuxTab Id="@AlertsTab" Header="@L["titles.alerts"]" />
+    <LuxTab Id="@SshTab" Header="@L["titles.ssh"]" />
+    <LuxTab Id="@TimeZoneTab" Header="@L["status.timeZone"]" />
+</LuxTabs>
+
+@switch (Active)
+{
+    case AlertsTab:
+        <AlertList />
+        break;
+    case SshTab:
+        <SshAccess />
+        break;
+    case TimeZoneTab:
+        <TimeZoneSetting />
+        break;
+    default:
+        <RemoteAccessSetting />
+        break;
+}
+
+@code {
+    #region Constants
+
+    /// <summary>
+    /// The tab of the remote access
+    /// </summary>
+    public const string RemoteTab = "remote";
+
+    /// <summary>
+    /// The tab of the alerts
+    /// </summary>
+    public const string AlertsTab = "alerts";
+
+    /// <summary>
+    /// The tab of the SSH access
+    /// </summary>
+    public const string SshTab = "ssh";
+
+    /// <summary>
+    /// The tab of the time zone
+    /// </summary>
+    public const string TimeZoneTab = "time-zone";
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// Shows a tab, at its own address
+    /// </summary>
+    /// <param name="tab">The tab</param>
+    private void Choose(string tab)
+    {
+        this.Navigation.NavigateTo($"settings/{tab}");
+    }
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>
+    /// The tab of the address
+    /// </summary>
+    [Parameter]
+    public string? Tab { get; set; }
+
+    /// <summary>
+    /// The tab shown: the one of the address, the remote access otherwise
+    /// </summary>
+    private string Active => this.Tab is AlertsTab or SshTab or TimeZoneTab ? this.Tab : RemoteTab;
+
+    #endregion
+}

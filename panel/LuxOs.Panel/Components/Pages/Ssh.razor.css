@@ -1,3 +1,0 @@
-/* The access: its state, the choice of key or password, the field and the command at the end. */
-.ssh { display: grid; gap: var(--lux-space-16); }
-.ssh-actions { justify-content: flex-end; }

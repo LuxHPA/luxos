@@ -1,0 +1,139 @@
+@using LuxOs.Panel.Configuration
+@using LuxOs.Panel.Interface
+@inject ApplianceTimeZone TimeZone
+@inject Toasts Toasts
+
+@* The time zone of the appliance with the time it gives, changed in a dialog *@
+<div class="card-grid">
+    <section class="card widget" aria-labelledby="time-zone-title">
+        <div class="card-header">
+            <h2 id="time-zone-title" data-marquee><span class="marquee-text">@L["status.timeZone"]</span></h2>
+        </div>
+        <dl class="data-rows">
+            <KeyValue Key="@L["settings.zone"]" Mono>@TimeZone.Current</KeyValue>
+            <KeyValue Key="@L["settings.time"]">@CurrentTime()</KeyValue>
+        </dl>
+        <div class="actions widget-actions">
+            <LuxButton OnClick="AskChangeAsync">@L["common.manage"]</LuxButton>
+        </div>
+    </section>
+</div>
+
+<LuxDialog @ref="_dialog" Title="@L["status.timeZone"]" Width="520">
+    <ChildContent>
+        @if (_zones is null)
+        {
+            <LoadingThread />
+        }
+        else
+        {
+            <div class="form-grid">
+                <LuxSelect TOption="string"
+                           TValue="string"
+                           Class="wide"
+                           AriaLabel="@L["status.timeZone"]"
+                           Items="_zones"
+                           @bind-Value="_zone"
+                           Disabled="_changing" />
+            </div>
+        }
+    </ChildContent>
+    <Actions>
+        <LuxButton OnClick="@(() => _dialog!.HideAsync())">@L["common.cancel"]</LuxButton>
+        <LuxButton Appearance="LuxButtonAppearance.Primary" Disabled="@(_zone is null || _zone == TimeZone.Current || _changing)" Loading="_changing" LoadingLabel="@L["setup.applying"]" OnClick="ChangeAsync">@L["storage.apply"]</LuxButton>
+    </Actions>
+</LuxDialog>
+
+@code {
+    #region Fields
+
+    /// <summary>
+    /// The time zones of the host, or <see langword="null"/> while they are read
+    /// </summary>
+    private IReadOnlyList<string>? _zones;
+
+    /// <summary>
+    /// The time zone chosen
+    /// </summary>
+    private string? _zone;
+
+    /// <summary>
+    /// Whether the time zone is being changed
+    /// </summary>
+    private bool _changing;
+
+    /// <summary>
+    /// The dialog that changes the time zone
+    /// </summary>
+    private LuxDialog? _dialog;
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// The time now in the time zone of the appliance
+    /// </summary>
+    /// <returns>The text</returns>
+    private string CurrentTime()
+    {
+        try
+        {
+            return TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, TimeZoneInfo.FindSystemTimeZoneById(this.TimeZone.Current)).ToString("g", System.Globalization.CultureInfo.CurrentCulture);
+        }
+        catch (TimeZoneNotFoundException)
+        {
+            return "—";
+        }
+    }
+
+    /// <summary>
+    /// Opens the dialog with the time zone of the appliance chosen, reading the zones of the host the first time
+    /// </summary>
+    /// <returns>A task that completes when the zones are read</returns>
+    private async Task AskChangeAsync()
+    {
+        this._zone = this.TimeZone.Current;
+        Task showing = this._dialog!.ShowAsync();
+        if (this._zones is null)
+        {
+            try
+            {
+                this._zones = await this.TimeZone.ZonesAsync(CancellationToken.None);
+            }
+            catch (Exception error)
+            {
+                this._zones = [this.TimeZone.Current];
+                await this.Toasts.ErrorAsync(L["status.timeZoneFailed"], error.Message);
+            }
+        }
+        await showing;
+    }
+
+    /// <summary>
+    /// Gives the appliance the time zone chosen
+    /// </summary>
+    /// <returns>A task that completes when the zone is changed or the change failed</returns>
+    private async Task ChangeAsync()
+    {
+        if (this._zone is not string zone || this._changing)
+            return;
+        this._changing = true;
+        try
+        {
+            await this.TimeZone.SetAsync(zone, CancellationToken.None);
+            await this._dialog!.HideAsync();
+            await this.Toasts.SuccessAsync(L["status.timeZoneChanged"]);
+        }
+        catch (Exception error)
+        {
+            await this.Toasts.ErrorAsync(L["status.timeZoneFailed"], error.Message);
+        }
+        finally
+        {
+            this._changing = false;
+        }
+    }
+
+    #endregion
+}

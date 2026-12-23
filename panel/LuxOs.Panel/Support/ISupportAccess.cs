@@ -6,6 +6,15 @@ namespace LuxOs.Panel.Support;
 /// </summary>
 public interface ISupportAccess
 {
+    #region Constants
+
+    /// <summary>
+    /// The user of the access, the only one SSH lets in
+    /// </summary>
+    public const string User = "lux";
+
+    #endregion
+
     #region Methods
 
     /// <summary>

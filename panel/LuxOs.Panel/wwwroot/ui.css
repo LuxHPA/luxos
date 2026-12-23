@@ -343,6 +343,8 @@ code { font: var(--lux-type-mono); overflow-wrap: anywhere; }
 /* The tabs scroll sideways; their padding keeps the focus ring of a tab within the scroll. */
 .lux-tabs { display: flex; gap: 22px; margin: -6px; padding: 6px; overflow-x: auto; scrollbar-width: none; }
 .lux-tabs::-webkit-scrollbar { display: none; }
+/* Tabs at the top of the content of a page, apart from what they show. */
+.lux-tabs.content-tabs { margin-block-end: calc(var(--lux-space-24) - 6px); }
 .lux-tab { position: relative; flex: none; min-height: var(--lux-touch); padding: 0; border: 0; background: none; color: var(--lux-text-2); font: var(--lux-type-body); cursor: pointer; white-space: nowrap; }
 .lux-tab[aria-selected="true"] { color: var(--lux-text-1); font-weight: 550; }
 .lux-tab[aria-selected="true"]::after { content: ''; position: absolute; inset: auto 0 0; height: var(--lux-stroke-light); background: var(--lux-accent); }
