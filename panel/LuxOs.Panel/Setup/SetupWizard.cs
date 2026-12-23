@@ -10,7 +10,6 @@ using LuxOs.Panel.Network;
 using LuxOs.Panel.Operations;
 using LuxOs.Panel.RemoteAccess;
 using LuxOs.Panel.Storage;
-using Microsoft.Extensions.Options;
 
 namespace LuxOs.Panel.Setup;
 
@@ -89,9 +88,9 @@ public sealed class SetupWizard
     private readonly RemoteAccessService _remote;
 
     /// <summary>
-    /// The settings of the panel
+    /// The time zone of the appliance
     /// </summary>
-    private readonly PanelOptions _options;
+    private readonly ApplianceTimeZone _timeZone;
 
     /// <summary>
     /// The tasks done before the user went back from a failed task, by key and subject: a new plan does not run them again
@@ -118,7 +117,7 @@ public sealed class SetupWizard
     /// <param name="restore">The restore of backups</param>
     /// <param name="archives">The archives of the host</param>
     /// <param name="remote">The remote access</param>
-    /// <param name="options">The settings of the panel</param>
+    /// <param name="timeZone">The time zone of the appliance</param>
     public SetupWizard(
         ApplianceStore store,
         IHostIdentity identity,
@@ -133,7 +132,7 @@ public sealed class SetupWizard
         BackupRestore restore,
         IArchiveHost archives,
         RemoteAccessService remote,
-        IOptions<PanelOptions> options)
+        ApplianceTimeZone timeZone)
     {
         this._store = store;
         this._identity = identity;
@@ -148,7 +147,7 @@ public sealed class SetupWizard
         this._restore = restore;
         this._archives = archives;
         this._remote = remote;
-        this._options = options.Value;
+        this._timeZone = timeZone;
         // After a restart of the panel the setup goes on with the name the appliance already took
         this.Answers.HostName = store.Current.HostName;
         this.Answers.Name = store.Current.Name;
@@ -301,13 +300,7 @@ public sealed class SetupWizard
         List<SetupTask> tasks = [];
         if (restored)
             tasks.Add(new SetupTask("hostName", answers.HostName, () => this._identity.SetHostNameAsync(answers.HostName!, CancellationToken.None)));
-        tasks.Add(new SetupTask("timeZone", timeZone, async () =>
-        {
-            await this._identity.SetTimeZoneAsync(timeZone, CancellationToken.None);
-            this._options.TimeZone = timeZone;
-            HostClock.Follow(timeZone);
-            await this._store.UpdateAsync(settings => settings with { TimeZone = timeZone });
-        }));
+        tasks.Add(new SetupTask("timeZone", timeZone, () => this._timeZone.SetAsync(timeZone, CancellationToken.None)));
 
         if (layout.MediaServer)
         {

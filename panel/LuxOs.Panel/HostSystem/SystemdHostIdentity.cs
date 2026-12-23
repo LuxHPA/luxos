@@ -81,5 +81,13 @@ public sealed class SystemdHostIdentity(SystemBus bus) : IHostIdentity
             writer.WriteBool(false);
         });
 
+    /// <inheritdoc />
+    public Task<IReadOnlyList<string>> TimeZonesAsync(CancellationToken cancellation) =>
+        bus.CallAsync(
+            new BusCall(TimeService, TimePath, TimeService, "ListTimezones"),
+            string.Empty,
+            static (ref MessageWriter _) => { },
+            static (Message reply, object? _) => (IReadOnlyList<string>)reply.GetBodyReader().ReadArrayOfString());
+
     #endregion
 }

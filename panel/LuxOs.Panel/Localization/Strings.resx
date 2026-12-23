@@ -1107,4 +1107,13 @@
   <data name="backup.version" xml:space="preserve">
     <value>Version</value>
   </data>
+  <data name="status.timeZone" xml:space="preserve">
+    <value>Time zone</value>
+  </data>
+  <data name="status.timeZoneChanged" xml:space="preserve">
+    <value>Time zone changed</value>
+  </data>
+  <data name="status.timeZoneFailed" xml:space="preserve">
+    <value>Time zone not changed</value>
+  </data>
 </root>

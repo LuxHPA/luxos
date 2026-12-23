@@ -78,6 +78,10 @@ public static class HostStandIns
 
         /// <inheritdoc />
         public Task SetTimeZoneAsync(string timeZone, CancellationToken cancellation) => Task.Delay(500, cancellation);
+
+        /// <inheritdoc />
+        public Task<IReadOnlyList<string>> TimeZonesAsync(CancellationToken cancellation) =>
+            Task.FromResult<IReadOnlyList<string>>(["America/New_York", "Asia/Tokyo", "Europe/London", "Europe/Rome", "UTC"]);
     }
 
     /// <summary>

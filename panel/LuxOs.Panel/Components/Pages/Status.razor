@@ -1,9 +1,15 @@
 @page "/"
+@using LuxOs.Panel.Configuration
 @implements IDisposable
 @inject StatsMonitor Monitor
 @inject ServiceBoard Board
+@inject ApplianceTimeZone TimeZone
+@inject Toasts Toasts
 
-@* The statistics in real time: the processors, the memory and the disks of the host, then the use of each running service *@
+@*
+    The statistics in real time: the processors, the memory and the disks of the host, then the use of each running
+    service; the time zone of the appliance, which can be changed
+*@
 <PageHeader Title="@L["titles.status"]" DocumentTitle="@L["titles.status"]" />
 
 @if (Monitor.Host is not HostReading host)
@@ -64,6 +70,33 @@ else
     </section>
 }
 
+<section class="page-section" aria-labelledby="time-zone-title">
+    <h2 id="time-zone-title">@L["status.timeZone"]</h2>
+    <section class="card stack" aria-labelledby="time-zone-title">
+        @if (_zones is null)
+        {
+            <LoadingThread />
+        }
+        else
+        {
+            <form class="stack" @onsubmit="ChangeTimeZoneAsync">
+                <div class="form-grid">
+                    <LuxSelect TOption="string"
+                               TValue="string"
+                               Class="wide"
+                               AriaLabel="@L["status.timeZone"]"
+                               Items="_zones"
+                               @bind-Value="_zone"
+                               Disabled="_changing" />
+                </div>
+                <div class="actions time-zone-actions">
+                    <LuxButton Type="submit" Appearance="LuxButtonAppearance.Primary" Disabled="@(_zone is null || _zone == TimeZone.Current || _changing)" Loading="_changing" LoadingLabel="@L["setup.applying"]">@L["storage.apply"]</LuxButton>
+                </div>
+            </form>
+        }
+    </section>
+</section>
+
 @code {
     #region Fields
 
@@ -71,6 +104,21 @@ else
     /// The watch of the statistics while the page is open
     /// </summary>
     private IDisposable? _watch;
+
+    /// <summary>
+    /// The time zones of the host, or <see langword="null"/> while they are read
+    /// </summary>
+    private IReadOnlyList<string>? _zones;
+
+    /// <summary>
+    /// The time zone chosen
+    /// </summary>
+    private string? _zone;
+
+    /// <summary>
+    /// Whether the time zone is being changed
+    /// </summary>
+    private bool _changing;
 
     #endregion
 
@@ -88,15 +136,49 @@ else
     #region Protected methods
 
     /// <inheritdoc />
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
         this.Monitor.Updated += this.Refresh;
         this._watch = this.Monitor.Watch();
+        this._zone = this.TimeZone.Current;
+        try
+        {
+            this._zones = await this.TimeZone.ZonesAsync(CancellationToken.None);
+        }
+        catch (Exception error)
+        {
+            this._zones = [this.TimeZone.Current];
+            await this.Toasts.ErrorAsync(L["status.timeZoneFailed"], error.Message);
+        }
     }
 
     #endregion
 
     #region Private methods
+
+    /// <summary>
+    /// Gives the appliance the time zone chosen
+    /// </summary>
+    /// <returns>A task that completes when the zone is changed or the change failed</returns>
+    private async Task ChangeTimeZoneAsync()
+    {
+        if (this._zone is not string zone || this._changing)
+            return;
+        this._changing = true;
+        try
+        {
+            await this.TimeZone.SetAsync(zone, CancellationToken.None);
+            await this.Toasts.SuccessAsync(L["status.timeZoneChanged"]);
+        }
+        catch (Exception error)
+        {
+            await this.Toasts.ErrorAsync(L["status.timeZoneFailed"], error.Message);
+        }
+        finally
+        {
+            this._changing = false;
+        }
+    }
 
     /// <summary>
     /// Draws the page again after a reading

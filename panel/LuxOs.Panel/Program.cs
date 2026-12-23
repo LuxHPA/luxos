@@ -125,6 +125,7 @@ builder.Services.AddSingleton<StatsMonitor>();
 // A development run on another system gets stand-ins of the host, which a release build does not contain
 builder.Services.AddSingleton<LuxDspClient>();
 builder.Services.AddSingleton<LmsClient>();
+builder.Services.AddSingleton<ApplianceTimeZone>();
 builder.Services.AddSingleton<SetupWizard>();
 
 // The storage, with its alerts; the remote access; the backups on their schedule and their restore; Lux OS, with its

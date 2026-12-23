@@ -23,5 +23,12 @@ public interface IHostIdentity
     /// <returns>A task that completes when the host keeps the zone</returns>
     Task SetTimeZoneAsync(string timeZone, CancellationToken cancellation);
 
+    /// <summary>
+    /// The time zones the host knows
+    /// </summary>
+    /// <param name="cancellation">Cancels the request</param>
+    /// <returns>Their IANA names, in order</returns>
+    Task<IReadOnlyList<string>> TimeZonesAsync(CancellationToken cancellation);
+
     #endregion
 }
