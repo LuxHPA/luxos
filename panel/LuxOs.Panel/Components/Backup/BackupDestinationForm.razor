@@ -50,7 +50,7 @@
                            OptionText="@(entry => $"{entry.Volume.Label ?? entry.Volume.Path} · {entry.Disk.Model} · {Quantities.Bytes(entry.Volume.SizeBytes)}")"
                            OptionValue="@(entry => entry.Volume.Uuid)"
                            Value="@Value.VolumeUuid"
-                           ValueChanged="@((string? uuid) => ChangeAsync(Value with { VolumeUuid = uuid }))"
+                           ValueChanged="@((string? uuid) => ChangeAsync(Value with { VolumeUuid = uuid, VolumeLabel = UsbVolumes.FirstOrDefault(entry => entry.Volume.Uuid == uuid).Volume?.Label }))"
                            Disabled="Disabled" />
             </div>
         }

@@ -13,6 +13,7 @@ namespace LuxOs.Panel.Backup;
 /// <param name="Password">The password of an SMB share</param>
 /// <param name="VolumeUuid">The identifier of the filesystem of a USB disk</param>
 /// <param name="ArchiveName">The ZFS archive</param>
+/// <param name="VolumeLabel">The label of the filesystem of a USB disk, which names it</param>
 public sealed record BackupDestination(
     BackupDestinationKind Kind,
     ShareProtocol? Protocol = null,
@@ -21,7 +22,8 @@ public sealed record BackupDestination(
     string? User = null,
     string? Password = null,
     string? VolumeUuid = null,
-    string? ArchiveName = null)
+    string? ArchiveName = null,
+    string? VolumeLabel = null)
 {
     #region Constants
 
@@ -38,7 +40,7 @@ public sealed record BackupDestination(
     public override string ToString() => this.Kind switch
     {
         BackupDestinationKind.Share => new NetworkShare(this.Protocol ?? ShareProtocol.Smb, this.Server ?? string.Empty, this.SharePath ?? string.Empty, null).Address,
-        BackupDestinationKind.Usb => $"USB {this.VolumeUuid}",
+        BackupDestinationKind.Usb => $"USB {this.VolumeLabel ?? this.VolumeUuid}",
         _ => $"{this.ArchiveName}/{Folder}",
     };
 
