@@ -1,4 +1,3 @@
-@using LuxOs.Panel.Releases
 @* The version available of a row of the updates: the version, the source out of reach, or nothing before the first check *@
 @if (Error is not null)
 {
@@ -6,7 +5,7 @@
 }
 else if (!Checking)
 {
-    <span class="available numeric">@(Version?.ToString() ?? "—")</span>
+    <span class="available numeric" data-marquee><span class="marquee-text">@(Version ?? "—")</span></span>
 }
 
 @code {
@@ -28,7 +27,7 @@ else if (!Checking)
     /// The version available
     /// </summary>
     [Parameter]
-    public SemanticVersion? Version { get; set; }
+    public string? Version { get; set; }
 
     #endregion
 }

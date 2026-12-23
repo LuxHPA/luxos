@@ -85,8 +85,9 @@ public sealed class LuxPlayerInstaller : ILuxComponent
     /// <inheritdoc />
     public async Task InstallAsync(LuxRelease release, CancellationToken cancellation)
     {
+        SemanticVersion version = release.PlayerVersion ?? throw new InvalidOperationException("LuxPlayer is not released");
         if (release.PlayerArchive is null || release.PlayerChecksums is null)
-            throw new InvalidOperationException($"LuxPlayer {release.Version} has no {this._options.LuxPlayerAsset} with {LuxReleases.ChecksumsAsset}");
+            throw new InvalidOperationException($"LuxPlayer {version} has no {this._options.LuxPlayerAsset} with {LuxReleases.ChecksumsAsset}");
 
         string work = Path.Combine(this._options.DataRoot, "luxplayer.download");
         if (Directory.Exists(work))
@@ -107,7 +108,7 @@ public sealed class LuxPlayerInstaller : ILuxComponent
             string staged = Path.Combine(unpacked, ArchiveFolder);
             if (!File.Exists(Path.Combine(staged, Executable)))
                 throw new InvalidDataException($"{this._options.LuxPlayerAsset} has no {ArchiveFolder}/{Executable}");
-            await File.WriteAllTextAsync(Path.Combine(staged, VersionFile), release.Version.ToString(), cancellation);
+            await File.WriteAllTextAsync(Path.Combine(staged, VersionFile), version.ToString(), cancellation);
 
             await this._units.StopAsync(this._options.LuxPlayerUnit);
             if (Directory.Exists(this.Folder))

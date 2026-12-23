@@ -1,10 +1,11 @@
+using LuxOs.Panel.Catalog;
 using LuxOs.Panel.Configuration;
 using Microsoft.Extensions.Options;
 
 namespace LuxOs.Panel.Releases;
 
 /// <summary>
-/// The versions of Lux: LuxDSP and LuxPlayer move together, so a version of Lux is one released by both
+/// The releases of Lux: the latest of LuxDSP and the latest of LuxPlayer, each with its own version
 /// </summary>
 public sealed class LuxReleases
 {
@@ -49,10 +50,10 @@ public sealed class LuxReleases
     #region Public methods
 
     /// <summary>
-    /// The most recent version of Lux
+    /// The latest release of Lux
     /// </summary>
     /// <param name="cancellation">Cancels the requests</param>
-    /// <returns>The release, or <see langword="null"/> when LuxDSP and LuxPlayer share no version</returns>
+    /// <returns>The release, or <see langword="null"/> when neither LuxDSP nor LuxPlayer has one</returns>
     public async Task<LuxRelease?> LatestAsync(CancellationToken cancellation)
     {
         (IReadOnlyList<GitHubRelease> dsp, IReadOnlyList<GitHubRelease> player) = await this.ListAsync(cancellation);
@@ -60,36 +61,23 @@ public sealed class LuxReleases
     }
 
     /// <summary>
-    /// A version of Lux by its number
-    /// </summary>
-    /// <param name="version">The version</param>
-    /// <param name="cancellation">Cancels the requests</param>
-    /// <returns>The release</returns>
-    /// <exception cref="InvalidOperationException">LuxDSP and LuxPlayer did not both release the version</exception>
-    public async Task<LuxRelease> FindAsync(SemanticVersion version, CancellationToken cancellation)
-    {
-        (IReadOnlyList<GitHubRelease> dsp, IReadOnlyList<GitHubRelease> player) = await this.ListAsync(cancellation);
-        return Latest(
-                dsp.Where(release => release.Version == version).ToList(),
-                player.Where(release => release.Version == version).ToList(),
-                this._playerAsset)
-            ?? throw new InvalidOperationException($"Lux {version} is not released");
-    }
-
-    /// <summary>
-    /// The most recent version released by both LuxDSP and LuxPlayer
+    /// The latest release of LuxDSP and the latest of LuxPlayer
     /// </summary>
     /// <param name="dsp">The releases of LuxDSP</param>
     /// <param name="player">The releases of LuxPlayer</param>
     /// <param name="playerAsset">The LuxPlayer archive of this system</param>
-    /// <returns>The release, or <see langword="null"/> when they share no version</returns>
+    /// <returns>The release, or <see langword="null"/> when neither has one</returns>
     internal static LuxRelease? Latest(IReadOnlyList<GitHubRelease> dsp, IReadOnlyList<GitHubRelease> player, string playerAsset)
     {
-        HashSet<SemanticVersion> dspVersions = dsp.Select(release => release.Version).ToHashSet();
-        GitHubRelease? shared = player.Where(release => dspVersions.Contains(release.Version)).MaxBy(release => release.Version);
-        return shared is null
+        GitHubRelease? latestDsp = dsp.MaxBy(release => release.Version);
+        GitHubRelease? latestPlayer = player.MaxBy(release => release.Version);
+        return latestDsp is null && latestPlayer is null
             ? null
-            : new LuxRelease(shared.Version, shared.Assets.GetValueOrDefault(playerAsset), shared.Assets.GetValueOrDefault(ChecksumsAsset));
+            : new LuxRelease(
+                latestDsp?.Version,
+                latestPlayer?.Version,
+                latestPlayer?.Assets.GetValueOrDefault(playerAsset),
+                latestPlayer?.Assets.GetValueOrDefault(ChecksumsAsset));
     }
 
     #endregion
@@ -112,9 +100,24 @@ public sealed class LuxReleases
 }
 
 /// <summary>
-/// A version of Lux
+/// A release of Lux
 /// </summary>
-/// <param name="Version">The version of LuxDSP and LuxPlayer</param>
+/// <param name="DspVersion">The latest version of LuxDSP, when it has one</param>
+/// <param name="PlayerVersion">The latest version of LuxPlayer, when it has one</param>
 /// <param name="PlayerArchive">The LuxPlayer archive of this system, when the release has it</param>
 /// <param name="PlayerChecksums">The checksums of the LuxPlayer release, when it has them</param>
-public sealed record LuxRelease(SemanticVersion Version, Uri? PlayerArchive, Uri? PlayerChecksums);
+public sealed record LuxRelease(SemanticVersion? DspVersion, SemanticVersion? PlayerVersion, Uri? PlayerArchive, Uri? PlayerChecksums)
+{
+    /// <summary>
+    /// The version of a service of the release
+    /// </summary>
+    /// <param name="id">LuxDSP or LuxPlayer</param>
+    /// <returns>The version, when the service has one</returns>
+    public SemanticVersion? VersionOf(ServiceId id) => id == ServiceId.LuxDsp ? this.DspVersion : this.PlayerVersion;
+
+    /// <summary>
+    /// The versions of the release, in a line
+    /// </summary>
+    /// <returns>The version of LuxDSP and of LuxPlayer</returns>
+    public override string ToString() => $"LuxDSP {this.DspVersion?.ToString() ?? "—"} · LuxPlayer {this.PlayerVersion?.ToString() ?? "—"}";
+}

@@ -149,9 +149,7 @@ public sealed class ServiceOperations
         {
             LuxRelease latest = await this._releases.LatestAsync(cancellation)
                 ?? throw new InvalidOperationException("no version of Lux is released");
-            SemanticVersion version = await this._lux.VersionToInstallAsync(id, latest.Version, cancellation);
-            LuxRelease release = version == latest.Version ? latest : await this._releases.FindAsync(version, cancellation);
-            await this._lux[id].InstallAsync(release, cancellation);
+            await this._lux[id].InstallAsync(latest, cancellation);
         }
         else
         {
@@ -193,20 +191,20 @@ public sealed class ServiceOperations
     });
 
     /// <summary>
-    /// Moves LuxDSP and LuxPlayer, those installed, to one version of Lux
+    /// Moves LuxDSP and LuxPlayer, those installed, to their versions in a release of Lux
     /// </summary>
-    /// <param name="release">The version of Lux</param>
-    /// <returns>A task that completes when the installed services run the version</returns>
+    /// <param name="release">The release of Lux</param>
+    /// <returns>A task that completes when the installed services run their versions</returns>
     public Task UpdateLuxAsync(LuxRelease release) => this.RunAsync(null, OperationKind.Update, async cancellation =>
     {
         try
         {
             await this._lux.UpdateAsync(release, cancellation);
-            this._alerts.Record(AlertSeverity.Success, AlertCode.UpdateSucceeded, "Lux", release.Version.ToString());
+            this._alerts.Record(AlertSeverity.Success, AlertCode.UpdateSucceeded, "Lux", release.ToString());
         }
         catch (Exception error)
         {
-            this._alerts.Record(AlertSeverity.Failure, AlertCode.UpdateFailed, "Lux", release.Version.ToString(), error.Message);
+            this._alerts.Record(AlertSeverity.Failure, AlertCode.UpdateFailed, "Lux", release.ToString(), error.Message);
             throw;
         }
     });

@@ -3,7 +3,7 @@ using LuxOs.Panel.Catalog;
 namespace LuxOs.Panel.Releases;
 
 /// <summary>
-/// A service released with Lux, at the version of Lux
+/// A service released with Lux, at its version in a release of Lux
 /// </summary>
 public interface ILuxComponent
 {
@@ -17,9 +17,9 @@ public interface ILuxComponent
     Task<SemanticVersion?> InstalledVersionAsync(CancellationToken cancellation);
 
     /// <summary>
-    /// Installs a version of Lux in place of the one installed, if any
+    /// Installs its version in a release of Lux in place of the one installed, if any
     /// </summary>
-    /// <param name="release">The version of Lux</param>
+    /// <param name="release">The release of Lux</param>
     /// <param name="cancellation">Cancels the installation</param>
     /// <returns>A task that completes when the service runs the version</returns>
     Task InstallAsync(LuxRelease release, CancellationToken cancellation);

@@ -4,22 +4,22 @@ using LuxOs.Panel.Releases;
 namespace LuxOs.Panel.Tests;
 
 /// <summary>
-/// LuxDSP and LuxPlayer move together to one version of Lux
+/// LuxDSP and LuxPlayer move each to its latest release
 /// </summary>
 public sealed class LuxSuiteTests
 {
     #region Public methods
 
     [Fact]
-    public async Task UpdateMovesBothToTheSameVersion()
+    public async Task UpdateMovesEachToItsLatestVersion()
     {
         Component dsp = new Component(ServiceId.LuxDsp, Version(0, 3, 9));
         Component player = new Component(ServiceId.LuxPlayer, Version(0, 3, 7));
 
-        await new LuxSuite([dsp, player]).UpdateAsync(new LuxRelease(Version(0, 4, 0), null, null), CancellationToken.None);
+        await new LuxSuite([dsp, player]).UpdateAsync(new LuxRelease(Version(0, 4, 0), Version(0, 4, 1), null, null), CancellationToken.None);
 
         Assert.Equal(Version(0, 4, 0), dsp.Installed);
-        Assert.Equal(Version(0, 4, 0), player.Installed);
+        Assert.Equal(Version(0, 4, 1), player.Installed);
     }
 
     [Fact]
@@ -28,38 +28,23 @@ public sealed class LuxSuiteTests
         Component dsp = new Component(ServiceId.LuxDsp, Version(0, 3, 9));
         Component player = new Component(ServiceId.LuxPlayer, null);
 
-        await new LuxSuite([dsp, player]).UpdateAsync(new LuxRelease(Version(0, 4, 0), null, null), CancellationToken.None);
+        await new LuxSuite([dsp, player]).UpdateAsync(new LuxRelease(Version(0, 4, 0), Version(0, 4, 1), null, null), CancellationToken.None);
 
         Assert.Equal(Version(0, 4, 0), dsp.Installed);
         Assert.Null(player.Installed);
     }
 
     [Fact]
-    public async Task InstallTakesTheVersionOfTheOtherService()
-    {
-        LuxSuite suite = new LuxSuite([new Component(ServiceId.LuxDsp, Version(0, 3, 9)), new Component(ServiceId.LuxPlayer, null)]);
-
-        Assert.Equal(Version(0, 3, 9), await suite.VersionToInstallAsync(ServiceId.LuxPlayer, Version(0, 4, 0), CancellationToken.None));
-    }
-
-    [Fact]
-    public async Task InstallAloneTakesTheLatestVersion()
-    {
-        LuxSuite suite = new LuxSuite([new Component(ServiceId.LuxDsp, null), new Component(ServiceId.LuxPlayer, null)]);
-
-        Assert.Equal(Version(0, 4, 0), await suite.VersionToInstallAsync(ServiceId.LuxDsp, Version(0, 4, 0), CancellationToken.None));
-    }
-
-    [Fact]
-    public void LatestVersionIsTheHighestReleasedByBoth()
+    public void LatestIsTheHighestOfEach()
     {
         Uri archive = new Uri("https://example.org/luxplayer-linux-x64.tar.gz");
-        GitHubRelease[] dsp = [Release(0, 4, 1), Release(0, 4, 0), Release(0, 3, 9)];
-        GitHubRelease[] player = [Release(0, 4, 0, ("luxplayer-linux-x64.tar.gz", archive)), Release(0, 3, 9)];
+        GitHubRelease[] dsp = [Release(0, 4, 0), Release(0, 3, 10)];
+        GitHubRelease[] player = [Release(0, 4, 1, ("luxplayer-linux-x64.tar.gz", archive)), Release(0, 4, 0)];
 
         LuxRelease? latest = LuxReleases.Latest(dsp, player, "luxplayer-linux-x64.tar.gz");
 
-        Assert.Equal(Version(0, 4, 0), latest?.Version);
+        Assert.Equal(Version(0, 4, 0), latest?.DspVersion);
+        Assert.Equal(Version(0, 4, 1), latest?.PlayerVersion);
         Assert.Equal(archive, latest?.PlayerArchive);
     }
 
@@ -103,7 +88,7 @@ public sealed class LuxSuiteTests
         /// <inheritdoc />
         public Task InstallAsync(LuxRelease release, CancellationToken cancellation)
         {
-            this.Installed = release.Version;
+            this.Installed = release.VersionOf(this.Id);
             return Task.CompletedTask;
         }
     }

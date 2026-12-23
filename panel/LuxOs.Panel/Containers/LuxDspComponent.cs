@@ -46,10 +46,11 @@ public sealed class LuxDspComponent : ILuxComponent
     /// <inheritdoc />
     public async Task InstallAsync(LuxRelease release, CancellationToken cancellation)
     {
+        SemanticVersion version = release.DspVersion ?? throw new InvalidOperationException("LuxDSP is not released");
         if (await this._containers.InstalledTagAsync(this._blueprint, cancellation) is null)
-            await this._containers.InstallAsync(this.Id, this._blueprint, release.Version.ToString(), cancellation);
+            await this._containers.InstallAsync(this.Id, this._blueprint, version.ToString(), cancellation);
         else
-            await this._containers.UpdateAsync(this.Id, this._blueprint, release.Version.ToString(), cancellation);
+            await this._containers.UpdateAsync(this.Id, this._blueprint, version.ToString(), cancellation);
     }
 
     #endregion

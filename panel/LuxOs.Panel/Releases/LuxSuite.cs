@@ -3,7 +3,7 @@ using LuxOs.Panel.Catalog;
 namespace LuxOs.Panel.Releases;
 
 /// <summary>
-/// The services released with Lux, LuxDSP and LuxPlayer, which the appliance keeps at one version of Lux
+/// The services released with Lux, LuxDSP and LuxPlayer, which the appliance keeps at their latest releases
 /// </summary>
 public sealed class LuxSuite
 {
@@ -52,34 +52,17 @@ public sealed class LuxSuite
     }
 
     /// <summary>
-    /// The version a service of the suite installs: the one of the other services installed, otherwise the latest
+    /// Moves every installed service of the suite to its version in a release of Lux; a service not installed stays so
     /// </summary>
-    /// <param name="id">The service to install</param>
-    /// <param name="latest">The latest version of Lux</param>
-    /// <param name="cancellation">Cancels the requests</param>
-    /// <returns>The version to install</returns>
-    public async Task<SemanticVersion> VersionToInstallAsync(ServiceId id, SemanticVersion latest, CancellationToken cancellation)
-    {
-        foreach (ILuxComponent component in this._components.Where(component => component.Id != id))
-        {
-            if (await component.InstalledVersionAsync(cancellation) is SemanticVersion installed)
-                return installed;
-        }
-        return latest;
-    }
-
-    /// <summary>
-    /// Moves every installed service of the suite to a version of Lux; a service not installed stays so
-    /// </summary>
-    /// <param name="release">The version of Lux</param>
+    /// <param name="release">The release of Lux</param>
     /// <param name="cancellation">Cancels the installations</param>
-    /// <returns>A task that completes when every installed service runs the version</returns>
+    /// <returns>A task that completes when every installed service runs its version</returns>
     public async Task UpdateAsync(LuxRelease release, CancellationToken cancellation)
     {
         foreach (ILuxComponent component in this._components)
         {
             SemanticVersion? installed = await component.InstalledVersionAsync(cancellation);
-            if (installed is not null && installed != release.Version)
+            if (installed is not null && release.VersionOf(component.Id) is SemanticVersion target && installed != target)
                 await component.InstallAsync(release, cancellation);
         }
     }

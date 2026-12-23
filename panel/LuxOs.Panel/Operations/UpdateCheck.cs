@@ -156,7 +156,7 @@ public sealed class UpdateCheck
 /// </summary>
 /// <param name="Time">When the check ended</param>
 /// <param name="System">The latest release of Lux OS</param>
-/// <param name="Lux">The latest version of Lux</param>
+/// <param name="Lux">The latest release of Lux</param>
 /// <param name="Images">The latest release tag of each service checked by its image</param>
 public sealed record UpdateResult(DateTimeOffset Time, Available<SystemRelease?> System, Available<LuxRelease?> Lux, IReadOnlyDictionary<ServiceId, Available<SemanticVersion?>> Images);
 

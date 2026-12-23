@@ -30,7 +30,7 @@
             <span class="list-headline" data-marquee><span class="marquee-text">@SystemUpdate.Name</span></span>
             <span class="list-supporting" data-marquee><span class="marquee-text">@SystemDetail(system)</span></span>
         </div>
-        <AvailableVersion Checking="Check.Result is null" Error="@systemRelease?.Error" Version="@systemRelease?.Value?.Version" />
+        <AvailableVersion Checking="Check.Result is null" Error="@systemRelease?.Error" Version="@systemRelease?.Value?.Version.ToString()" />
         @if (system?.Slots.RestartPending == true)
         {
             <LuxButton Appearance="LuxButtonAppearance.Primary" OnClick="AskRestartAsync">@L["updates.restart"]</LuxButton>
@@ -54,14 +54,14 @@
             <span class="list-headline" data-marquee><span class="marquee-text">Lux</span></span>
             <span class="list-supporting" data-marquee><span class="marquee-text">@($"LuxDSP {dsp.Version ?? "—"} · LuxPlayer {player.Version ?? "—"}")</span></span>
         </div>
-        <AvailableVersion Checking="Check.Result is null" Error="@lux?.Error" Version="@lux?.Value?.Version" />
-        @if (lux?.Value is LuxRelease release && LuxBehind(release.Version, dsp, player))
+        <AvailableVersion Checking="Check.Result is null" Error="@lux?.Error" Version="@lux?.Value?.ToString()" />
+        @if (lux?.Value is LuxRelease release && LuxBehind(release, dsp, player))
         {
             <LuxButton Appearance="LuxButtonAppearance.Primary"
                        Disabled="@Busy"
                        Loading="@(Operations.Running is { Service: null })"
                        LoadingLabel="@L["updates.updating"]"
-                       OnClick="@(() => AskAsync("Lux", release.Version, () => Operations.UpdateLuxAsync(release)))">@L["updates.update"]</LuxButton>
+                       OnClick="@(() => AskAsync("Lux", release.ToString(), () => Operations.UpdateLuxAsync(release)))">@L["updates.update"]</LuxButton>
         }
     </li>
     @foreach (ServiceId id in s_images)
@@ -73,14 +73,14 @@
                 <span class="list-headline" data-marquee><span class="marquee-text">@L.ServiceName(status.Entry)</span></span>
                 <span class="list-supporting" data-marquee><span class="marquee-text">@(status.Version ?? "—")</span></span>
             </div>
-            <AvailableVersion Checking="Check.Result is null" Error="@available?.Error" Version="@available?.Value" />
+            <AvailableVersion Checking="Check.Result is null" Error="@available?.Error" Version="@available?.Value?.ToString()" />
             @if (available?.Value is SemanticVersion version && ImageBehind(status, version))
             {
                 <LuxButton Appearance="LuxButtonAppearance.Primary"
                            Disabled="@Busy"
                            Loading="@(Operations.Running?.Service == id)"
                            LoadingLabel="@L["updates.updating"]"
-                           OnClick="@(() => AskAsync(L.ServiceName(status.Entry), version, () => Operations.UpdateImageAsync(id, version)))">@L["updates.update"]</LuxButton>
+                           OnClick="@(() => AskAsync(L.ServiceName(status.Entry), version.ToString(), () => Operations.UpdateImageAsync(id, version)))">@L["updates.update"]</LuxButton>
             }
         </li>
     }
@@ -206,13 +206,14 @@
     #region Private methods
 
     /// <summary>
-    /// Whether an installed service of Lux runs a version older than <paramref name="latest"/>
+    /// Whether an installed service of Lux runs a version older than its latest release
     /// </summary>
-    /// <param name="latest">The latest version of Lux</param>
+    /// <param name="latest">The latest release of Lux</param>
     /// <param name="services">LuxDSP and LuxPlayer</param>
     /// <returns>Whether Lux can be updated</returns>
-    private static bool LuxBehind(SemanticVersion latest, params ServiceStatus[] services) =>
-        services.Any(status => SemanticVersion.TryParse(status.Version, out SemanticVersion installed) && installed < latest);
+    private static bool LuxBehind(LuxRelease latest, params ServiceStatus[] services) =>
+        services.Any(status => SemanticVersion.TryParse(status.Version, out SemanticVersion installed)
+                               && latest.VersionOf(status.Entry.Id) is SemanticVersion target && installed < target);
 
     /// <summary>
     /// Whether a service updated by its image runs a version older than <paramref name="latest"/>; the panel updates
@@ -322,10 +323,10 @@
     /// <param name="version">The version it updates to</param>
     /// <param name="update">The update</param>
     /// <returns>A task that completes when the confirmation is open</returns>
-    private async Task AskAsync(string target, SemanticVersion version, Func<Task> update)
+    private async Task AskAsync(string target, string version, Func<Task> update)
     {
         this._target = target;
-        this._version = version.ToString();
+        this._version = version;
         this._update = update;
         await this._dialog!.ShowAsync();
     }

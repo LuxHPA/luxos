@@ -6,7 +6,7 @@ namespace LuxOs.Panel.Catalog;
 public enum UpdatePolicy
 {
     /// <summary>
-    /// With the other Lux services, to the same version of Lux
+    /// With the other Lux services, each to its latest release
     /// </summary>
     Lux,
 
