@@ -16,9 +16,10 @@ public sealed class StorageMaintenance : IHostedService
     #region Constants
 
     /// <summary>
-    /// Starts a self-test of a kind on every disk smartctl finds, with the device type it finds: the kind in <c>$1</c>
+    /// Starts a self-test of a kind on every disk smartctl finds, with the device type it finds by opening the disk, since
+    /// without opening it a SATA disk passes for SCSI and refuses the test: the kind in <c>$1</c>
     /// </summary>
-    private const string SelfTestScript = "smartctl --scan | while read -r device flag type rest; do smartctl -d \"$$type\" -t \"$$1\" \"$$device\"; done";
+    private const string SelfTestScript = "smartctl --scan-open | while read -r device flag type rest; do smartctl -d \"$$type\" -t \"$$1\" \"$$device\"; done";
 
     #endregion
 
