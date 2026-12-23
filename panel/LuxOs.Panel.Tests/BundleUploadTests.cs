@@ -5,7 +5,7 @@ namespace LuxOs.Panel.Tests;
 
 /// <summary>
 /// A bundle uploaded from a computer arrives in pieces that resume where the file ends, is refused before it arrives
-/// when it cannot fit, and leaves nothing behind but the installed bundle while its slot waits for the restart
+/// when it cannot fit, and leaves nothing behind but the installed bundle until its slot boots and is confirmed
 /// </summary>
 public sealed class BundleUploadTests : IDisposable
 {
@@ -123,13 +123,18 @@ public sealed class BundleUploadTests : IDisposable
         Assert.Null(BundleUpload.Refusal(900_000_000, 900_000_000));
     }
 
-    [Fact]
-    public void StartDeletesEverythingButTheInstalledBundleWhileItsSlotWaits()
+    [Theory]
+    [InlineData("A", SlotHealth.Good, "system.1", true)]
+    [InlineData("B", SlotHealth.Bad, "system.0", null)]
+    [InlineData("B", SlotHealth.Good, "system.1", false)]
+    [InlineData("A", SlotHealth.Good, "system.0", false)]
+    public void InstalledBundleStaysUntilItsSlotIsConfirmed(string booted, SlotHealth bootedHealth, string primary, bool? keeps)
     {
-        string[] files = [Path.Combine(this._folder, BundleUpload.PartName), Path.Combine(this._folder, BundleUpload.BundleName), Path.Combine(this._folder, BundleUpload.InstalledName)];
+        string a = booted == "A" ? Status(bootedHealth) : "good";
+        string b = booted == "B" ? Status(bootedHealth) : "good";
+        string status = $$$"""{"compatible":"luxos-x86-64","booted":"{{{booted}}}","boot_primary":"{{{primary}}}","slots":[{"system.0":{"bootname":"A","boot_status":"{{{a}}}"}},{"system.1":{"bootname":"B","boot_status":"{{{b}}}"}}]}""";
 
-        Assert.Equal(files[..2], BundleUpload.Leftovers(files, true));
-        Assert.Equal(files, BundleUpload.Leftovers(files, false));
+        Assert.Equal(keeps, BundleUpload.KeepsInstalled(SlotOverview.Parse(status)));
     }
 
     [Fact]
@@ -143,6 +148,13 @@ public sealed class BundleUploadTests : IDisposable
     #endregion
 
     #region Private methods
+
+    /// <summary>
+    /// The boot status of a slot as RAUC writes it
+    /// </summary>
+    /// <param name="health">The health</param>
+    /// <returns>The status</returns>
+    private static string Status(SlotHealth health) => health == SlotHealth.Good ? "good" : "bad";
 
     /// <summary>
     /// A session of the bundle

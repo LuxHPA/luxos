@@ -67,7 +67,7 @@ public sealed class SystemImageTests
     {
         SlotOverview slots = SlotOverview.Parse(StatusOnA);
 
-        Assert.Equal(new SlotOverview("luxos-x86-64", "A", "B", SlotHealth.Good, false), slots);
+        Assert.Equal(new SlotOverview("luxos-x86-64", "A", SlotHealth.Good, "B", SlotHealth.Good, false), slots);
     }
 
     [Fact]
@@ -83,7 +83,7 @@ public sealed class SystemImageTests
     {
         string status = """{"compatible":"luxos-x86-64","variant":null,"system_version":null,"booted":"B","boot_primary":"system.1","slots":[{"system.0":{"class":"system","device":"/dev/disk/by-partuuid/2f5c1e7a-01","type":"raw","bootname":"A","state":"inactive","parent":null,"mountpoint":null,"boot_status":"bad"}},{"system.1":{"class":"system","device":"/dev/disk/by-partuuid/2f5c1e7a-02","type":"raw","bootname":"B","state":"booted","parent":null,"mountpoint":null,"boot_status":"good"}}]}""";
 
-        Assert.Equal(new SlotOverview("luxos-x86-64", "B", "A", SlotHealth.Bad, false), SlotOverview.Parse(status));
+        Assert.Equal(new SlotOverview("luxos-x86-64", "B", SlotHealth.Good, "A", SlotHealth.Bad, false), SlotOverview.Parse(status));
     }
 
     [Fact]

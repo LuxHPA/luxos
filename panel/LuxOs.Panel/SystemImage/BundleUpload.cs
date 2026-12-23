@@ -9,8 +9,8 @@ namespace LuxOs.Panel.SystemImage;
 /// The bundle of Lux OS uploaded from a computer, one at a time: it arrives in pieces on the data partition, where a new
 /// upload replaces the previous bundle; once complete RAUC reads it, and a bundle whose signature does not hold or that
 /// is for another system is refused and deleted, while the others wait to be installed as a release is. An installed
-/// bundle stays until the host boots the slot it wrote: whatever else the panel finds of the uploads when it starts is
-/// deleted
+/// bundle stays until the host boots the slot it wrote and confirms it: whatever else the panel finds of the uploads
+/// when it starts is deleted
 /// </summary>
 public sealed class BundleUpload : BackgroundService
 {
@@ -35,6 +35,15 @@ public sealed class BundleUpload : BackgroundService
     /// The file of the bundle once installed
     /// </summary>
     internal const string InstalledName = "installed.raucb";
+
+    #endregion
+
+    #region Static fields
+
+    /// <summary>
+    /// How often a start of the panel on a slot on trial asks whether the system confirmed it
+    /// </summary>
+    private static readonly TimeSpan s_trialPoll = TimeSpan.FromSeconds(30);
 
     #endregion
 
@@ -243,14 +252,14 @@ public sealed class BundleUpload : BackgroundService
         : null;
 
     /// <summary>
-    /// The files of the uploads a start of the panel deletes: all of them, but the installed bundle while the host has
-    /// still to boot the slot it wrote
+    /// What becomes of the installed bundle when the panel starts: it stays while the host has still to boot the slot it
+    /// wrote, it waits while the slot booted is on trial, and it goes once the slot booted is confirmed with no other
+    /// slot to boot next, after the update or after the fallback from it
     /// </summary>
-    /// <param name="files">The files of the folder of the uploads</param>
-    /// <param name="restartPending">The next boot starts the slot of the last installation</param>
-    /// <returns>The files to delete</returns>
-    internal static IEnumerable<string> Leftovers(IEnumerable<string> files, bool restartPending) =>
-        files.Where(file => !restartPending || Path.GetFileName(file) != InstalledName);
+    /// <param name="slots">The slots</param>
+    /// <returns>Whether the bundle stays, or <see langword="null"/> while the slot booted is on trial</returns>
+    internal static bool? KeepsInstalled(SlotOverview slots) =>
+        slots.BootedHealth != SlotHealth.Good ? null : slots.RestartPending;
 
     #endregion
 
@@ -262,22 +271,33 @@ public sealed class BundleUpload : BackgroundService
         if (!Directory.Exists(this._folder))
             return;
 
-        bool restartPending;
-        try
+        string installed = Path.Combine(this._folder, InstalledName);
+        bool keep = false;
+        while (File.Exists(installed))
         {
-            restartPending = (await this._image.SlotsAsync(stoppingToken)).RestartPending;
-        }
-        catch (Exception error) when (error is HostCommandException or IOException or JsonException or KeyNotFoundException or InvalidOperationException)
-        {
-            // Without the slots, the installed bundle waits for the next start
-            this._logger.LogWarning("the slots of Lux OS could not be read: {Error}", error.Message);
-            restartPending = true;
+            bool? decision;
+            try
+            {
+                decision = KeepsInstalled(await this._image.SlotsAsync(stoppingToken));
+            }
+            catch (Exception error) when (error is HostCommandException or IOException or JsonException or KeyNotFoundException or InvalidOperationException)
+            {
+                // Without the slots, the installed bundle waits for the next start
+                this._logger.LogWarning("the slots of Lux OS could not be read: {Error}", error.Message);
+                decision = true;
+            }
+            if (decision is bool settled)
+            {
+                keep = settled;
+                break;
+            }
+            await Task.Delay(s_trialPoll, stoppingToken);
         }
         lock (this._gate)
         {
             if (this.State is not null)
                 return;
-            foreach (string file in Leftovers(Directory.GetFiles(this._folder), restartPending))
+            foreach (string file in Directory.GetFiles(this._folder).Where(file => !keep || file != installed))
                 File.Delete(file);
         }
     }

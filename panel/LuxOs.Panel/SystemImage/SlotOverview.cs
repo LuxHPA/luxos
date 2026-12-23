@@ -3,16 +3,18 @@ using System.Text.Json;
 namespace LuxOs.Panel.SystemImage;
 
 /// <summary>
-/// The two system slots as the user sees them: the one the system runs from, the other one with whether it boots, and
-/// whether the next boot moves to the other one; with the compatible string of the system, which a bundle must declare
-/// to be installed
+/// The two system slots as the user sees them: the one the system runs from, whether the system confirmed it, the other
+/// one with whether it boots, and whether the next boot moves to the other one; with the compatible string of the
+/// system, which a bundle must declare to be installed
 /// </summary>
 /// <param name="Compatible">The compatible string of the system, as <c>luxos-x86-64</c></param>
 /// <param name="Booted">The boot name of the slot the system runs from, as <c>A</c></param>
+/// <param name="BootedHealth">Whether the slot the system runs from is confirmed: a slot on trial after an update is
+/// not good until the system confirms it</param>
 /// <param name="Other">The boot name of the other slot, or <see langword="null"/> when the system has one slot</param>
 /// <param name="OtherHealth">Whether the other slot boots</param>
 /// <param name="RestartPending">The next boot starts the other slot, which holds a newly installed system</param>
-public sealed record SlotOverview(string Compatible, string Booted, string? Other, SlotHealth OtherHealth, bool RestartPending)
+public sealed record SlotOverview(string Compatible, string Booted, SlotHealth BootedHealth, string? Other, SlotHealth OtherHealth, bool RestartPending)
 {
     #region Public methods
 
@@ -34,6 +36,7 @@ public sealed record SlotOverview(string Compatible, string Booted, string? Othe
         string? primary = root.TryGetProperty("boot_primary", out JsonElement primaryElement) ? primaryElement.GetString() : null;
 
         string? other = null;
+        SlotHealth bootedHealth = SlotHealth.Unknown;
         SlotHealth health = SlotHealth.Unknown;
         string? primaryBootName = null;
         foreach (JsonProperty slot in root.GetProperty("slots").EnumerateArray().SelectMany(entry => entry.EnumerateObject()))
@@ -44,18 +47,22 @@ public sealed record SlotOverview(string Compatible, string Booted, string? Othe
 
             if (slot.Name == primary)
                 primaryBootName = bootName;
-            if (bootName == booted)
-                continue;
-
-            other = bootName;
-            health = (slot.Value.TryGetProperty("boot_status", out JsonElement status) ? status.GetString() : null) switch
+            SlotHealth slotHealth = (slot.Value.TryGetProperty("boot_status", out JsonElement status) ? status.GetString() : null) switch
             {
                 "good" => SlotHealth.Good,
                 "bad" => SlotHealth.Bad,
                 _ => SlotHealth.Unknown,
             };
+            if (bootName == booted)
+            {
+                bootedHealth = slotHealth;
+                continue;
+            }
+
+            other = bootName;
+            health = slotHealth;
         }
-        return new SlotOverview(compatible, booted, other, health, primaryBootName is not null && primaryBootName != booted);
+        return new SlotOverview(compatible, booted, bootedHealth, other, health, primaryBootName is not null && primaryBootName != booted);
     }
 
     #endregion
