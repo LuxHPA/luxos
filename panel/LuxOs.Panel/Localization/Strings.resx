@@ -540,6 +540,15 @@
   <data name="setup.music.reachedSmb" xml:space="preserve">
     <value>Share reached · SMB {0}</value>
   </data>
+  <data name="setup.music.errors.denied" xml:space="preserve">
+    <value>Wrong user or password</value>
+  </data>
+  <data name="setup.music.errors.notFound" xml:space="preserve">
+    <value>The share is not on the server</value>
+  </data>
+  <data name="setup.music.errors.unreachable" xml:space="preserve">
+    <value>The server does not answer</value>
+  </data>
   <data name="setup.music.unreached" xml:space="preserve">
     <value>Share not reached</value>
   </data>

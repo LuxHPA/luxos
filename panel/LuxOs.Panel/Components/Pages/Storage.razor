@@ -206,7 +206,7 @@ else
                         </div>
                         @if (_shareTest is { Reached: false, Error: string testError } && _tested == Share)
                         {
-                            <p class="field-error" role="alert">@testError</p>
+                            <p class="field-error" role="alert">@L.ShareError(testError)</p>
                         }
                         break;
                     default:

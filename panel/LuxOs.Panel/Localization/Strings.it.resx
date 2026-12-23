@@ -540,6 +540,15 @@
   <data name="setup.music.reachedSmb" xml:space="preserve">
     <value>Condivisione raggiunta · SMB {0}</value>
   </data>
+  <data name="setup.music.errors.denied" xml:space="preserve">
+    <value>Utente o password errati</value>
+  </data>
+  <data name="setup.music.errors.notFound" xml:space="preserve">
+    <value>La condivisione non è sul server</value>
+  </data>
+  <data name="setup.music.errors.unreachable" xml:space="preserve">
+    <value>Il server non risponde</value>
+  </data>
   <data name="setup.music.unreached" xml:space="preserve">
     <value>Condivisione non raggiunta</value>
   </data>

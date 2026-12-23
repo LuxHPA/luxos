@@ -128,7 +128,7 @@ else
     </div>
     @if (Tested is { Reached: false, Error: string error })
     {
-        <p class="field-error" role="alert">@error</p>
+        <p class="field-error" role="alert">@L.ShareError(error)</p>
     }
 }
 <StepActions CanAdvance="CanAdvance" Busy="_testing" />
