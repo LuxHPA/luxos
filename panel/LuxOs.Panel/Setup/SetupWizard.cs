@@ -144,6 +144,9 @@ public sealed class SetupWizard
         this._archives = archives;
         this._remote = remote;
         this._options = options.Value;
+        // After a restart of the panel the setup goes on with the name the appliance already took
+        this.Answers.HostName = store.Current.HostName;
+        this.Answers.Name = store.Current.Name;
     }
 
     #endregion
@@ -171,12 +174,12 @@ public sealed class SetupWizard
     /// <summary>
     /// Gives the host the name typed and opens the next step
     /// </summary>
-    /// <param name="hostName">The host name</param>
+    /// <param name="hostName">The host name of the name typed</param>
     /// <returns>A task that completes when the host has the name</returns>
     public async Task ApplyNameAsync(string hostName)
     {
         await this._identity.SetHostNameAsync(hostName, CancellationToken.None);
-        await this._store.UpdateAsync(settings => settings with { HostName = hostName });
+        await this._store.UpdateAsync(settings => settings with { Name = this.Answers.Name, HostName = hostName });
         this.Answers.HostName = hostName;
         this.Next();
     }
