@@ -882,7 +882,7 @@ else
         archive.Lost ? "lost" : archive.Resilvering ? "restoring" : archive.Expanding ? "expanding" : archive.Protected ? (archive.Mode == ArchiveMode.Single ? "online" : "protected") : "unprotected";
 
     /// <summary>
-    /// How many more disks the archive can lose: what its mode tolerates, less the disks already out of it
+    /// How many more disks the archive can lose: what its mode tolerates, less the disks out of it or still being rebuilt
     /// </summary>
     /// <param name="archive">The archive</param>
     /// <returns>The number of disks</returns>
@@ -890,7 +890,9 @@ else
     {
         List<ArchiveMember> members = archive.Members.Where(member => !member.Replacing || member.State == Archive.Online).ToList();
         int tolerated = archive.Mode?.FailuresTolerated(members.Count) ?? 0;
-        return Math.Max(0, tolerated - members.Count(member => member.State != Archive.Online));
+        // a new disk counts only once the rebuild onto it is over
+        int missing = members.Count(member => member.State != Archive.Online || (member.Replacing && archive.Resilvering));
+        return Math.Max(0, tolerated - missing);
     }
 
     /// <summary>
