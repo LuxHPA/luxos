@@ -60,6 +60,11 @@ public sealed class ServiceOperations
     private readonly AlertBoard _alerts;
 
     /// <summary>
+    /// The API of LuxDSP
+    /// </summary>
+    private readonly LuxDspClient _luxDsp;
+
+    /// <summary>
     /// Stops the operations when the panel stops
     /// </summary>
     private readonly CancellationToken _stopping;
@@ -85,6 +90,7 @@ public sealed class ServiceOperations
     /// <param name="registry">The registries of the images</param>
     /// <param name="panel">The update of the panel by itself</param>
     /// <param name="alerts">The alerts</param>
+    /// <param name="luxDsp">The API of LuxDSP</param>
     /// <param name="lifetime">The life of the panel</param>
     public ServiceOperations(
         ServiceCatalog catalog,
@@ -96,6 +102,7 @@ public sealed class ServiceOperations
         ImageRegistry registry,
         PanelUpdate panel,
         AlertBoard alerts,
+        LuxDspClient luxDsp,
         IHostApplicationLifetime lifetime)
     {
         this._catalog = catalog;
@@ -107,6 +114,7 @@ public sealed class ServiceOperations
         this._registry = registry;
         this._panel = panel;
         this._alerts = alerts;
+        this._luxDsp = luxDsp;
         this._stopping = lifetime.ApplicationStopping;
     }
 
@@ -116,11 +124,13 @@ public sealed class ServiceOperations
 
     /// <summary>
     /// Installs a service at its current version: for LuxDSP and LuxPlayer the version of the other one when installed,
-    /// otherwise the latest of Lux; for the other images their latest release tag
+    /// otherwise the latest of Lux; for the other images their latest release tag. LuxDSP and a media server, installed
+    /// one after the other in either order, are linked: the media server becomes the source of LuxDSP
     /// </summary>
     /// <param name="id">The service</param>
+    /// <param name="link">Whether to link LuxDSP to the media server of the appliance</param>
     /// <returns>A task that completes when the service runs</returns>
-    public Task InstallAsync(ServiceId id) => this.RunAsync(id, OperationKind.Install, async cancellation =>
+    public Task InstallAsync(ServiceId id, bool link = true) => this.RunAsync(id, OperationKind.Install, async cancellation =>
     {
         CatalogEntry entry = this._catalog[id];
         if (this._catalog.Blocker(id, this._board.Statuses.Where(status => status.Installed).Select(status => status.Entry.Id)) is CatalogEntry blocker)
@@ -139,6 +149,15 @@ public sealed class ServiceOperations
             ContainerBlueprint blueprint = entry.Container!;
             string tag = blueprint.FixedTag ?? (await this.LatestTagAsync(blueprint.Repository, cancellation)).ToString();
             await this._containers.InstallAsync(id, blueprint, tag, cancellation);
+        }
+
+        if (link)
+        {
+            IEnumerable<CatalogEntry> installed = this._board.Statuses.Where(status => status.Installed && status.Entry.Id != id).Select(status => status.Entry);
+            if (id == ServiceId.LuxDsp && installed.FirstOrDefault(other => other.MediaServer) is CatalogEntry server)
+                await this._luxDsp.UseLocalSourceAsync(server.Id, cancellation);
+            else if (entry.MediaServer && installed.Any(other => other.Id == ServiceId.LuxDsp))
+                await this._luxDsp.UseLocalSourceAsync(id, cancellation);
         }
     });
 

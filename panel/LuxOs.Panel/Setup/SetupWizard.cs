@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Sockets;
 using LuxHPA.Api;
 using LuxOs.Panel.Backup;
 using LuxOs.Panel.Catalog;
@@ -238,9 +237,9 @@ public sealed class SetupWizard
         if (this._board[ServiceId.LuxDsp].Installed)
             await this._operations.ReconfigureAsync(ServiceId.LuxDsp);
         else
-            await this._operations.InstallAsync(ServiceId.LuxDsp);
+            await this._operations.InstallAsync(ServiceId.LuxDsp, false);
 
-        VulkanReport report = await this._luxDsp.VulkanAsync(await this.LuxDspAddressAsync(), CancellationToken.None);
+        VulkanReport report = await this._luxDsp.VulkanAsync(CancellationToken.None);
         this.Answers.GraphicsCheck = (card?.Slot, report);
         this.Changed?.Invoke();
         return report;
@@ -308,14 +307,14 @@ public sealed class SetupWizard
             {
                 await this._board.RefreshAsync(CancellationToken.None);
                 if (!this._board[service].Installed)
-                    await this._operations.InstallAsync(service);
+                    await this._operations.InstallAsync(service, false);
             }));
         }
         // A restored LuxDSP keeps the source it had
         if (layout.MediaServer && layout.LuxDsp && !restored)
         {
             tasks.Add(new SetupTask("luxDspSource", answers.MediaServer.ToString(), async () =>
-                await this._luxDsp.UseLocalSourceAsync(await this.LuxDspAddressAsync(), answers.MediaServer, CancellationToken.None)));
+                await this._luxDsp.UseLocalSourceAsync(answers.MediaServer, CancellationToken.None)));
         }
         if (restored && this._remote.Settings is { Enabled: true } remote)
             tasks.Add(new SetupTask("remoteAccess", remote.Domain, () => this._remote.EnableAsync(remote, CancellationToken.None)));
@@ -431,17 +430,6 @@ public sealed class SetupWizard
             }
             this.Changed?.Invoke();
         }
-    }
-
-    /// <summary>
-    /// The address of LuxDSP on the home network: the first IPv4 address of a connected interface of the host
-    /// </summary>
-    /// <returns>The address</returns>
-    private async Task<Uri> LuxDspAddressAsync()
-    {
-        IReadOnlyList<HostInterface> interfaces = await this._network.InterfacesAsync(CancellationToken.None);
-        IPAddress address = interfaces.Where(entry => entry.Connected).SelectMany(entry => entry.Addresses).First(entry => entry.Address.AddressFamily == AddressFamily.InterNetwork).Address;
-        return new Uri($"http://{address}:{this._options.LuxDspPort}/");
     }
 
     #endregion

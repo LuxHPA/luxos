@@ -1,8 +1,12 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Net.Sockets;
 using LuxHPA.Api;
 using LuxHPA.Api.Json;
 using LuxOs.Panel.Catalog;
+using LuxOs.Panel.Configuration;
+using LuxOs.Panel.Network;
+using Microsoft.Extensions.Options;
 
 namespace LuxOs.Panel.Containers;
 
@@ -40,17 +44,45 @@ public sealed class LuxDspClient
 
     #endregion
 
+    #region Fields
+
+    /// <summary>
+    /// The network of the host
+    /// </summary>
+    private readonly INetworkSettings _network;
+
+    /// <summary>
+    /// The settings of the panel
+    /// </summary>
+    private readonly PanelOptions _options;
+
+    #endregion
+
+    #region Constructor
+
+    /// <summary>
+    /// Creates the client
+    /// </summary>
+    /// <param name="network">The network of the host, whose address reaches LuxDSP</param>
+    /// <param name="options">The settings of the panel</param>
+    public LuxDspClient(INetworkSettings network, IOptions<PanelOptions> options)
+    {
+        this._network = network;
+        this._options = options.Value;
+    }
+
+    #endregion
+
     #region Public methods
 
     /// <summary>
     /// What the Vulkan check of LuxDSP found at its start, once LuxDSP answers
     /// </summary>
-    /// <param name="address">The address of LuxDSP</param>
     /// <param name="cancellation">Cancels the requests</param>
     /// <returns>The outcome of the check</returns>
-    public async Task<VulkanReport> VulkanAsync(Uri address, CancellationToken cancellation)
+    public async Task<VulkanReport> VulkanAsync(CancellationToken cancellation)
     {
-        using HttpClient client = await OpenAsync(address, cancellation);
+        using HttpClient client = await OpenAsync(await this.AddressAsync(cancellation), cancellation);
         SystemInfo system = (await client.GetFromJsonAsync("api/system", ApiJsonContext.Relaxed.SystemInfo, cancellation))!;
         return system.Vulkan;
     }
@@ -58,13 +90,12 @@ public sealed class LuxDspClient
     /// <summary>
     /// Sets the media server of the same host as the source of LuxDSP, with its control for LMS; the other settings stay
     /// </summary>
-    /// <param name="address">The address of LuxDSP</param>
     /// <param name="mediaServer">The media server, LMS or Roon</param>
     /// <param name="cancellation">Cancels the requests</param>
     /// <returns>A task that completes when LuxDSP saved the source</returns>
-    public async Task UseLocalSourceAsync(Uri address, ServiceId mediaServer, CancellationToken cancellation)
+    public async Task UseLocalSourceAsync(ServiceId mediaServer, CancellationToken cancellation)
     {
-        using HttpClient client = await OpenAsync(address, cancellation);
+        using HttpClient client = await OpenAsync(await this.AddressAsync(cancellation), cancellation);
         RuntimeSettings current = (await client.GetFromJsonAsync("api/settings", ApiJsonContext.Relaxed.RuntimeSettings, cancellation))!;
         TransportSettings stream = new TransportSettings.SlimProto(SlimProtoPort);
         SourceUpdate source = mediaServer == ServiceId.Lms
@@ -78,6 +109,18 @@ public sealed class LuxDspClient
     #endregion
 
     #region Private methods
+
+    /// <summary>
+    /// The address of LuxDSP on the home network: the first IPv4 address of a connected interface of the host
+    /// </summary>
+    /// <param name="cancellation">Cancels the reading of the network</param>
+    /// <returns>The address</returns>
+    private async Task<Uri> AddressAsync(CancellationToken cancellation)
+    {
+        IReadOnlyList<HostInterface> interfaces = await this._network.InterfacesAsync(cancellation);
+        IPAddress address = interfaces.Where(entry => entry.Connected).SelectMany(entry => entry.Addresses).First(entry => entry.Address.AddressFamily == AddressFamily.InterNetwork).Address;
+        return new Uri($"http://{address}:{this._options.LuxDspPort}/");
+    }
 
     /// <summary>
     /// Waits for LuxDSP to answer and opens a session of the home network, whose cookie and token the client carries
