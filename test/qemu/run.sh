@@ -1,7 +1,8 @@
 #!/bin/bash
-# Boots an installed Lux OS disk image in QEMU and runs a test: system-image-test.py by default, or update-test.py
-# with the disk image of the test bundles in the same folder as the disk.
-# Usage: test/qemu/run.sh <disk.raw> <bios|uefi> <work dir> [update <bundles.img>]
+# Boots an installed Lux OS disk image in QEMU and runs a test: system-image-test.py by default, update-test.py with
+# the disk image of the test bundles in the same folder as the disk, or stick-test.py with the ISO of the installation
+# stick in place of the disk.
+# Usage: test/qemu/run.sh <disk.raw|stick.iso> <bios|uefi> <work dir> [update <bundles.img> | stick]
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -10,6 +11,8 @@ work=$(mkdir -p "$3" && cd "$3" && pwd)
 test=(system-image-test.py)
 if [[ ${4:-} == update ]]; then
   test=(update-test.py "/images/$(basename "$5")")
+elif [[ ${4:-} == stick ]]; then
+  test=(stick-test.py)
 fi
 
 docker build -q -t luxos-build-qemu "$here" >/dev/null
