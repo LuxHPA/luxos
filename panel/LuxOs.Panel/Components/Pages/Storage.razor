@@ -760,7 +760,7 @@ else
     }
 
     /// <summary>
-    /// Takes a disk in or out of the new archive, suggesting the mode the number of disks allows
+    /// Takes a disk in or out of the new archive, suggesting the mode for the number of disks taken, as the first setup does
     /// </summary>
     /// <param name="path">The disk</param>
     /// <param name="taken">Whether it is taken</param>
@@ -770,9 +770,7 @@ else
             this._archiveDisks.Add(path);
         else
             this._archiveDisks.Remove(path);
-        IReadOnlyList<ArchiveMode> modes = ArchiveMode.For(this._archiveDisks.Count);
-        if (this._archiveMode is null || !modes.Contains(this._archiveMode))
-            this._archiveMode = modes.LastOrDefault();
+        this._archiveMode = this._archiveDisks.Count > 0 ? ArchiveMode.Suggested(this._archiveDisks.Count) : null;
     }
 
     /// <summary>
