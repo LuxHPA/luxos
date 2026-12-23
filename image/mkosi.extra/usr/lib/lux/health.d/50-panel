@@ -1,0 +1,3 @@
+#!/bin/sh
+# The panel answers: without it the appliance cannot be managed or updated again.
+exec curl --silent --fail --output /dev/null --max-time 10 http://127.0.0.1/

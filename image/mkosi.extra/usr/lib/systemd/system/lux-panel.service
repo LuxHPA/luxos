@@ -1,0 +1,13 @@
+[Unit]
+Description=Start the Lux OS panel
+Requires=docker.service
+After=docker.service lux-lan-firewall.service
+RequiresMountsFor=/var/lib/lux
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/lux/lux-panel
+
+[Install]
+WantedBy=multi-user.target

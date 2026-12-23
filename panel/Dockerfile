@@ -1,6 +1,6 @@
 # The Lux OS panel for linux/amd64, built from this repository and the library repositories cloned next to it. Build
 # from the folder that holds the clones:
-#   docker build --platform linux/amd64 --build-arg VERSION=<version> -f luxos-panel/panel/Dockerfile -t ghcr.io/luxhpa/luxos-panel .
+#   docker build --platform linux/amd64 --build-arg VERSION=<version> -f luxos/panel/Dockerfile -t ghcr.io/luxhpa/luxos-panel .
 #
 # The panel drives the host it runs on: the Docker Engine through its socket, systemd, NetworkManager, hostnamed and
 # timedated through the system bus, and the commands of the host (lsblk, zpool, mount, smbpasswd, useradd) through
@@ -19,12 +19,12 @@ FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 ARG VERSION=0.1.0
 
 WORKDIR /src
-COPY luxos-panel luxos-panel
+COPY luxos/panel luxos/panel
 COPY luxapi luxapi
 COPY luxdesign luxdesign
 
 # The symbols go inside the assemblies, so the stack traces keep their line numbers.
-RUN dotnet publish luxos-panel/panel/LuxOs.Panel/LuxOs.Panel.csproj -c Release -r linux-x64 --self-contained \
+RUN dotnet publish luxos/panel/LuxOs.Panel/LuxOs.Panel.csproj -c Release -r linux-x64 --self-contained \
         -p:Version="$VERSION" -p:DebugType=embedded -o /out
 
 # The licenses of the .NET runtime inside the executable, of the Geist fonts and of the Lucide icons.
@@ -35,7 +35,7 @@ RUN mkdir -p /doc/licenses/dotnet /doc/licenses/geist /doc/licenses/lucide \
     && find /doc -type d -exec chmod 0755 {} + \
     && find /doc -type f -exec chmod 0644 {} +
 
-FROM --platform=linux/amd64 debian:13-slim
+FROM debian:13-slim
 
 ARG VERSION=0.1.0
 
