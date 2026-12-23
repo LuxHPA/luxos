@@ -26,7 +26,7 @@ public sealed class SystemBus
     /// <param name="signature">The signature of its arguments, empty for none</param>
     /// <param name="write">Writes the arguments</param>
     /// <returns>A task that completes when the method answered</returns>
-    public Task CallAsync(BusCall call, string signature, Action<MessageWriter> write) =>
+    public Task CallAsync(BusCall call, string signature, ArgumentWriter write) =>
         this.CallAsync(call, signature, write, static (Message _, object? _) => true);
 
     /// <summary>
@@ -38,15 +38,20 @@ public sealed class SystemBus
     /// <param name="write">Writes the arguments</param>
     /// <param name="read">Reads the answer</param>
     /// <returns>The answer</returns>
-    public Task<T> CallAsync<T>(BusCall call, string signature, Action<MessageWriter> write, MessageValueReader<T> read)
+    public Task<T> CallAsync<T>(BusCall call, string signature, ArgumentWriter write, MessageValueReader<T> read)
     {
         DBusConnection connection = DBusConnection.System;
         MessageBuffer message;
-        using (MessageWriter writer = connection.GetMessageWriter())
+        MessageWriter writer = connection.GetMessageWriter();
+        try
         {
             writer.WriteMethodCallHeader(call.Destination, call.Path, call.Interface, call.Method, signature.Length == 0 ? null : signature);
-            write(writer);
+            write(ref writer);
             message = writer.CreateMessage();
+        }
+        finally
+        {
+            writer.Dispose();
         }
         return connection.CallMethodAsync(message, read);
     }
@@ -62,7 +67,7 @@ public sealed class SystemBus
         this.CallAsync(
             new BusCall(destination, path, PropertiesInterface, "GetAll"),
             "s",
-            writer => writer.WriteString(interfaceName),
+            (ref MessageWriter writer) => writer.WriteString(interfaceName),
             static (Message reply, object? _) => reply.GetBodyReader().ReadDictionaryOfStringToVariantValue());
 
     /// <summary>
@@ -77,7 +82,7 @@ public sealed class SystemBus
         this.CallAsync(
             new BusCall(destination, path, PropertiesInterface, "Get"),
             "ss",
-            writer =>
+            (ref MessageWriter writer) =>
             {
                 writer.WriteString(interfaceName);
                 writer.WriteString(property);
@@ -86,6 +91,13 @@ public sealed class SystemBus
 
     #endregion
 }
+
+/// <summary>
+/// Writes the arguments of a method call; the writer is a struct whose position moves as it writes, so it goes by
+/// reference, or the message would end with an empty body
+/// </summary>
+/// <param name="writer">The writer of the message</param>
+public delegate void ArgumentWriter(ref MessageWriter writer);
 
 /// <summary>
 /// A method of a service of the bus

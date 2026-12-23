@@ -1,3 +1,5 @@
+using Tmds.DBus.Protocol;
+
 namespace LuxOs.Panel.HostSystem;
 
 /// <summary>
@@ -39,7 +41,7 @@ public sealed class SystemdHostIdentity(SystemBus bus) : IHostIdentity
         // The static name is the one kept; the transient name follows it at once, without a restart
         foreach (string method in (string[])["SetStaticHostname", "SetHostname"])
         {
-            await bus.CallAsync(new BusCall(HostNameService, HostNamePath, HostNameService, method), "sb", writer =>
+            await bus.CallAsync(new BusCall(HostNameService, HostNamePath, HostNameService, method), "sb", (ref MessageWriter writer) =>
             {
                 writer.WriteString(hostName);
                 writer.WriteBool(false);
@@ -49,7 +51,7 @@ public sealed class SystemdHostIdentity(SystemBus bus) : IHostIdentity
 
     /// <inheritdoc />
     public Task SetTimeZoneAsync(string timeZone, CancellationToken cancellation) =>
-        bus.CallAsync(new BusCall(TimeService, TimePath, TimeService, "SetTimezone"), "sb", writer =>
+        bus.CallAsync(new BusCall(TimeService, TimePath, TimeService, "SetTimezone"), "sb", (ref MessageWriter writer) =>
         {
             writer.WriteString(timeZone);
             writer.WriteBool(false);

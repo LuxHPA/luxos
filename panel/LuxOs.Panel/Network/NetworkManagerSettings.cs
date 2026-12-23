@@ -158,7 +158,7 @@ public sealed class NetworkManagerSettings(SystemBus bus) : INetworkSettings
         string device = await this.DeviceAsync(interfaceName);
         try
         {
-            await bus.CallAsync(new BusCall(Service, device, WirelessInterface, "RequestScan"), "a{sv}", writer => writer.WriteDictionary(new Dictionary<string, VariantValue>()));
+            await bus.CallAsync(new BusCall(Service, device, WirelessInterface, "RequestScan"), "a{sv}", (ref MessageWriter writer) => writer.WriteDictionary(new Dictionary<string, VariantValue>()));
             await Task.Delay(s_scan, cancellation);
         }
         catch (DBusErrorReplyException error) when (error.ErrorName == Service + ".Device.NotAllowed")
@@ -169,7 +169,7 @@ public sealed class NetworkManagerSettings(SystemBus bus) : INetworkSettings
         ObjectPath[] points = await bus.CallAsync(
             new BusCall(Service, device, WirelessInterface, "GetAllAccessPoints"),
             string.Empty,
-            static _ => { },
+            static (ref MessageWriter _) => { },
             static (Message reply, object? _) => reply.GetBodyReader().ReadArrayOfObjectPath());
         List<WifiNetwork> networks = [];
         foreach (ObjectPath point in points)
@@ -199,11 +199,11 @@ public sealed class NetworkManagerSettings(SystemBus bus) : INetworkSettings
             string connection = await this.ConnectionOfAsync(current);
             Dictionary<string, Dictionary<string, VariantValue>> settings = await this.SettingsAsync(connection);
             settings["ipv4"] = Ipv4(change.Static);
-            await bus.CallAsync(new BusCall(Service, connection, ConnectionInterface, "Update"), "a{sa{sv}}", writer => WriteSettings(writer, settings));
+            await bus.CallAsync(new BusCall(Service, connection, ConnectionInterface, "Update"), "a{sa{sv}}", (ref MessageWriter writer) => WriteSettings(ref writer, settings));
             active = await bus.CallAsync(
                 new BusCall(Service, ManagerPath, Service, "ActivateConnection"),
                 "ooo",
-                writer =>
+                (ref MessageWriter writer) =>
                 {
                     writer.WriteObjectPath(connection);
                     writer.WriteObjectPath(device);
@@ -217,9 +217,9 @@ public sealed class NetworkManagerSettings(SystemBus bus) : INetworkSettings
             active = await bus.CallAsync(
                 new BusCall(Service, ManagerPath, Service, "AddAndActivateConnection"),
                 "a{sa{sv}}oo",
-                writer =>
+                (ref MessageWriter writer) =>
                 {
-                    WriteSettings(writer, settings);
+                    WriteSettings(ref writer, settings);
                     writer.WriteObjectPath(device);
                     writer.WriteObjectPath(NoObject);
                 },
@@ -250,7 +250,7 @@ public sealed class NetworkManagerSettings(SystemBus bus) : INetworkSettings
         ObjectPath[] paths = await bus.CallAsync(
             new BusCall(Service, ManagerPath, Service, "GetDevices"),
             string.Empty,
-            static _ => { },
+            static (ref MessageWriter _) => { },
             static (Message reply, object? _) => reply.GetBodyReader().ReadArrayOfObjectPath());
         List<(string, Dictionary<string, VariantValue>)> devices = [];
         foreach (ObjectPath path in paths)
@@ -271,7 +271,7 @@ public sealed class NetworkManagerSettings(SystemBus bus) : INetworkSettings
         bus.CallAsync(
             new BusCall(Service, ManagerPath, Service, "GetDeviceByIpIface"),
             "s",
-            writer => writer.WriteString(interfaceName),
+            (ref MessageWriter writer) => writer.WriteString(interfaceName),
             static (Message reply, object? _) => reply.GetBodyReader().ReadObjectPathAsString());
 
     /// <summary>
@@ -291,7 +291,7 @@ public sealed class NetworkManagerSettings(SystemBus bus) : INetworkSettings
         bus.CallAsync(
             new BusCall(Service, connection, ConnectionInterface, "GetSettings"),
             string.Empty,
-            static _ => { },
+            static (ref MessageWriter _) => { },
             static (Message reply, object? _) =>
             {
                 Reader reader = reply.GetBodyReader();
@@ -425,7 +425,7 @@ public sealed class NetworkManagerSettings(SystemBus bus) : INetworkSettings
     /// </summary>
     /// <param name="writer">The writer of the message</param>
     /// <param name="settings">The settings, by group and name</param>
-    private static void WriteSettings(MessageWriter writer, Dictionary<string, Dictionary<string, VariantValue>> settings)
+    private static void WriteSettings(ref MessageWriter writer, Dictionary<string, Dictionary<string, VariantValue>> settings)
     {
         ArrayStart groups = writer.WriteDictionaryStart();
         foreach ((string group, Dictionary<string, VariantValue> values) in settings)
