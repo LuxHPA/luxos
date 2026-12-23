@@ -2,17 +2,20 @@
 
 Lux OS is the appliance operating system of the Lux High Precision Audio suite:
 a closed Debian 13 (trixie) system for amd64 PCs that runs LuxDSP, LuxPlayer and
-a media server.
+a media server, managed from its panel at `http://<name>.local`.
 
 ## Layout
 
 | Path | Content |
 |---|---|
 | `image/` | mkosi project of the system image |
-| `build/` | Toolchain container, build and signing scripts |
+| `console/` | Boot splash, screen, recovery menu, support SSH and LAN firewall of the console ([README](console/README.md)) |
+| `panel/` | Panel of the appliance, in a container |
+| `stick/` | mkosi projects of the live system of the installation stick and of its initrd |
 | `installer/` | Installation page of the stick |
+| `build/` | Toolchain container, build, release and signing scripts |
 | `test/install/` | Installation of the system on a disk image with the installer |
-| `test/qemu/` | QEMU boot and update tests of the installed system |
+| `test/qemu/` | QEMU boot and update tests of the installed system and of the stick |
 
 ## System image
 
@@ -41,7 +44,33 @@ snapshot of snapshot.debian.org, plus the Docker and NVIDIA Debian repositories
   `/etc/zfs/zpool.cache`, and scans the disks when there is none.
 - `/srv/music` is a shared mount point: disks and shares mounted under it
   appear in the containers that bind it with `rslave`.
-- OpenSSH is installed and disabled; it makes its host keys at its first start.
+- OpenSSH is installed and its own service disabled: the support access of the
+  console (`luxos-ssh`) runs `lux-sshd.service` with its host keys in
+  `/var/lib/lux/ssh`.
+- The kernel command line has `quiet splash fbcon=font:TER16x32`: Plymouth shows
+  the splash of the console after the initrd.
+- `/etc/os-release` holds the version of the system in `IMAGE_VERSION`, which the
+  panel reads; a development build without a version has none.
+
+### Panel
+
+`lux-panel.service` (`/usr/lib/lux/lux-panel`) starts the panel at every boot as
+the container `luxos-panel`: privileged, on the host network (port 80) and in the
+host PID namespace, with the Docker socket, `/run/dbus`, `/var/lib/lux` and
+`/srv/music`. The slot carries the image of the panel
+(`/usr/lib/lux/panel/luxos-panel.tar`, tagged as `/usr/lib/lux/panel/image`
+names it, `ghcr.io/luxhpa/luxos-panel:<version>`), which the first boot loads
+into Docker on the data partition and runs. From then on the container lives on:
+Docker restarts it and the panel replaces it with its own updates. The health
+check of the slot waits for the panel to answer.
+
+### LuxPlayer
+
+The panel installs LuxPlayer in `/var/lib/lux/luxplayer`; `luxplayer.service`
+starts it, as the user `luxplayer` with the `audio` group and real-time
+priority, whenever it is installed. The ID of the player stays in
+`/var/lib/lux/luxplayer-state`, on the data partition, outside the folder each
+installation replaces.
 
 ## System disk
 
@@ -82,29 +111,58 @@ healthy within 15 minutes restarts the machine, and the hardware watchdog
 (`RuntimeWatchdogSec=30s`) restarts a hung one, so that GRUB goes back to the
 previous slot after three tries.
 
+## Installation stick
+
+`luxos-<version>.iso` is a hybrid ISO image that boots with BIOS and UEFI, written
+to a USB stick or burnt. GRUB (El Torito for BIOS and UEFI, an MBR for BIOS and
+an EFI partition for UEFI on a stick) boots the live system: its initrd
+(`stick/initrd/`) mounts the medium, found by the label `LUXOS`, on
+`/run/luxos/medium`, and the squashfs of the live system (`stick/`) under a layer
+in RAM. The FAT partition `LUXOS-NET` holds `network.txt.example`; the live
+system mounts it on `/run/luxos/stick`, turns its `network.txt` into
+NetworkManager connections at every start (`luxos-installer network`), shows the
+addresses of the installation page or the mistake of `network.txt` on the screen,
+and serves the page on port 80 as `lux.local`. The page installs the slot image
+and the `grub.cfg` of the medium.
+
 ## Build
 
-Requirements: Docker with linux/amd64 emulation.
+Requirements: Docker with linux/amd64 emulation, and the repositories
+`luxdesign` and `luxapi` cloned next to this one.
 
 ```sh
 build/make-dev-keys.sh                      # once: development CA and signing key in keys/, outside git
 build/build-image.sh <output dir>
+build/build-iso.sh <output dir> <stick.iso>
 build/build-bundle.sh <output dir>/luxos-slot.raw <bundle.raucb> <version>
+build/build-release.sh <version> <output dir>
 ```
 
 The build runs in the `luxos-build` container and keeps its caches in the
-`luxos-build-cache` Docker volume. It builds the initrd, then the system with
-the initrd and the CA certificate of the bundles (`$LUXOS_KEYS/ca.cert.pem`,
-`keys/` by default). The output directory receives the slot image
-`luxos-slot.raw` with its `luxos-slot.raw.sha256`, the `grub.cfg` of the boot
-partition and the package manifest: what the installation stick carries.
+`luxos-build-cache` Docker volume; `$LUXOS_CACHE` names a folder of the volume
+that keeps the work and the caches of a checkout apart from the others (the
+downloaded packages stay shared). `build-image.sh` builds the image of the panel
+with Docker, the initrd, then the system with the initrd, the panel and the CA
+certificate of the bundles (`$LUXOS_KEYS/ca.cert.pem`, `keys/` by default), with
+the version `$LUXOS_VERSION` when it is set. The output directory receives the
+slot image `luxos-slot.raw` with its `luxos-slot.raw.sha256`, the `grub.cfg` of
+the boot partition and the package manifest: what the installation stick
+carries. `build-iso.sh` builds the installation page, the live system and its
+initrd, and the stick with the slot of an output directory.
+`build-release.sh` builds both with the version, leaving `luxos-slot.raw` and
+`luxos-<version>.iso` in the output directory with the CA certificate alone;
 `build-bundle.sh` signs the bundle with `$LUXOS_KEYS/signing.cert.pem` and
 `signing.key.pem`.
 
 ## Test
 
 ```sh
-build/build-image.sh <output dir> --extra-tree=/src/test/image-overlay --kernel-command-line=console=ttyS0,115200
+LUXOS_VERSION=0.9.0 build/build-image.sh <output dir> --extra-tree=/src/test/image-overlay \
+  --kernel-command-line=console=ttyS0,115200 --kernel-command-line=loglevel=6
+build/build-iso.sh <output dir> <work dir>/stick.iso --extra-tree=/src/test/image-overlay \
+  --kernel-command-line=console=ttyS0,115200 --kernel-command-line=loglevel=6
+test/qemu/run.sh <work dir>/stick.iso bios <work dir>/stick-bios stick
+test/qemu/run.sh <work dir>/stick.iso uefi <work dir>/stick-uefi stick
 test/install/run.sh <output dir> <work dir>/disk.raw 12G
 test/qemu/run.sh <work dir>/disk.raw bios <work dir>/system-bios
 test/qemu/run.sh <work dir>/disk.raw uefi <work dir>/system-uefi
@@ -113,11 +171,17 @@ test/qemu/run.sh <work dir>/disk.raw bios <work dir>/update-bios update <work di
 test/qemu/run.sh <work dir>/disk.raw uefi <work dir>/update-uefi update <work dir>/bundles.img
 ```
 
-The test overlay adds a root autologin on the serial console.
+The test overlay adds a root autologin on the serial console, and the test
+command line the kernel messages the tests wait for.
 `test/install/run.sh` installs the slot on a disk image with the installer of
 the stick, on a loop device of a privileged container. The system test boots
 the disk in QEMU with SeaBIOS or OVMF and checks the read-only root, transient
-and persistent storage across a reboot, Docker, ZFS, the NVIDIA stack and ALSA.
+and persistent storage across a reboot, Docker, ZFS, the NVIDIA stack, ALSA, the
+version of the image, the panel with its setup wizard from the LAN, the screen
+and the recovery menu of the console without a shell, the LAN firewall, the
+support SSH on and off, and the ID of LuxPlayer across a reboot. The stick test
+boots the ISO as a USB disk with a static address in `network.txt` and checks the
+medium, the network, the screen and the installation page.
 The update test installs bundles from slot A to B and checks the fallback to A
 after an update that is never healthy, one whose kernel hangs and a power cut
 while a slot is written, the boot without grubenv, and that the machine ID, the
