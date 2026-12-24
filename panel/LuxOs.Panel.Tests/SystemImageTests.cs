@@ -49,7 +49,7 @@ public sealed class SystemImageTests
     [Fact]
     public void ReleaseHandsOverItsBundleAndChecksums()
     {
-        SystemRelease release = LuxOsReleases.Describe(Release("1.2.0", "luxos-1.2.0.iso", "luxos-1.2.0.raucb", "SHA256SUMS"));
+        SystemRelease release = LuxOsReleases.Describe(Release("1.2.0", "luxos.iso", "luxos-1.2.0.raucb", "SHA256SUMS"));
 
         Assert.Equal("luxos-1.2.0.raucb", release.BundleName);
         Assert.EndsWith("/luxos-1.2.0.raucb", release.Bundle.AbsoluteUri);
@@ -59,7 +59,7 @@ public sealed class SystemImageTests
     [Fact]
     public void ReleaseWithoutBundleIsRejected()
     {
-        Assert.Throws<InvalidOperationException>(() => LuxOsReleases.Describe(Release("1.2.0", "luxos-1.2.0.iso", "SHA256SUMS")));
+        Assert.Throws<InvalidOperationException>(() => LuxOsReleases.Describe(Release("1.2.0", "luxos.iso", "SHA256SUMS")));
     }
 
     [Fact]

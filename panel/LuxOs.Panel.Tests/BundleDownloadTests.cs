@@ -80,7 +80,7 @@ public sealed class BundleDownloadTests : IDisposable
     private async Task VerifyAsync(string path)
     {
         ChecksumList sums = ChecksumList.Parse(
-            $"{new string('0', 64)}  luxos-1.2.0.iso\n{Convert.ToHexStringLower(SHA256.HashData(this._bundle))}  luxos-1.2.0.raucb\n");
+            $"{new string('0', 64)}  luxos.iso\n{Convert.ToHexStringLower(SHA256.HashData(this._bundle))}  luxos-1.2.0.raucb\n");
         await using FileStream file = File.OpenRead(path);
         await sums.VerifyAsync("luxos-1.2.0.raucb", file, CancellationToken.None);
     }

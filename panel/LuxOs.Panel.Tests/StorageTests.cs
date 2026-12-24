@@ -209,7 +209,7 @@ public sealed class StorageTests
     [Fact]
     public void ShareAddressesParse()
     {
-        ShareCredentials user = new ShareCredentials("simone", "secret");
+        ShareCredentials user = new ShareCredentials("music", "secret");
 
         Assert.Equal(new NetworkShare(ShareProtocol.Smb, "nas", "musica/flac", user), NetworkShare.Parse(ShareProtocol.Smb, @" \\nas\musica\flac\ ", user));
         Assert.Equal("//nas/musica", NetworkShare.Parse(ShareProtocol.Smb, "//nas/musica", null)!.Address);
