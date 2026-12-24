@@ -63,6 +63,11 @@ public sealed class PanelOptions
     public string SystemdUnitFolder { get; set; } = "/etc/systemd/system";
 
     /// <summary>
+    /// The folder where the host shows the music to Samba, with only its sources writable
+    /// </summary>
+    public string MusicSharePath { get; set; } = "/run/lux/share";
+
+    /// <summary>
     /// The configuration file of Samba on the host
     /// </summary>
     public string SambaConfig { get; set; } = "/etc/samba/smb.conf";

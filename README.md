@@ -48,7 +48,13 @@ snapshot of snapshot.debian.org, plus the Docker and NVIDIA Debian repositories
   (`/usr/lib/NetworkManager/system-connections/lux-ethernet.nmconnection`), active on any number of interfaces at
   once; a profile of the installer or of the panel for an interface comes first.
 - `/srv/music` is a shared mount point: disks and shares mounted under it
-  appear in the containers that bind it with `rslave`.
+  appear in the containers that bind it with `rslave`. Each source is a mount in a
+  folder of its own; the one of the system disk is `/srv/music/system-disk`, bound
+  on itself.
+- Samba shares `/run/lux/share`, a recursive bind of `/srv/music` whose top mount
+  alone is read only (`run-lux-share.mount`, written by the panel): each source
+  keeps its own access, while the root and the folder of a source that is not
+  mounted refuse the writes.
 - OpenSSH is installed and its own service disabled: the support access of the
   console (`luxos-ssh`) runs `lux-sshd.service` with its host keys in
   `/var/lib/lux/ssh`.

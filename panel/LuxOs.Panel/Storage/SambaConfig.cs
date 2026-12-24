@@ -1,9 +1,10 @@
 namespace LuxOs.Panel.Storage;
 
 /// <summary>
-/// The configuration of Samba that shares the music on the home network: one share, read and written by one user with a
-/// password, from the private address ranges only, SMB 2 and later; the passwords are kept with the data of the
-/// appliance
+/// The configuration of Samba that shares the music on the home network: one share with a folder for each source, read
+/// and written by one user with a password, from the private address ranges only, SMB 2 and later; the passwords are
+/// kept with the data of the appliance. The share is refused while its folder is not mounted, since a write would then
+/// end in the memory of the host
 /// </summary>
 public static class SambaConfig
 {
@@ -22,10 +23,10 @@ public static class SambaConfig
     /// The text of <c>smb.conf</c>
     /// </summary>
     /// <param name="user">The user of the share</param>
-    /// <param name="musicPath">The folder of the music</param>
+    /// <param name="sharePath">The folder where the host shows the music to Samba</param>
     /// <param name="passwords">The file of the passwords of Samba</param>
     /// <returns>The text</returns>
-    public static string Text(string user, string musicPath, string passwords) => $"""
+    public static string Text(string user, string sharePath, string passwords) => $"""
         [global]
            server string = Lux OS
            server role = standalone server
@@ -43,7 +44,9 @@ public static class SambaConfig
            log level = 1
 
         [{ShareName}]
-           path = {musicPath}
+           path = {sharePath}
+           root preexec = mountpoint -q {sharePath}
+           root preexec close = yes
            valid users = {user}
            read only = no
            force user = root

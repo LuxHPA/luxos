@@ -10,6 +10,15 @@ namespace LuxOs.Panel.Storage;
 /// </summary>
 public sealed class MusicLibrary
 {
+    #region Constants
+
+    /// <summary>
+    /// The folder of the music that holds the one of the system disk
+    /// </summary>
+    private const string SystemFolderName = "system-disk";
+
+    #endregion
+
     #region Fields
 
     /// <summary>
@@ -56,11 +65,14 @@ public sealed class MusicLibrary
     #region Public methods
 
     /// <summary>
-    /// Takes the music folder of the system disk among the sources
+    /// Takes the music folder of the system disk among the sources, mounted on itself as the other sources are mounted
     /// </summary>
-    /// <returns>A task that completes when the source is kept</returns>
-    public Task UseSystemFolderAsync() =>
-        this.KeepAsync(new MusicLocation(MusicLocationKind.SystemFolder, MusicLocationKind.SystemFolder.ToString(), this._options.MusicPath));
+    /// <returns>A task that completes when the source is mounted and kept</returns>
+    public async Task UseSystemFolderAsync()
+    {
+        await this._storage.MountAsync(MusicMount.ForSystemFolder(this.SystemFolder), null, CancellationToken.None);
+        await this.KeepAsync(new MusicLocation(MusicLocationKind.SystemFolder, MusicLocationKind.SystemFolder.ToString(), this.SystemFolder));
+    }
 
     /// <summary>
     /// Mounts a filesystem used as it is, in a folder named after its label
@@ -152,7 +164,7 @@ public sealed class MusicLibrary
 
     /// <summary>
     /// Removes a source: a filesystem or a share is unmounted for good, an archive is exported with its music on its
-    /// disks, the music folder of the system disk is only left out
+    /// disks, the folder of the system disk stays with its music and takes no more
     /// </summary>
     /// <param name="location">The source</param>
     /// <param name="cancellation">Cancels the removal</param>
@@ -161,7 +173,7 @@ public sealed class MusicLibrary
     {
         switch (location.Kind)
         {
-            case MusicLocationKind.Volume or MusicLocationKind.Share:
+            case MusicLocationKind.Volume or MusicLocationKind.Share or MusicLocationKind.SystemFolder:
                 await this._storage.UnmountAsync(location.Unit, cancellation);
                 break;
             case MusicLocationKind.Archive:
@@ -273,6 +285,11 @@ public sealed class MusicLibrary
     /// The sources, in the order they were added
     /// </summary>
     public IReadOnlyList<MusicLocation> Locations => this._store.Current.Music ?? [];
+
+    /// <summary>
+    /// The folder of the source of the system disk
+    /// </summary>
+    private string SystemFolder => Path.Combine(this._options.MusicPath, SystemFolderName);
 
     /// <summary>
     /// The user of the share of the local music, none when the music is not shared

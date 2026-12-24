@@ -57,6 +57,23 @@ public sealed record MusicMount(string What, string Where, string Type, IReadOnl
         new MusicMount($"{server}:/{export.TrimStart('/')}", where, "nfs", ["ro", "soft", "timeo=100", "retrans=2", "_netdev"], true);
 
     /// <summary>
+    /// The mount of a folder of the system disk on itself, which makes a source of it like those of the other disks
+    /// </summary>
+    /// <param name="where">The folder</param>
+    /// <returns>The mount</returns>
+    public static MusicMount ForSystemFolder(string where) => new MusicMount(where, where, "none", ["bind"], false);
+
+    /// <summary>
+    /// The mount that shows the music to Samba. Read only is the folder of the music itself, on the system disk: the
+    /// sources mounted in it, now or later, keep their own access, and the folder of a source that is not mounted
+    /// refuses the writes
+    /// </summary>
+    /// <param name="musicPath">The folder of the music</param>
+    /// <param name="where">The folder it is shown in</param>
+    /// <returns>The mount</returns>
+    public static MusicMount ForSharing(string musicPath, string where) => new MusicMount(musicPath, where, "none", ["rbind", "ro", "rslave"], false);
+
+    /// <summary>
     /// The text of the mount unit
     /// </summary>
     /// <param name="description">The description of the unit</param>

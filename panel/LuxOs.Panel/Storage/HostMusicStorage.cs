@@ -226,7 +226,8 @@ public sealed class HostMusicStorage : IMusicStorage
     #region Private methods
 
     /// <summary>
-    /// Creates the account of the share and writes the configuration of Samba that shares the music for it
+    /// Creates the account of the share, mounts the folder that shows the music to Samba, where it stays from then on,
+    /// and writes the configuration of Samba
     /// </summary>
     /// <param name="user">The user of the share</param>
     /// <param name="cancellation">Cancels the configuration</param>
@@ -236,7 +237,10 @@ public sealed class HostMusicStorage : IMusicStorage
         await this._shell.RunAsync("sh", ["-c", ShareUserScript, "sh", user, ShareUserComment], null, cancellation);
         string passwords = Path.Combine(this._options.DataRoot, "samba", "passdb.tdb");
         await this._shell.RunAsync("mkdir", ["-p", Path.GetDirectoryName(passwords)!], null, cancellation);
-        await this._shell.WriteFileAsync(this._options.SambaConfig, SambaConfig.Text(user, this._options.MusicPath, passwords), "0644", cancellation);
+        MusicMount sharing = MusicMount.ForSharing(this._options.MusicPath, this._options.MusicSharePath);
+        if (await this._units.StateAsync(sharing.Unit) != UnitState.Active)
+            await this.MountAsync(sharing, null, cancellation);
+        await this._shell.WriteFileAsync(this._options.SambaConfig, SambaConfig.Text(user, this._options.MusicSharePath, passwords), "0644", cancellation);
     }
 
     /// <summary>

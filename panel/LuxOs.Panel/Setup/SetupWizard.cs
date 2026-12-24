@@ -415,6 +415,8 @@ public sealed class SetupWizard
     /// <returns>The tasks</returns>
     private IEnumerable<SetupTask> RestoredMusicTasks()
     {
+        if (this.Answers.RestoredMusic.Any(location => location.Kind == MusicLocationKind.SystemFolder))
+            yield return new SetupTask("systemFolder", null, this._library.UseSystemFolderAsync);
         foreach (MusicLocation location in this.Answers.RestoredMusic.Where(location => location.Kind != MusicLocationKind.SystemFolder))
         {
             yield return new SetupTask("reattach", location.Label ?? location.Key, async () =>
