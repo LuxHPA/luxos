@@ -16,6 +16,10 @@ until [ -e "$medium" ]; do
     waited=$((waited + 1))
 done
 
+# On a USB stick the label is of the whole disk and of its first partition alike: mounting the disk would hold the other
+# partitions, the one of network.txt included
+medium=$(lsblk -nrpo NAME "$medium" | head -n 2 | tail -n 1)
+
 mkdir -p /run/luxos/medium /run/luxos/live /run/luxos/rw /sysroot
 mount -t iso9660 -o ro "$medium" /run/luxos/medium
 mount -t tmpfs -o mode=0755 tmpfs /run/luxos/rw
