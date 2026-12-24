@@ -10,30 +10,34 @@ public static class Quantities
     #region Static fields
 
     /// <summary>
+    /// The decimal units of a size, the smallest first
+    /// </summary>
+    private static readonly string[] s_units = ["B", "kB", "MB", "GB", "TB", "PB"];
+
+    /// <summary>
     /// The binary units of a size, the smallest first
     /// </summary>
-    private static readonly string[] s_units = ["B", "KiB", "MiB", "GiB", "TiB", "PiB"];
+    private static readonly string[] s_binaryUnits = ["B", "KiB", "MiB", "GiB", "TiB", "PiB"];
 
     #endregion
 
     #region Public methods
 
     /// <summary>
-    /// A size in the largest binary unit that keeps it at 1 or more, with one decimal from the mebibyte up
+    /// A size in the largest decimal unit that keeps it at 1 or more, as the makers label their disks, with one decimal
+    /// from the megabyte up
     /// </summary>
     /// <param name="bytes">The size</param>
-    /// <returns>The size, as <c>3.4 GiB</c></returns>
-    public static string Bytes(long bytes)
-    {
-        double value = bytes;
-        int unit = 0;
-        while (value >= 1024 && unit < s_units.Length - 1)
-        {
-            value /= 1024;
-            unit++;
-        }
-        return string.Create(CultureInfo.CurrentCulture, $"{value.ToString(unit >= 2 ? "0.0" : "0", CultureInfo.CurrentCulture)} {s_units[unit]}");
-    }
+    /// <returns>The size, as <c>3.4 GB</c></returns>
+    public static string Bytes(long bytes) => Scaled(bytes, 1000, s_units);
+
+    /// <summary>
+    /// An amount of memory in the largest binary unit that keeps it at 1 or more, as memory is made, with one decimal
+    /// from the mebibyte up
+    /// </summary>
+    /// <param name="bytes">The amount</param>
+    /// <returns>The amount, as <c>3.4 GiB</c></returns>
+    public static string Memory(long bytes) => Scaled(bytes, 1024, s_binaryUnits);
 
     /// <summary>
     /// A share, with one decimal
@@ -64,6 +68,29 @@ public static class Quantities
     public static string Duration(TimeSpan span) => span.TotalHours >= 1
         ? string.Create(CultureInfo.CurrentCulture, $"{(int)span.TotalHours} h {span.Minutes:00} min")
         : string.Create(CultureInfo.CurrentCulture, $"{Math.Max(span.Minutes, 1)} min");
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// A size in the largest unit that keeps it at 1 or more, with one decimal from the third unit up
+    /// </summary>
+    /// <param name="bytes">The size</param>
+    /// <param name="step">How many of a unit make the next one</param>
+    /// <param name="units">The units, the smallest first</param>
+    /// <returns>The size with its unit</returns>
+    private static string Scaled(long bytes, int step, string[] units)
+    {
+        double value = bytes;
+        int unit = 0;
+        while (value >= step && unit < units.Length - 1)
+        {
+            value /= step;
+            unit++;
+        }
+        return $"{value.ToString(unit >= 2 ? "0.0" : "0", CultureInfo.CurrentCulture)} {units[unit]}";
+    }
 
     #endregion
 }
