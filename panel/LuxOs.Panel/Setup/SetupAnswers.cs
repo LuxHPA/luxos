@@ -49,9 +49,9 @@ public sealed class SetupAnswers
     public bool MusicMissing { get; set; }
 
     /// <summary>
-    /// The layout
+    /// The services to install, in the order they are installed: LuxDSP first, so that the media server finds it
     /// </summary>
-    public ApplianceLayout Layout { get; set; } = ApplianceLayout.AllInOne;
+    public SortedSet<ServiceId> Services { get; } = [];
 
     /// <summary>
     /// Where the music comes from
@@ -139,9 +139,9 @@ public sealed class SetupAnswers
     public string? ExportPassword { get; set; }
 
     /// <summary>
-    /// The media server
+    /// The media server among the services, or <see langword="null"/> without one
     /// </summary>
-    public ServiceId MediaServer { get; set; } = ServiceId.Lms;
+    public ServiceId? MediaServer => this.Services.Contains(ServiceId.Lms) ? ServiceId.Lms : this.Services.Contains(ServiceId.Roon) ? ServiceId.Roon : null;
 
     /// <summary>
     /// The PCI address of the graphics card given to LuxDSP, none for the processor

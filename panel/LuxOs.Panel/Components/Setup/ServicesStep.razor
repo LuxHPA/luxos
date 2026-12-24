@@ -1,0 +1,54 @@
+@inject ServiceCatalog Catalog
+
+@* The services to install, one media server at most: taking one leaves the other out *@
+<div class="card-header"><h2 data-marquee><span class="marquee-text">@L["setup.steps.services"]</span></h2></div>
+<div class="choice-list" role="group" aria-label="@L["setup.steps.services"]">
+    @foreach (CatalogEntry entry in Catalog.Entries.Where(entry => entry.Removable))
+    {
+        <LuxCheckbox @key="entry.Id" Value="@Chosen.Contains(entry.Id)" ValueChanged="@(taken => ToggleAsync(entry.Id, taken))">
+            <span class="choice-text">
+                <span class="choice-title" data-marquee><span class="marquee-text">@entry.Name</span></span>
+                <span class="choice-detail" data-marquee><span class="marquee-text">@L["setup.services." + (entry.MediaServer ? "mediaServer" : entry.Id == ServiceId.LuxDsp ? "dsp" : "player")]</span></span>
+            </span>
+        </LuxCheckbox>
+    }
+</div>
+<StepActions CanAdvance="@(Chosen.Count > 0)" />
+
+@code {
+    #region Private methods
+
+    /// <summary>
+    /// Takes a service or leaves it out; a media server taken replaces the other
+    /// </summary>
+    /// <param name="id">The service</param>
+    /// <param name="taken">Whether it is taken</param>
+    /// <returns>A task that completes when the steps follow the choice</returns>
+    private async Task ToggleAsync(ServiceId id, bool taken)
+    {
+        if (taken && this.Catalog.Blocker(id, this.Chosen) is CatalogEntry other)
+            this.Chosen.Remove(other.Id);
+        if (taken)
+            this.Chosen.Add(id);
+        else
+            this.Chosen.Remove(id);
+        await this.OnChanged.InvokeAsync();
+    }
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>
+    /// The services chosen
+    /// </summary>
+    private SortedSet<ServiceId> Chosen => this.Wizard.Answers.Services;
+
+    /// <summary>
+    /// Raised after the choice changed, since it decides the steps that follow
+    /// </summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    #endregion
+}

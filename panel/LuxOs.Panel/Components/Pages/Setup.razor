@@ -18,9 +18,8 @@
                 case SetupStep.Name: <NameStep />; break;
                 case SetupStep.Network: <NetworkStep />; break;
                 case SetupStep.Start: <StartStep />; break;
-                case SetupStep.Layout: <LayoutStep />; break;
+                case SetupStep.Services: <ServicesStep OnChanged="Refresh" />; break;
                 case SetupStep.Music: <MusicStep />; break;
-                case SetupStep.MediaServer: <MediaServerStep />; break;
                 case SetupStep.Graphics: <GraphicsStep />; break;
                 case SetupStep.Summary: <SummaryStep />; break;
                 default:

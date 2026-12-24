@@ -9,8 +9,7 @@ namespace LuxOs.Panel.Setup;
 /// </summary>
 /// <param name="SetupComplete">Whether the first setup is complete</param>
 /// <param name="HostName">Its host name, as <c>lux-living-room</c></param>
-/// <param name="Layout">The key of its layout</param>
-/// <param name="MediaServer">Its media server</param>
+/// <param name="Services">The services installed, among those that can be uninstalled</param>
 /// <param name="TimeZone">Its time zone, by its IANA name</param>
 /// <param name="Graphics">The graphics card LuxDSP is given, none for the processor</param>
 /// <param name="Music">The sources of the music</param>
@@ -19,8 +18,7 @@ namespace LuxOs.Panel.Setup;
 public sealed record ApplianceSettings(
     bool SetupComplete,
     string? HostName,
-    string? Layout,
-    ServiceId? MediaServer,
+    IReadOnlyList<ServiceId>? Services,
     string? TimeZone,
     GraphicsAssignment? Graphics,
     IReadOnlyList<MusicLocation>? Music = null,
@@ -32,7 +30,7 @@ public sealed record ApplianceSettings(
     /// <summary>
     /// The settings of an appliance never set up
     /// </summary>
-    public static ApplianceSettings Initial { get; } = new ApplianceSettings(false, null, null, null, null, null);
+    public static ApplianceSettings Initial { get; } = new ApplianceSettings(false, null, null, null, null);
 
     #endregion
 }

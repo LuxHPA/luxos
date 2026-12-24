@@ -157,8 +157,8 @@ public sealed class ServiceOperations
             string tag = blueprint.FixedTag ?? (await this.LatestTagAsync(blueprint.Repository, cancellation)).ToString();
             await this._containers.InstallAsync(id, blueprint, tag, cancellation);
         }
-        if (entry.MediaServer)
-            await this._appliance.UpdateAsync(settings => settings with { MediaServer = id });
+        if (entry.Removable)
+            await this._appliance.UpdateAsync(settings => settings with { Services = [.. (settings.Services ?? []).Union([id])] });
 
         if (link)
         {
@@ -186,8 +186,7 @@ public sealed class ServiceOperations
             await this._player.UninstallAsync();
         else
             await this._containers.UninstallAsync(entry.Container!, deleteData, cancellation);
-        if (entry.MediaServer && this._appliance.Current.MediaServer == id)
-            await this._appliance.UpdateAsync(settings => settings with { MediaServer = null });
+        await this._appliance.UpdateAsync(settings => settings with { Services = [.. (settings.Services ?? []).Except([id])] });
     });
 
     /// <summary>

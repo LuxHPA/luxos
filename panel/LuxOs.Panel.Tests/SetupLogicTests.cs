@@ -12,7 +12,7 @@ namespace LuxOs.Panel.Tests;
 
 /// <summary>
 /// The rules of the first setup: the names, the network, the disks, the archives, the mounts, the graphics cards and the
-/// services of a layout
+/// services with their addresses
 /// </summary>
 public sealed class SetupLogicTests
 {
@@ -288,31 +288,18 @@ public sealed class SetupLogicTests
     }
 
     /// <summary>
-    /// Every layout runs the services it names, with the media server chosen when it has one, and Caddy last
-    /// </summary>
-    [Fact]
-    public void LayoutServices()
-    {
-        Assert.Equal([ServiceId.LuxDsp, ServiceId.LuxPlayer, ServiceId.Roon, ServiceId.Caddy], ApplianceLayout.AllInOne.Services(ServiceId.Roon));
-        Assert.Equal([ServiceId.LuxDsp, ServiceId.Lms, ServiceId.Caddy], ApplianceLayout.ServerOnly.Services(ServiceId.Lms));
-        Assert.Equal([ServiceId.LuxDsp, ServiceId.Caddy], ApplianceLayout.DspOnly.Services(ServiceId.Lms));
-        Assert.Equal([ServiceId.LuxDsp, ServiceId.LuxPlayer, ServiceId.Caddy], ApplianceLayout.LuxOnly.Services(ServiceId.Lms));
-        Assert.Equal([ServiceId.LuxPlayer, ServiceId.Caddy], ApplianceLayout.PlayerOnly.Services(ServiceId.Lms));
-    }
-
-    /// <summary>
     /// The summary gives the panel on port 80, the web services on their ports, and Roon Server and Caddy without an
     /// address
     /// </summary>
     [Fact]
-    public void ServiceAddressesOfALayout()
+    public void ServiceAddresses()
     {
         string root = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
         IOptions<PanelOptions> options = Options.Create(new PanelOptions { DataRoot = root });
         ServiceCatalog catalog = new ServiceCatalog(options, new ApplianceStore(options));
 
-        IReadOnlyList<ServiceAddress> roon = ServiceAddress.Of(ApplianceLayout.ServerOnly, ServiceId.Roon, "lux-studio.local", catalog);
-        IReadOnlyList<ServiceAddress> lms = ServiceAddress.Of(ApplianceLayout.ServerOnly, ServiceId.Lms, "lux-studio.local", catalog);
+        IReadOnlyList<ServiceAddress> roon = ServiceAddress.Of([ServiceId.LuxDsp, ServiceId.Roon, ServiceId.Caddy], "lux-studio.local", catalog);
+        IReadOnlyList<ServiceAddress> lms = ServiceAddress.Of([ServiceId.LuxDsp, ServiceId.Lms, ServiceId.Caddy], "lux-studio.local", catalog);
 
         Assert.Equal(new ServiceAddress(ServiceId.Panel, "http://lux-studio.local/"), roon[0]);
         Assert.Contains(new ServiceAddress(ServiceId.LuxDsp, "http://lux-studio.local:8790/"), roon);

@@ -351,14 +351,11 @@
   <data name="setup.steps.start" xml:space="preserve">
     <value>Configurazione</value>
   </data>
-  <data name="setup.steps.layout" xml:space="preserve">
-    <value>Composizione</value>
+  <data name="setup.steps.services" xml:space="preserve">
+    <value>Servizi</value>
   </data>
   <data name="setup.steps.music" xml:space="preserve">
     <value>Musica</value>
-  </data>
-  <data name="setup.steps.mediaServer" xml:space="preserve">
-    <value>Media server</value>
   </data>
   <data name="setup.steps.graphics" xml:space="preserve">
     <value>Scheda grafica</value>
@@ -468,25 +465,13 @@
   <data name="setup.start.noBackups" xml:space="preserve">
     <value>Nessun backup trovato</value>
   </data>
-  <data name="setup.layouts.allInOne" xml:space="preserve">
-    <value>Tutto in uno</value>
+  <data name="setup.services.dsp" xml:space="preserve">
+    <value>DSP</value>
   </data>
-  <data name="setup.layouts.serverOnly" xml:space="preserve">
-    <value>Solo server</value>
+  <data name="setup.services.player" xml:space="preserve">
+    <value>Player</value>
   </data>
-  <data name="setup.layouts.dspOnly" xml:space="preserve">
-    <value>Solo DSP</value>
-  </data>
-  <data name="setup.layouts.luxOnly" xml:space="preserve">
-    <value>Solo Lux</value>
-  </data>
-  <data name="setup.layouts.playerOnly" xml:space="preserve">
-    <value>Solo player</value>
-  </data>
-  <data name="setup.layout.services" xml:space="preserve">
-    <value>Servizi</value>
-  </data>
-  <data name="setup.layout.mediaServer" xml:space="preserve">
+  <data name="setup.services.mediaServer" xml:space="preserve">
     <value>Media server</value>
   </data>
   <data name="setup.music.sources.local" xml:space="preserve">

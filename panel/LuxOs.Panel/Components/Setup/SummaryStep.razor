@@ -9,7 +9,7 @@
 @inject MusicLibrary Library
 
 @*
-    What the setup does, then doing it: the name and the addresses, the time zone of the browser, the layout, the music,
+    What the setup does, then doing it: the name and the addresses, the time zone of the browser, the music,
     the sources of a restored configuration first, and the services with their addresses; the tasks one under the other while they run, the failed one with its reason
     and the command to go on from it
 *@
@@ -21,8 +21,7 @@
         <KeyValue Key="@L["setup.network.newAddress"]" Mono>@address</KeyValue>
     }
     <KeyValue Key="@L["setup.summary.timeZone"]">@(_timeZone ?? "—")</KeyValue>
-    <KeyValue Key="@L["setup.steps.layout"]">@L["setup.layouts." + Answers.Layout.Key]</KeyValue>
-    @if (Answers.Layout.MediaServer)
+    @if (Answers.MediaServer is not null)
     {
         <KeyValue Key="@L["setup.steps.music"]">@MusicText</KeyValue>
         @if (ExportUser is string exportUser)
@@ -210,9 +209,9 @@
     private SetupAnswers Answers => this.Wizard.Answers;
 
     /// <summary>
-    /// The services of the layout with their addresses, the panel first
+    /// The services to install with their addresses, the panel first
     /// </summary>
-    private IReadOnlyList<ServiceAddress> Addresses => ServiceAddress.Of(this.Answers.Layout, this.Answers.MediaServer, $"{this.Answers.HostName}.local", this.Catalog);
+    private IReadOnlyList<ServiceAddress> Addresses => ServiceAddress.Of(this.Answers.Services.Append(ServiceId.Caddy), $"{this.Answers.HostName}.local", this.Catalog);
 
     /// <summary>
     /// Where the music comes from, in a line: the sources of a restored configuration this host has, then the music
@@ -248,7 +247,7 @@
     /// <summary>
     /// Whether the setup formats disks into a new archive
     /// </summary>
-    private bool ErasesDisks => this.Answers.Layout.MediaServer && this.Answers.MusicSource == MusicSource.Local && !this.Answers.KeepDisks;
+    private bool ErasesDisks => this.Answers.MediaServer is not null && this.Answers.MusicSource == MusicSource.Local && !this.Answers.KeepDisks;
 
     /// <summary>
     /// The disks the new archive erases

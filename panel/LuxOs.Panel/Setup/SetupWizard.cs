@@ -213,7 +213,7 @@ public sealed class SetupWizard
     }
 
     /// <summary>
-    /// Restores a backup and takes its configuration as the answers: its layout and media server; the sources of music
+    /// Restores a backup and takes its configuration as the answers: its services; the sources of music
     /// this host has are kept, and a missing one asks for the music again; the graphics card is detected again and the
     /// network stays as it is
     /// </summary>
@@ -236,8 +236,8 @@ public sealed class SetupWizard
         this.Answers.Restored = manifest;
         this.Answers.RestoredMusic = found;
         this.Answers.MusicMissing = found.Count < (restored.Music?.Count ?? 0) || (restored.Music?.Count ?? 0) == 0;
-        this.Answers.Layout = restored.Layout is string layout ? ApplianceLayout.Of(layout) : this.Answers.Layout;
-        this.Answers.MediaServer = restored.MediaServer ?? this.Answers.MediaServer;
+        this.Answers.Services.Clear();
+        this.Answers.Services.UnionWith(restored.Services ?? []);
         if (restored.HostName is string hostName)
             this.Answers.HostName = hostName;
         await this._store.UpdateAsync(settings => settings with { Music = found });
@@ -296,21 +296,20 @@ public sealed class SetupWizard
     private List<SetupTask> PlanTasks(string timeZone)
     {
         SetupAnswers answers = this.Answers;
-        ApplianceLayout layout = answers.Layout;
         bool restored = answers.Restored is not null;
         List<SetupTask> tasks = [];
         if (restored)
             tasks.Add(new SetupTask("hostName", answers.HostName, () => this._identity.SetHostNameAsync(answers.HostName!, CancellationToken.None)));
         tasks.Add(new SetupTask("timeZone", timeZone, () => this._timeZone.SetAsync(timeZone, CancellationToken.None)));
 
-        if (layout.MediaServer)
+        if (answers.MediaServer is not null)
         {
             if (restored)
                 tasks.AddRange(this.RestoredMusicTasks());
             if (!restored || answers.MusicMissing)
                 tasks.AddRange(this.MusicTasks());
         }
-        if (layout.LuxDsp)
+        if (answers.Services.Contains(ServiceId.LuxDsp))
         {
             tasks.Add(new SetupTask("graphics", null, async () =>
             {
@@ -321,7 +320,7 @@ public sealed class SetupWizard
                     await this._operations.ReconfigureAsync(ServiceId.LuxDsp);
             }));
         }
-        foreach (ServiceId service in layout.Services(answers.MediaServer))
+        foreach (ServiceId service in answers.Services.Append(ServiceId.Caddy))
         {
             tasks.Add(new SetupTask("install", service.ToString(), async () =>
             {
@@ -331,22 +330,17 @@ public sealed class SetupWizard
             }));
         }
         // A restored LMS has its settings and playlists, and builds its library again from the music
-        if (restored && layout.MediaServer && answers.MediaServer == ServiceId.Lms)
+        if (restored && answers.MediaServer == ServiceId.Lms)
             tasks.Add(new SetupTask("libraryScan", "LMS", () => this._lms.RebuildLibraryAsync(CancellationToken.None)));
         // A restored LuxDSP keeps the source it had
-        if (layout.MediaServer && layout.LuxDsp && !restored)
+        if (answers.MediaServer is ServiceId mediaServer && answers.Services.Contains(ServiceId.LuxDsp) && !restored)
         {
-            tasks.Add(new SetupTask("luxDspSource", answers.MediaServer.ToString(), async () =>
-                await this._luxDsp.UseLocalSourceAsync(answers.MediaServer, CancellationToken.None)));
+            tasks.Add(new SetupTask("luxDspSource", mediaServer.ToString(), async () =>
+                await this._luxDsp.UseLocalSourceAsync(mediaServer, CancellationToken.None)));
         }
         if (restored && this._remote.Settings is { Enabled: true } remote)
             tasks.Add(new SetupTask("remoteAccess", remote.Domain, () => this._remote.EnableAsync(remote, CancellationToken.None)));
-        tasks.Add(new SetupTask("complete", null, () => this._store.UpdateAsync(settings => settings with
-        {
-            SetupComplete = true,
-            Layout = layout.Key,
-            MediaServer = layout.MediaServer ? answers.MediaServer : null,
-        })));
+        tasks.Add(new SetupTask("complete", null, () => this._store.UpdateAsync(settings => settings with { SetupComplete = true })));
         return tasks;
     }
 
@@ -472,9 +466,9 @@ public sealed class SetupWizard
         SetupStep.Network,
         SetupStep.Start,
         .. this.Answers.Restored is null
-            ? [SetupStep.Layout, .. this.Answers.Layout.MediaServer ? [SetupStep.Music, SetupStep.MediaServer] : Array.Empty<SetupStep>()]
-            : this.Answers.Layout.MediaServer && this.Answers.MusicMissing ? [SetupStep.Music] : Array.Empty<SetupStep>(),
-        .. this.Answers.Layout.LuxDsp ? [SetupStep.Graphics] : Array.Empty<SetupStep>(),
+            ? [SetupStep.Services, .. this.Answers.MediaServer is not null ? [SetupStep.Music] : Array.Empty<SetupStep>()]
+            : this.Answers.MediaServer is not null && this.Answers.MusicMissing ? [SetupStep.Music] : Array.Empty<SetupStep>(),
+        .. this.Answers.Services.Contains(ServiceId.LuxDsp) ? [SetupStep.Graphics] : Array.Empty<SetupStep>(),
         SetupStep.Summary,
     ];
 
@@ -536,19 +530,14 @@ public enum SetupStep
     Start,
 
     /// <summary>
-    /// The layout
+    /// The services to install
     /// </summary>
-    Layout,
+    Services,
 
     /// <summary>
     /// Where the music comes from
     /// </summary>
     Music,
-
-    /// <summary>
-    /// The media server
-    /// </summary>
-    MediaServer,
 
     /// <summary>
     /// The graphics card of LuxDSP
