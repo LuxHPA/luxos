@@ -98,6 +98,21 @@ public sealed class SetupLogicTests
     }
 
     /// <summary>
+    /// A static connection is manual, which leaves out what DHCP offers, and holds the name servers typed alone, as
+    /// numbers in the order of the network
+    /// </summary>
+    [Fact]
+    public void StaticConnectionHasOnlyTheNameServersTyped()
+    {
+        StaticAddressing typed = StaticAddressing.Parse("192.168.1.60", 24, "192.168.1.1", "192.168.1.1, 9.9.9.9")!;
+
+        Dictionary<string, VariantValue> ipv4 = NetworkManagerSettings.NewConnection(new NetworkChange("enp3s0", NetworkKind.Ethernet, null, null, WifiSecurity.Open, false, typed))["ipv4"];
+
+        Assert.Equal("manual", ipv4["method"].GetString());
+        Assert.Equal([0x0101A8C0u, 0x09090909u], ipv4["dns"].GetArray<uint>());
+    }
+
+    /// <summary>
     /// The disk list leaves out the system disk, by its data partition or by its root, and the swap in RAM; it keeps the
     /// filesystems Lux OS mounts and names a disk by its stable path
     /// </summary>

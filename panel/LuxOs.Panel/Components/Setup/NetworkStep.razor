@@ -5,7 +5,8 @@
 
 @*
     The network: each interface with its state, then the change of one: for Wi-Fi a network found or a hidden one by its
-    name and security, DHCP or a static address, and the address of the appliance after the change
+    name and security, DHCP or a static address, and the address of the appliance after the change, as links once the change
+    is on its way
 *@
 <div class="card-header">
     <h2 data-marquee><span class="marquee-text">@L["setup.steps.network"]</span></h2>
@@ -104,11 +105,13 @@ else
             <LuxButton Type="submit" Disabled="@(!CanApply)" Loading="Applying" LoadingLabel="@L["setup.applying"]">@L["setup.network.apply"]</LuxButton>
         </div>
     </form>
-    @if (Wizard.Answers.NewAddress is IPAddress address && !Applying)
+    @if (NewAddresses.Any())
     {
-        string link = $"http://{address}/";
         <dl class="data-rows">
-            <KeyValue Key="@L["setup.network.newAddress"]" Mono><a href="@link">@link</a></KeyValue>
+            @foreach (string link in NewAddresses)
+            {
+                <KeyValue @key="link" Key="@L["setup.network.newAddress"]" Mono><a href="@link" data-next-address="@Applying">@link</a></KeyValue>
+            }
         </dl>
     }
 }
@@ -275,8 +278,8 @@ else
     }
 
     /// <summary>
-    /// Gives the interface its new settings; when the page loses the appliance, the address after the change is shown
-    /// above
+    /// Gives the interface its new settings; when the page loses the appliance, the new addresses are shown as
+    /// links
     /// </summary>
     /// <returns>A task that completes when the interface is connected or the change failed</returns>
     private async Task ApplyAsync()
@@ -371,6 +374,14 @@ else
         $"http://{this.Wizard.Answers.HostName}.local/",
         .. this.Static is StaticAddressing address ? [$"http://{address.Address.Address}/"] : Array.Empty<string>(),
     ];
+
+    /// <summary>
+    /// The addresses to open the appliance on: all those after the change while it is on its way, since the page may
+    /// lose the appliance before it ends, then the one the appliance took
+    /// </summary>
+    private IEnumerable<string> NewAddresses => this.Applying
+        ? this.AddressesAfter
+        : this.Wizard.Answers.NewAddress is IPAddress address ? [$"http://{address}/"] : [];
 
     /// <summary>
     /// Whether a change of the network runs

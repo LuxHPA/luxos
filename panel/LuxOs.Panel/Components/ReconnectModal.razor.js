@@ -1,14 +1,16 @@
 // The reconnection of the pages to the panel. The framework retries by itself while the dialog is up; when it gives up,
 // the pages retry as they come back to the foreground, as a phone wakes, or when the user asks. A server that no longer
 // has the pages, as after a restart, gets them started again: what was not saved is already lost, so leaving the page
-// asks nothing.
+// asks nothing. While the appliance changes address the page shows where it goes, and the dialog leaves it in reach.
 import { guardUnload } from '../ui.js';
 
 const dialog = document.getElementById('components-reconnect-modal');
 dialog.addEventListener('components-reconnect-state-changed', (event) => {
   switch (event.detail.state) {
     case 'show':
-      dialog.showModal();
+      if (!document.querySelector('[data-next-address]')) {
+        dialog.showModal();
+      }
       break;
     case 'hide':
       dialog.close();

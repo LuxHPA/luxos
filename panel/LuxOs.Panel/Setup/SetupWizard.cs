@@ -203,8 +203,9 @@ public sealed class SetupWizard
     {
         this.NetworkChange = Task.Run(async () =>
         {
+            IReadOnlyList<HostInterface> before = await this._network.InterfacesAsync(CancellationToken.None);
             IPAddress address = await this._network.ApplyAsync(change, CancellationToken.None);
-            this.Answers.NewAddress = address;
+            this.Answers.NewAddress = before.Any(entry => entry.Addresses.Any(own => own.Address.Equals(address))) ? null : address;
             this.Changed?.Invoke();
             return address;
         });
