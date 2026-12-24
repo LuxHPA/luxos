@@ -1,0 +1,29 @@
+@using LuxOs.Panel.Storage
+
+@*
+    The disks a confirmation erases, each with its model and size, then its serial number, which tells equal disks apart,
+    and its device
+*@
+<ul class="list">
+    @foreach (Disk disk in Disks)
+    {
+        <li @key="disk.Path" class="list-row">
+            <div class="list-text">
+                <span class="list-headline" data-marquee><span class="marquee-text">@disk.Model · @Quantities.Bytes(disk.SizeBytes)</span></span>
+                <span class="list-supporting" data-marquee><span class="marquee-text">@string.Join(" · ", new[] { disk.Serial, disk.Path }.OfType<string>())</span></span>
+            </div>
+        </li>
+    }
+</ul>
+
+@code {
+    #region Properties
+
+    /// <summary>
+    /// The disks
+    /// </summary>
+    [Parameter, EditorRequired]
+    public IEnumerable<Disk> Disks { get; set; } = [];
+
+    #endregion
+}

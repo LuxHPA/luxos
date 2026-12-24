@@ -837,6 +837,18 @@
   <data name="storage.members.joining" xml:space="preserve">
     <value>Rebuilding</value>
   </data>
+  <data name="storage.eraseCreate" xml:space="preserve">
+    <value>Erase and create</value>
+  </data>
+  <data name="storage.eraseReplace" xml:space="preserve">
+    <value>Erase and replace</value>
+  </data>
+  <data name="storage.eraseAdd" xml:space="preserve">
+    <value>Erase and add</value>
+  </data>
+  <data name="storage.erased" xml:space="preserve">
+    <value>Disk to erase</value>
+  </data>
   <data name="storage.replace" xml:space="preserve">
     <value>Replace</value>
   </data>

@@ -39,8 +39,8 @@ else
         @if (host.Memory is MemoryReading memory)
         {
             <Meter Name="@L["status.memory"]"
-                   Value="@Quantities.Bytes(memory.UsedBytes)"
-                   Detail="@L["status.of", Quantities.Bytes(memory.TotalBytes)]"
+                   Value="@Quantities.Memory(memory.UsedBytes)"
+                   Detail="@L["status.of", Quantities.Memory(memory.TotalBytes)]"
                    Share="@(100.0 * memory.UsedBytes / memory.TotalBytes)" />
         }
         @if (host.Data is DiskReading data)
@@ -81,7 +81,7 @@ else
                     }
                     @foreach (ArchiveView view in archives)
                     {
-                        <KeyValue @key="view.Archive.Guid" Key="@(archives.Count == 1 ? L["storage.lastCheck"] : $"{L["storage.lastCheck"]} · {view.Archive.Name}")">@L.CheckText(view.Archive)</KeyValue>
+                        <KeyValue @key="view.Archive.Guid" Key="@(archives.Count == 1 ? L["storage.lastCheck"] : $"{L["storage.lastCheck"]} · {view.Archive.Name}")">@L.CheckText(view)</KeyValue>
                     }
                 </dl>
             }
@@ -92,7 +92,7 @@ else
                 <h2 id="overview-disks" data-marquee><span class="marquee-text">@L["storage.disks"]</span></h2>
                 @if (_storage is StorageSnapshot storage)
                 {
-                    int faults = storage.Disks.Count(view => StorageTexts.HealthTone(view.Health) == LuxTone.Error);
+                    int faults = storage.Missing.Count + storage.Disks.Count(view => StorageTexts.DiskTone(storage, view) == LuxTone.Error);
                     <Tag Tone="@(faults > 0 ? LuxTone.Error : LuxTone.Good)" Dot>@(faults > 0 ? L["status.disksFaulty", faults] : L["status.disksGood"])</Tag>
                 }
             </div>
@@ -105,7 +105,11 @@ else
                 <dl class="data-rows">
                     @foreach (DiskView view in snapshot.Disks)
                     {
-                        <KeyValue @key="view.Disk.StablePath" Key="@view.Disk.Model" OnClick="@(() => _diskDialog!.ShowAsync(view))"><Node Tone="@StorageTexts.HealthTone(view.Health)" />@L.DiskFigures(view.Health)</KeyValue>
+                        <KeyValue @key="view.Disk.StablePath" Key="@view.Disk.Model" OnClick="@(() => _diskDialog!.ShowAsync(view))"><Node Tone="@StorageTexts.DiskTone(snapshot, view)" />@L.DiskFigures(view.Health)</KeyValue>
+                    }
+                    @foreach (MemberView view in snapshot.Missing)
+                    {
+                        <KeyValue @key="view.Member.Guid" Key="@StorageTexts.MemberName(view)"><Node Tone="LuxTone.Error" />@L.MemberState(view.Member)</KeyValue>
                     }
                 </dl>
             }
@@ -172,7 +176,7 @@ else
                         <td><span data-marquee><span class="marquee-text">@status.Entry.Name</span></span></td>
                         <td data-label="@L["status.state"]"><span data-marquee><span class="marquee-text">@L["states." + status.State.ToString().ToLowerInvariant()]</span></span></td>
                         <td class="numeric" data-label="@L["status.cpu"]">@(usage?.CpuPercent is double cpu ? Quantities.Percent(cpu) : "—")</td>
-                        <td class="numeric" data-label="@L["status.memory"]">@(usage?.MemoryBytes is long bytes ? Quantities.Bytes(bytes) : "—")</td>
+                        <td class="numeric" data-label="@L["status.memory"]">@(usage?.MemoryBytes is long bytes ? Quantities.Memory(bytes) : "—")</td>
                         <td data-label="@L["status.update"]"><span data-marquee><span class="marquee-text">@UpdateText(ServiceUpdates.Update(Check.Result, status))</span></span></td>
                     </tr>
                 }

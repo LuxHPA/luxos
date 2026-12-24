@@ -1,4 +1,5 @@
 @page "/music"
+@using LuxOs.Panel.Components.Disks
 @using LuxOs.Panel.Setup
 @using LuxOs.Panel.Storage
 @implements IDisposable
@@ -245,22 +246,12 @@ else
 <ConfirmDialog @ref="_eraseDialog"
                Title="@L["setup.summary.eraseTitle"]"
                CancelLabel="@L["common.cancel"]"
-               ConfirmLabel="@L["setup.summary.erase"]"
+               ConfirmLabel="@L["storage.eraseCreate"]"
                Danger
                Loading="_adding"
                LoadingLabel="@L["storage.adding"]"
                Confirmed="CreateArchiveAsync">
-    <ul class="list">
-        @foreach (Disk disk in ErasedDisks)
-        {
-            <li @key="disk.Path" class="list-row">
-                <div class="list-text">
-                    <span class="list-headline" data-marquee><span class="marquee-text">@disk.Model · @Quantities.Bytes(disk.SizeBytes)</span></span>
-                    <span class="list-supporting" data-marquee><span class="marquee-text">@string.Join(" · ", new[] { disk.Serial, disk.Path }.OfType<string>())</span></span>
-                </div>
-            </li>
-        }
-    </ul>
+    <ErasedDisks Disks="ArchiveDisks" />
 </ConfirmDialog>
 
 @code {
@@ -873,7 +864,7 @@ else
     /// <summary>
     /// The disks the new archive erases
     /// </summary>
-    private IEnumerable<Disk> ErasedDisks => this._snapshot?.AllDisks.Where(disk => this._archiveDisks.Contains(disk.Path)) ?? [];
+    private IEnumerable<Disk> ArchiveDisks => this._snapshot?.AllDisks.Where(disk => this._archiveDisks.Contains(disk.Path)) ?? [];
 
     /// <summary>
     /// Whether a change runs

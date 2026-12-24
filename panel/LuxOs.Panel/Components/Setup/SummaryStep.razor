@@ -1,4 +1,5 @@
 @using System.Net
+@using LuxOs.Panel.Components.Disks
 @using LuxOs.Panel.Storage
 @implements IDisposable
 @inject ServiceCatalog Catalog
@@ -80,17 +81,7 @@
                ConfirmLabel="@L["setup.summary.erase"]"
                Danger
                Confirmed="StartAsync">
-    <ul class="list">
-        @foreach (Disk disk in ErasedDisks)
-        {
-            <li @key="disk.Path" class="list-row">
-                <div class="list-text">
-                    <span class="list-headline" data-marquee><span class="marquee-text">@disk.Model · @Quantities.Bytes(disk.SizeBytes)</span></span>
-                    <span class="list-supporting" data-marquee><span class="marquee-text">@string.Join(" · ", new[] { disk.Serial, disk.Path }.OfType<string>())</span></span>
-                </div>
-            </li>
-        }
-    </ul>
+    <ErasedDisks Disks="ArchiveDisks" />
 </ConfirmDialog>
 
 @code {
@@ -262,7 +253,7 @@
     /// <summary>
     /// The disks the new archive erases
     /// </summary>
-    private IEnumerable<Disk> ErasedDisks => this._disks.Where(disk => this.Answers.ArchiveDisks.Contains(disk.Path));
+    private IEnumerable<Disk> ArchiveDisks => this._disks.Where(disk => this.Answers.ArchiveDisks.Contains(disk.Path));
 
     /// <summary>
     /// Whether the tasks run

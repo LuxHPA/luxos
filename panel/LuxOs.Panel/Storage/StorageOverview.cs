@@ -12,7 +12,8 @@ namespace LuxOs.Panel.Storage;
 /// The storage of the appliance as a whole: its archives with their space and their disks, and every disk of the host
 /// with its health. A reading lasts a minute, so the pages and the alerts share it; the faults it finds are alerts of
 /// the panel. The disks of the archives are remembered with their maker, model, serial number and size, which tell a
-/// disk that is gone
+/// disk that is gone, and so is the last check of each archive, since a pool keeps only its last scan and a rebuild takes
+/// its place
 /// </summary>
 public sealed class StorageOverview : IAlertSource
 {
@@ -24,7 +25,7 @@ public sealed class StorageOverview : IAlertSource
     private static readonly TimeSpan s_lifetime = TimeSpan.FromMinutes(1);
 
     /// <summary>
-    /// The format of the file of the disks of the archives
+    /// The format of the files of what is remembered of the archives
     /// </summary>
     private static readonly JsonSerializerOptions s_json = new JsonSerializerOptions(JsonSerializerDefaults.Web) { WriteIndented = true };
 
@@ -53,6 +54,11 @@ public sealed class StorageOverview : IAlertSource
     private readonly string _membersFile;
 
     /// <summary>
+    /// The file of the last checks of the archives
+    /// </summary>
+    private readonly string _checksFile;
+
+    /// <summary>
     /// Lets one reading run at a time
     /// </summary>
     private readonly SemaphoreSlim _reading = new SemaphoreSlim(1, 1);
@@ -65,7 +71,12 @@ public sealed class StorageOverview : IAlertSource
     /// <summary>
     /// The disks of the archives, by their identifier in their pool
     /// </summary>
-    private Dictionary<string, DiskDescription> _members;
+    private readonly Dictionary<string, DiskDescription> _members;
+
+    /// <summary>
+    /// The last check that ended of each archive, by the identifier of its pool
+    /// </summary>
+    private readonly Dictionary<string, ArchiveScan> _checks;
 
     /// <summary>
     /// The last reading
@@ -89,9 +100,9 @@ public sealed class StorageOverview : IAlertSource
         this._health = health;
         this._inventory = inventory;
         this._membersFile = Path.Combine(options.Value.DataRoot, "panel", "archive-disks.json");
-        this._members = File.Exists(this._membersFile)
-            ? JsonSerializer.Deserialize<Dictionary<string, DiskDescription>>(File.ReadAllText(this._membersFile), s_json)!
-            : [];
+        this._checksFile = Path.Combine(options.Value.DataRoot, "panel", "archive-checks.json");
+        this._members = Remembered<DiskDescription>(this._membersFile);
+        this._checks = Remembered<ArchiveScan>(this._checksFile);
     }
 
     #endregion
@@ -172,7 +183,8 @@ public sealed class StorageOverview : IAlertSource
     #region Private methods
 
     /// <summary>
-    /// Reads the archives, their space, the disks and their health, and remembers the disks of the archives
+    /// Reads the archives, their space, the disks and their health, and remembers the disks and the last checks of the
+    /// archives
     /// </summary>
     /// <param name="cancellation">Cancels the reading</param>
     /// <returns>The storage</returns>
@@ -182,8 +194,14 @@ public sealed class StorageOverview : IAlertSource
         IReadOnlyList<Disk> disks = await this._inventory.AllDisksAsync(cancellation);
 
         bool learned = false;
+        bool ended = false;
         foreach (Archive archive in archives)
         {
+            if (archive.Scan is { Function: ArchiveScan.Scrub, State: ArchiveScan.Finished } check && this._checks.GetValueOrDefault(archive.Guid) != check)
+            {
+                this._checks[archive.Guid] = check;
+                ended = true;
+            }
             foreach (ArchiveMember member in archive.Members)
             {
                 if (disks.FirstOrDefault(disk => DiskChoice.Holds(member, disk)) is Disk disk)
@@ -198,10 +216,9 @@ public sealed class StorageOverview : IAlertSource
             }
         }
         if (learned)
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(this._membersFile)!);
-            await File.WriteAllTextAsync(this._membersFile, JsonSerializer.Serialize(this._members, s_json), cancellation);
-        }
+            await RememberAsync(this._membersFile, this._members, cancellation);
+        if (ended)
+            await RememberAsync(this._checksFile, this._checks, cancellation);
 
         List<ArchiveView> archiveViews = [];
         foreach (Archive archive in archives)
@@ -211,7 +228,8 @@ public sealed class StorageOverview : IAlertSource
                 archive,
                 space?.Used,
                 space?.Available,
-                archive.Members.Select(member => new MemberView(member, this._members.GetValueOrDefault(member.Guid))).ToList()));
+                archive.Members.Select(member => new MemberView(member, this._members.GetValueOrDefault(member.Guid))).ToList(),
+                this._checks.GetValueOrDefault(archive.Guid)));
         }
 
         List<DiskView> diskViews = [];
@@ -232,6 +250,30 @@ public sealed class StorageOverview : IAlertSource
         return new StorageSnapshot(archiveViews, diskViews, disks, DateTimeOffset.UtcNow);
     }
 
+    /// <summary>
+    /// What a file remembers of the archives
+    /// </summary>
+    /// <typeparam name="TValue">What it remembers</typeparam>
+    /// <param name="file">The file</param>
+    /// <returns>The values by their identifier, none without the file</returns>
+    private static Dictionary<string, TValue> Remembered<TValue>(string file) => File.Exists(file)
+        ? JsonSerializer.Deserialize<Dictionary<string, TValue>>(File.ReadAllText(file), s_json)!
+        : [];
+
+    /// <summary>
+    /// Writes the file of what is remembered of the archives
+    /// </summary>
+    /// <typeparam name="TValue">What it remembers</typeparam>
+    /// <param name="file">The file</param>
+    /// <param name="values">The values by their identifier</param>
+    /// <param name="cancellation">Cancels the writing</param>
+    /// <returns>A task that completes when the file is written</returns>
+    private static async Task RememberAsync<TValue>(string file, Dictionary<string, TValue> values, CancellationToken cancellation)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        await File.WriteAllTextAsync(file, JsonSerializer.Serialize(values, s_json), cancellation);
+    }
+
     #endregion
 }
 
@@ -242,7 +284,20 @@ public sealed class StorageOverview : IAlertSource
 /// <param name="Disks">The disks with their health, USB disks only when they belong to an archive</param>
 /// <param name="AllDisks">Every disk of the host as lsblk lists it</param>
 /// <param name="Time">When it was read</param>
-public sealed record StorageSnapshot(IReadOnlyList<ArchiveView> Archives, IReadOnlyList<DiskView> Disks, IReadOnlyList<Disk> AllDisks, DateTimeOffset Time);
+public sealed record StorageSnapshot(IReadOnlyList<ArchiveView> Archives, IReadOnlyList<DiskView> Disks, IReadOnlyList<Disk> AllDisks, DateTimeOffset Time)
+{
+    #region Properties
+
+    /// <summary>
+    /// The disks of the archives that do not work and that the host does not have
+    /// </summary>
+    public IReadOnlyList<MemberView> Missing { get; } = Archives
+        .SelectMany(view => view.Members)
+        .Where(view => view.Member.State != Archive.Online && !AllDisks.Any(disk => DiskChoice.Holds(view.Member, disk)))
+        .ToList();
+
+    #endregion
+}
 
 /// <summary>
 /// An archive with its space and its disks
@@ -251,7 +306,8 @@ public sealed record StorageSnapshot(IReadOnlyList<ArchiveView> Archives, IReadO
 /// <param name="UsedBytes">The space its music takes, none for an archive that does not open</param>
 /// <param name="AvailableBytes">The space left for music</param>
 /// <param name="Members">Its disks, each with what the panel remembers of it</param>
-public sealed record ArchiveView(Archive Archive, long? UsedBytes, long? AvailableBytes, IReadOnlyList<MemberView> Members);
+/// <param name="LastCheck">Its last check that ended, none when the panel saw none</param>
+public sealed record ArchiveView(Archive Archive, long? UsedBytes, long? AvailableBytes, IReadOnlyList<MemberView> Members, ArchiveScan? LastCheck);
 
 /// <summary>
 /// A disk of an archive with what the panel remembers of it

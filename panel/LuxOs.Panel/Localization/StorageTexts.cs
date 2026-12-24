@@ -87,15 +87,42 @@ public static class StorageTexts
     /// When the last check of an archive ended, with its errors, or its progress while it runs
     /// </summary>
     /// <param name="texts">The texts of the interface</param>
-    /// <param name="archive">The archive</param>
+    /// <param name="view">The archive</param>
     /// <returns>The text</returns>
-    public static string CheckText(this IStringLocalizer<Strings> texts, Archive archive) => archive.Scan switch
+    public static string CheckText(this IStringLocalizer<Strings> texts, ArchiveView view) => view switch
     {
-        { Function: ArchiveScan.Scrub, State: ArchiveScan.Scanning } scan => texts["storage.checking", Quantities.Percent(scan.Progress(DateTimeOffset.UtcNow).Percent)],
-        { Function: ArchiveScan.Scrub, State: ArchiveScan.Finished, End: DateTimeOffset end } scan =>
-            scan.Errors > 0 ? $"{Quantities.Time(end)} · {texts["storage.errors", scan.Errors]}" : Quantities.Time(end),
+        { Archive.Scan: { Function: ArchiveScan.Scrub, State: ArchiveScan.Scanning } scan } => texts["storage.checking", Quantities.Percent(scan.Progress(DateTimeOffset.UtcNow).Percent)],
+        { LastCheck: { End: DateTimeOffset end } check } =>
+            check.Errors > 0 ? $"{Quantities.Time(end)} · {texts["storage.errors", check.Errors]}" : Quantities.Time(end),
         _ => "—",
     };
+
+    /// <summary>
+    /// What a disk of an archive is: its maker and model, or its identifier for a disk never seen
+    /// </summary>
+    /// <param name="view">The disk</param>
+    /// <returns>The name</returns>
+    public static string MemberName(MemberView view) => view.Description?.Model ?? view.Member.DiskId ?? view.Member.Name;
+
+    /// <summary>
+    /// The state of a disk of an archive in a word
+    /// </summary>
+    /// <param name="texts">The texts of the interface</param>
+    /// <param name="member">The disk</param>
+    /// <returns>The text</returns>
+    public static string MemberState(this IStringLocalizer<Strings> texts, ArchiveMember member) =>
+        texts["storage.members." + (member.Replacing && member.State == Archive.Online ? "joining" : member.State.ToLowerInvariant())];
+
+    /// <summary>
+    /// The tone of a disk of the host: an error when its archive cannot use it, otherwise its health
+    /// </summary>
+    /// <param name="storage">The storage</param>
+    /// <param name="view">The disk</param>
+    /// <returns>The tone</returns>
+    public static LuxTone DiskTone(StorageSnapshot storage, DiskView view) =>
+        storage.Archives.SelectMany(archive => archive.Archive.Members).Any(member => member.State != Archive.Online && DiskChoice.Holds(member, view.Disk))
+            ? LuxTone.Error
+            : HealthTone(view.Health);
 
     /// <summary>
     /// The tone of the health of a disk

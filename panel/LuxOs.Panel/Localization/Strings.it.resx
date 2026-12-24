@@ -837,6 +837,18 @@
   <data name="storage.members.joining" xml:space="preserve">
     <value>In ricostruzione</value>
   </data>
+  <data name="storage.eraseCreate" xml:space="preserve">
+    <value>Cancella e crea</value>
+  </data>
+  <data name="storage.eraseReplace" xml:space="preserve">
+    <value>Cancella e sostituisci</value>
+  </data>
+  <data name="storage.eraseAdd" xml:space="preserve">
+    <value>Cancella e aggiungi</value>
+  </data>
+  <data name="storage.erased" xml:space="preserve">
+    <value>Disco da cancellare</value>
+  </data>
   <data name="storage.replace" xml:space="preserve">
     <value>Sostituisci</value>
   </data>

@@ -39,7 +39,7 @@ else
             <dl class="data-rows">
                 <KeyValue Key="@L["setup.music.mode"]">@L.ModeText(archive)</KeyValue>
                 <KeyValue Key="@L["storage.space"]">@(view is { UsedBytes: long used, AvailableBytes: long available } ? L.SpaceOf(used, used + available) : "—")</KeyValue>
-                <KeyValue Key="@L["storage.lastCheck"]">@L.CheckText(archive)</KeyValue>
+                <KeyValue Key="@L["storage.lastCheck"]">@L.CheckText(view)</KeyValue>
             </dl>
             @if (archive.Resilvering)
             {
@@ -108,7 +108,7 @@ else
 <ConfirmDialog @ref="_replaceDialog"
                Title="@L["storage.replaceTitle", Name]"
                CancelLabel="@L["common.cancel"]"
-               ConfirmLabel="@L["storage.replace"]"
+               ConfirmLabel="@L["storage.eraseReplace"]"
                Danger
                ConfirmDisabled="@(_newDisk is null)"
                Loading="_working"
@@ -123,17 +123,7 @@ else
         </dl>
         @if (Replacements(replacedArchive, replaced) is { Count: > 0 } choices)
         {
-            <div class="form-grid">
-                <LuxSelect TOption="Disk"
-                           TValue="string"
-                           Class="wide"
-                           Label="@L["storage.newDisk"]"
-                           Items="choices"
-                           OptionText="@(disk => $"{disk.Model} · {disk.Serial} · {Quantities.Bytes(disk.SizeBytes)}")"
-                           OptionValue="@(disk => disk.StablePath)"
-                           @bind-Value="_newDisk"
-                           Disabled="_working" />
-            </div>
+            @NewDisk(choices)
         }
         else
         {
@@ -144,7 +134,7 @@ else
 <ConfirmDialog @ref="_addDialog"
                Title="@L["storage.addTitle", Name]"
                CancelLabel="@L["common.cancel"]"
-               ConfirmLabel="@L["storage.addDisk"]"
+               ConfirmLabel="@L["storage.eraseAdd"]"
                Danger
                ConfirmDisabled="@(_newDisk is null)"
                Loading="_working"
@@ -154,17 +144,7 @@ else
     {
         @if (Additions(extendedGroup) is { Count: > 0 } choices)
         {
-            <div class="form-grid">
-                <LuxSelect TOption="Disk"
-                           TValue="string"
-                           Class="wide"
-                           Label="@L["storage.newDisk"]"
-                           Items="choices"
-                           OptionText="@(disk => $"{disk.Model} · {disk.Serial} · {Quantities.Bytes(disk.SizeBytes)}")"
-                           OptionValue="@(disk => disk.StablePath)"
-                           @bind-Value="_newDisk"
-                           Disabled="_working" />
-            </div>
+            @NewDisk(choices)
         }
         else
         {
@@ -410,6 +390,32 @@ else
     }
 
     /// <summary>
+    /// The choice of the new disk, by the serial number that tells equal disks apart, then the disk chosen as one that is
+    /// erased
+    /// </summary>
+    /// <param name="choices">The disks to choose from</param>
+    /// <returns>The choice</returns>
+    private RenderFragment NewDisk(IReadOnlyList<Disk> choices) =>
+        @<text>
+            <div class="form-grid">
+                <LuxSelect TOption="Disk"
+                           TValue="string"
+                           Class="wide"
+                           Label="@L["storage.newDisk"]"
+                           Items="choices"
+                           OptionText="@(disk => $"{disk.Serial ?? disk.Model} · {Quantities.Bytes(disk.SizeBytes)}")"
+                           OptionValue="@(disk => disk.StablePath)"
+                           @bind-Value="_newDisk"
+                           Disabled="_working" />
+            </div>
+            @if (choices.Where(disk => disk.StablePath == _newDisk).ToList() is { Count: > 0 } chosen)
+            {
+                <h3 class="data-rows-title">@L["storage.erased"]</h3>
+                <ErasedDisks Disks="chosen" />
+            }
+        </text>;
+
+    /// <summary>
     /// The disks that can replace a disk of the archive
     /// </summary>
     /// <param name="archive">The archive</param>
@@ -444,12 +450,12 @@ else
     /// <param name="member">The disk</param>
     /// <returns>The text</returns>
     private static string MemberTitle(MemberView member) => member.Description is DiskDescription description
-        ? $"{description.Model} · {Quantities.Bytes(description.SizeBytes)}"
-        : member.Member.DiskId ?? member.Member.Name;
+        ? $"{StorageTexts.MemberName(member)} · {Quantities.Bytes(description.SizeBytes)}"
+        : StorageTexts.MemberName(member);
 
     /// <summary>
-    /// What tells of a disk of the archive under its name: its state and its errors when they are not as they should be,
-    /// then its temperature and its wear
+    /// What tells of a disk of the archive under its name: its serial number, its state and its errors when they are not
+    /// as they should be, then its temperature and its wear
     /// </summary>
     /// <param name="member">The disk</param>
     /// <param name="disk">The disk with its health, none when the host does not have it</param>
@@ -457,8 +463,10 @@ else
     private string MemberDetail(MemberView member, DiskView? disk)
     {
         List<string> parts = [];
+        if (member.Description?.Serial is string serial)
+            parts.Add(serial);
         if (member.Member.State != Archive.Online || member.Member.Replacing)
-            parts.Add(L["storage.members." + (member.Member.Replacing && member.Member.State == Archive.Online ? "joining" : member.Member.State.ToLowerInvariant())]);
+            parts.Add(L.MemberState(member.Member));
         if (member.Member.Errors > 0)
             parts.Add(L["storage.errors", member.Member.Errors]);
         if (disk is not null)
