@@ -29,7 +29,7 @@ public sealed class InstallerOptions
     /// <summary>
     /// The smallest disk Lux OS installs on, in bytes
     /// </summary>
-    public long MinimumDiskBytes { get; set; } = 32_000_000_000;
+    public long MinimumDiskBytes { get; set; } = 16_000_000_000;
 
     /// <summary>
     /// The raw image of a system slot; its SHA-256 is in the file of the same name with <c>.sha256</c> added

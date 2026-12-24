@@ -6,12 +6,12 @@ public sealed class PartitionLayoutTests
 {
     private const long MiB = 1024 * 1024;
 
-    private const long MinimumDiskBytes = 32_000_000_000;
+    private const long MinimumDiskBytes = 16_000_000_000;
 
     private static readonly PartitionLayout s_layout = new PartitionLayout(MinimumDiskBytes);
 
     [Theory]
-    [InlineData(32_000_000_000, 512)]
+    [InlineData(16_000_000_000, 512)]
     [InlineData(500_107_862_016, 512)]
     [InlineData(1_000_204_886_016, 512)]
     [InlineData(4_000_787_030_016, 4096)]
