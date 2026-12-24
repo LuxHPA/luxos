@@ -23,9 +23,12 @@ The image is built with [mkosi](https://github.com/systemd/mkosi) from a pinned
 snapshot of snapshot.debian.org, plus the Docker and NVIDIA Debian repositories
 (`image/mkosi.sandbox/etc/apt/sources.list.d/mkosi.sources`).
 
-- Debian kernel 6.12 with `preempt=full`, reduced to the modules listed in
-  `image/kernel-modules.list` and their dependencies. Every sound driver of the
-  kernel stays, FireWire audio included, with the sound firmware Debian has.
+- Debian kernel 6.12 with `preempt=full` and every driver it has, except the
+  families `image/mkosi.postinst` leaves out for the image and for the stick:
+  TV, webcams, Bluetooth, touchscreens, industrial I/O, modems, InfiniBand,
+  cluster file systems and the like. `image/mkosi.conf.d/70-firmware-devices.conf`
+  lists the firmware of the network cards and of the storage controllers, for both
+  as well.
 - ZFS (`zfs-dkms`) and NVIDIA open kernel modules built with DKMS during the
   build (`image/mkosi.build.chroot`) and installed as the `lux-kernel-modules`
   package; compilers and headers stay in the build overlay.
@@ -108,8 +111,9 @@ slot (`/boot/kernel.cfg`). Without a readable grubenv it boots the slot last
 confirmed (`known.env`), and `lux-health.service` writes a new grubenv with
 that slot first.
 
-The initrd (`image/initrd/`) is systemd with the modules of the storage
-controllers, squashfs, ext4, overlayfs and the watchdogs. It mounts the slot,
+The initrd (`image/initrd/`) is systemd with the modules of every storage
+controller and hypervisor disk (`image/initrd/mkosi.conf.d/10-storage.conf`, which
+the initrd of the stick includes), squashfs, ext4, overlayfs and the watchdogs. It mounts the slot,
 then the boot and data partitions of the same disk and `/etc`, and makes the
 machine ID on the first boot.
 
@@ -132,7 +136,8 @@ BIOS and an EFI partition for UEFI on a stick) boots the live system: its initrd
 (`stick/initrd/`) mounts the medium, found by the label `LUXOS`, on
 `/run/luxos/medium`, and the squashfs of the live system (`stick/`), copied into
 RAM, under a layer in RAM: the live system keeps running and restarts once the
-stick is taken out after the installation. The FAT partition `LUXOS-NET` holds
+stick is taken out after the installation. It has the drivers of the image but
+sound and the graphics drivers that need firmware. The FAT partition `LUXOS-NET` holds
 `network.txt.example`; the live system mounts it on `/run/luxos/stick`, turns
 its `network.txt` into NetworkManager connections at every start
 (`luxos-installer network`), shows the addresses of the installation page or the

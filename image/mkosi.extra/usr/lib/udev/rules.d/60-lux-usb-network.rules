@@ -1,0 +1,4 @@
+# cdc_ether and cdc_subset both claim the USB network card of QEMU and of the Linux gadgets, and the card gets no address
+# from cdc_subset: its CDC Ethernet interface asks for the driver of its class alone
+SUBSYSTEM=="usb", ENV{PRODUCT}=="525/a4a2/*", ENV{INTERFACE}=="2/6/0", ENV{MODALIAS}="usb:v0000p0000d0000dc00dsc00dp00ic02isc06ip00in00"
+SUBSYSTEM=="usb", ENV{PRODUCT}=="525/a4a2/*", ENV{INTERFACE}=="10/*", ENV{MODALIAS}=""
