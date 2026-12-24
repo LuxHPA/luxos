@@ -63,7 +63,11 @@ else
         <section class="card widget" aria-labelledby="overview-music">
             <div class="card-header">
                 <h2 id="overview-music" data-marquee><span class="marquee-text">@L["titles.music"]</span></h2>
-                @if (worst is not null)
+                @if (_storage is { Unopened.Count: > 0 })
+                {
+                    <Tag Tone="LuxTone.Error" Dot>@L["storage.states.lost"]</Tag>
+                }
+                else if (worst is not null)
                 {
                     <Tag Tone="@StorageTexts.ArchiveTone(worst.Archive)" Dot>@L.ArchiveState(worst.Archive)</Tag>
                 }
@@ -191,6 +195,11 @@ else
     #region Fields
 
     /// <summary>
+    /// How often the page takes the storage and the spaces of the music again
+    /// </summary>
+    private readonly PeriodicTimer _storageTimer = new PeriodicTimer(TimeSpan.FromSeconds(10));
+
+    /// <summary>
     /// The watch of the statistics while the page is open
     /// </summary>
     private IDisposable? _watch;
@@ -231,6 +240,7 @@ else
         this.Check.Changed -= this.Refresh;
         this.Backups.Changed -= this.Refresh;
         this._watch?.Dispose();
+        this._storageTimer.Dispose();
     }
 
     #endregion
@@ -246,8 +256,7 @@ else
         this._watch = this.Monitor.Watch();
         if (this.Check.Result is null && !this.Check.Checking)
             _ = this.Check.CheckAsync(CancellationToken.None);
-        _ = this.ReadAsync(this.ReadStorageAsync);
-        _ = this.ReadAsync(async () => this._spaces = await this.Spaces.ReadAsync(this.Library.Locations));
+        _ = this.FollowStorageAsync();
         _ = this.ReadAsync(async () => this._remote = await this.Remote.StatusAsync(CancellationToken.None));
         _ = this.ReadAsync(async () => this._ssh = await this.Support.StateAsync(CancellationToken.None));
         _ = this.ReadAsync(() => this.OsUpdate.Step is null ? this.OsUpdate.RefreshAsync(CancellationToken.None) : Task.CompletedTask);
@@ -276,12 +285,18 @@ else
     }
 
     /// <summary>
-    /// Reads the archives and the disks
+    /// Reads the archives, the disks and the spaces of the music, now and again until the page closes
     /// </summary>
-    /// <returns>A task that completes when they are read</returns>
-    private async Task ReadStorageAsync()
+    /// <returns>A task that completes when the page closes</returns>
+    private async Task FollowStorageAsync()
     {
-        this._storage = await this.Overview.ReadAsync(false, CancellationToken.None);
+        do
+        {
+            await Task.WhenAll(
+                this.ReadAsync(async () => this._storage = await this.Overview.ReadAsync(false, CancellationToken.None)),
+                this.ReadAsync(async () => this._spaces = await this.Spaces.ReadAsync(this.Library.Locations)));
+        }
+        while (await this._storageTimer.WaitForNextTickAsync());
     }
 
     /// <summary>
@@ -295,7 +310,7 @@ else
         if (location.Kind == MusicLocationKind.Archive)
         {
             if (this._storage?.Archives.FirstOrDefault(view => view.Archive.Name == location.Key) is not ArchiveView view)
-                return "—";
+                return this._storage?.Unopened.Contains(location.Key) == true ? L["storage.states.lost"] : "—";
             string space = view is { UsedBytes: long used, AvailableBytes: long available } ? L.SpaceOf(used, used + available) : "—";
             return $"{L.ModeName(view.Archive)} · {space}";
         }

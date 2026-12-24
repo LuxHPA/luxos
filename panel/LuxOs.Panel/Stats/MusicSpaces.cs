@@ -73,18 +73,18 @@ public sealed class MusicSpaces
     #region Private methods
 
     /// <summary>
-    /// The space of the disk or the share a folder is on
+    /// The space of the disk or the share mounted on a folder. Without its mount the folder is one of the system disk,
+    /// whose space is not that of the place
     /// </summary>
     /// <param name="folder">The folder</param>
-    /// <returns>The space, none when the folder is not there</returns>
+    /// <returns>The space, none when nothing is mounted there</returns>
     private static Space? Read(string folder)
     {
         try
         {
-            if (!Directory.Exists(folder))
-                return null;
-            DriveInfo drive = new DriveInfo(folder);
-            return new Space(drive.TotalSize - drive.AvailableFreeSpace, drive.TotalSize);
+            return DriveInfo.GetDrives().FirstOrDefault(drive => drive.Name == folder) is DriveInfo mounted
+                ? new Space(mounted.TotalSize - mounted.AvailableFreeSpace, mounted.TotalSize)
+                : null;
         }
         catch (IOException)
         {

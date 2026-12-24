@@ -1,4 +1,6 @@
+using LuxOs.Panel.Alerts;
 using LuxOs.Panel.Configuration;
+using LuxOs.Panel.Setup;
 using LuxOs.Panel.Storage;
 using Microsoft.Extensions.Options;
 
@@ -40,12 +42,28 @@ public sealed class StorageOverviewTests : IDisposable
         ArchiveMember gone = new ArchiveMember("b", "2", "/dev/disk/by-id/ata-b-part1", "REMOVED", 4, 0, false);
         Archive archive = new Archive("vault", "9002", "DEGRADED", [new ArchiveGroup("mirror-0", "mirror", "DEGRADED", [works, gone])], check, null, 0, 4, 8);
 
-        StorageSnapshot before = await this.Overview(archive).ReadAsync(true, CancellationToken.None);
-        StorageSnapshot after = await this.Overview(archive with { Scan = rebuild }).ReadAsync(true, CancellationToken.None);
+        StorageSnapshot before = await (await this.OverviewAsync(archive)).ReadAsync(true, CancellationToken.None);
+        StorageSnapshot after = await (await this.OverviewAsync(archive with { Scan = rebuild })).ReadAsync(true, CancellationToken.None);
 
         Assert.Equal(check, Assert.Single(before.Archives).LastCheck);
         Assert.Equal(check, Assert.Single(after.Archives).LastCheck);
         Assert.Equal(gone, Assert.Single(after.Missing).Member);
+    }
+
+    /// <summary>
+    /// An archive of the music the host could not open is told apart from the one that works, and is an alert
+    /// </summary>
+    [Fact]
+    public async Task UnopenedArchiveIsAnAlert()
+    {
+        ArchiveMember works = new ArchiveMember("a", "1", "/dev/disk/by-id/ata-a-part1", Archive.Online, 4, 0, false);
+        StorageOverview overview = await this.OverviewAsync(new Archive("vault", "9002", Archive.Online, [new ArchiveGroup("ata-a", "disk", Archive.Online, [works])], null, null, 0, 4, 8), "vault", "attic");
+
+        StorageSnapshot snapshot = await overview.ReadAsync(true, CancellationToken.None);
+        IReadOnlyList<Alert> alerts = await ((IAlertSource)overview).ReadAsync(CancellationToken.None);
+
+        Assert.Equal(["attic"], snapshot.Unopened);
+        Assert.Contains(alerts, alert => alert.Code == AlertCode.ArchiveFaulted && alert.Values.SequenceEqual(["attic"]));
     }
 
     #endregion
@@ -56,11 +74,15 @@ public sealed class StorageOverviewTests : IDisposable
     /// The overview of a panel just started on a host with an archive
     /// </summary>
     /// <param name="archive">The archive</param>
+    /// <param name="used">The names of the archives its music is on</param>
     /// <returns>The overview</returns>
-    private StorageOverview Overview(Archive archive)
+    private async Task<StorageOverview> OverviewAsync(Archive archive, params string[] used)
     {
         OneArchive host = new OneArchive(archive);
-        return new StorageOverview(host, host, host, Options.Create(new PanelOptions { DataRoot = this._folder }));
+        IOptions<PanelOptions> options = Options.Create(new PanelOptions { DataRoot = this._folder });
+        ApplianceStore store = new ApplianceStore(options);
+        await store.UpdateAsync(settings => settings with { Music = used.Select(name => new MusicLocation(MusicLocationKind.Archive, name, $"/srv/music/{name}")).ToList() });
+        return new StorageOverview(host, host, host, store, options);
     }
 
     #endregion

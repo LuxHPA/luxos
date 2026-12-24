@@ -4,6 +4,7 @@ using System.Text.Json;
 using LuxOs.Panel.Alerts;
 using LuxOs.Panel.Configuration;
 using LuxOs.Panel.Interface;
+using LuxOs.Panel.Setup;
 using Microsoft.Extensions.Options;
 
 namespace LuxOs.Panel.Storage;
@@ -47,6 +48,11 @@ public sealed class StorageOverview : IAlertSource
     /// The disks of the host
     /// </summary>
     private readonly IDiskInventory _inventory;
+
+    /// <summary>
+    /// The configuration of the appliance, with the archives it uses
+    /// </summary>
+    private readonly ApplianceStore _store;
 
     /// <summary>
     /// The file of the disks of the archives
@@ -93,12 +99,14 @@ public sealed class StorageOverview : IAlertSource
     /// <param name="archives">The archives of the host</param>
     /// <param name="health">The SMART data of the disks</param>
     /// <param name="inventory">The disks of the host</param>
+    /// <param name="store">The configuration of the appliance</param>
     /// <param name="options">The settings of the panel</param>
-    public StorageOverview(IArchiveHost archives, IDiskHealthReader health, IDiskInventory inventory, IOptions<PanelOptions> options)
+    public StorageOverview(IArchiveHost archives, IDiskHealthReader health, IDiskInventory inventory, ApplianceStore store, IOptions<PanelOptions> options)
     {
         this._archives = archives;
         this._health = health;
         this._inventory = inventory;
+        this._store = store;
         this._membersFile = Path.Combine(options.Value.DataRoot, "panel", "archive-disks.json");
         this._checksFile = Path.Combine(options.Value.DataRoot, "panel", "archive-checks.json");
         this._members = Remembered<DiskDescription>(this._membersFile);
@@ -145,6 +153,8 @@ public sealed class StorageOverview : IAlertSource
         }
 
         List<(string Key, AlertCode Code, string[] Values)> faults = [];
+        foreach (string name in snapshot.Unopened)
+            faults.Add(($"unopened:{name}", AlertCode.ArchiveFaulted, [name]));
         foreach (ArchiveView view in snapshot.Archives)
         {
             Archive archive = view.Archive;
@@ -190,6 +200,8 @@ public sealed class StorageOverview : IAlertSource
     /// <returns>The storage</returns>
     private async Task<StorageSnapshot> ReadHostAsync(CancellationToken cancellation)
     {
+        // The configuration first: an archive added meanwhile is then already among those of the host
+        List<string> used = (this._store.Current.Music ?? []).Where(location => location.Kind == MusicLocationKind.Archive).Select(location => location.Key).ToList();
         IReadOnlyList<Archive> archives = await this._archives.ArchivesAsync(cancellation);
         IReadOnlyList<Disk> disks = await this._inventory.AllDisksAsync(cancellation);
 
@@ -247,7 +259,7 @@ public sealed class StorageOverview : IAlertSource
             }
             diskViews.Add(new DiskView(disk, health, DiskChoice.ArchiveOf(disk, archives)?.Name));
         }
-        return new StorageSnapshot(archiveViews, diskViews, disks, DateTimeOffset.UtcNow);
+        return new StorageSnapshot(archiveViews, used.Except(archives.Select(archive => archive.Name)).ToList(), diskViews, disks, DateTimeOffset.UtcNow);
     }
 
     /// <summary>
@@ -281,10 +293,11 @@ public sealed class StorageOverview : IAlertSource
 /// The storage at a moment
 /// </summary>
 /// <param name="Archives">The archives</param>
+/// <param name="Unopened">The archives of the music the host could not open, by name: too many of their disks are missing</param>
 /// <param name="Disks">The disks with their health, USB disks only when they belong to an archive</param>
 /// <param name="AllDisks">Every disk of the host as lsblk lists it</param>
 /// <param name="Time">When it was read</param>
-public sealed record StorageSnapshot(IReadOnlyList<ArchiveView> Archives, IReadOnlyList<DiskView> Disks, IReadOnlyList<Disk> AllDisks, DateTimeOffset Time)
+public sealed record StorageSnapshot(IReadOnlyList<ArchiveView> Archives, IReadOnlyList<string> Unopened, IReadOnlyList<DiskView> Disks, IReadOnlyList<Disk> AllDisks, DateTimeOffset Time)
 {
     #region Properties
 
