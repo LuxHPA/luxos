@@ -76,7 +76,7 @@ public sealed class RemoteAccessTests
 
         IReadOnlyList<AcmeDnsProvider> providers = AcmeDnsProvider.Parse(listing);
 
-        Assert.Equal(["CloudFlare", "DuckDNS.org"], providers.Select(provider => provider.Name));
+        Assert.Equal(["Cloudflare", "DuckDNS.org"], providers.Select(provider => provider.Name));
         AcmeDnsProvider cloudflare = providers[0];
         Assert.Equal("dns_cf", cloudflare.Hook);
         Assert.Equal(2, cloudflare.Variants.Count);

@@ -60,7 +60,7 @@ public sealed record AcmeDnsProvider(string Hook, string Name, IReadOnlyList<IRe
     #region Private methods
 
     /// <summary>
-    /// The provider a description tells
+    /// The provider a description tells, its name written as among the dynamic DNS providers when it is one of them
     /// </summary>
     /// <param name="hook">The hook of the script</param>
     /// <param name="lines">The lines of the description, from the line of the variable to the closing quote</param>
@@ -95,6 +95,7 @@ public sealed record AcmeDnsProvider(string Hook, string Name, IReadOnlyList<IRe
             else if (!line.StartsWith(' '))
                 current = null;
         }
+        name = DdnsProvider.All.FirstOrDefault(known => known.Name.Equals(name, StringComparison.OrdinalIgnoreCase))?.Name ?? name;
         return new AcmeDnsProvider(hook, name, variants.Where(variant => variant.Count > 0).Cast<IReadOnlyList<AcmeVariable>>().ToList());
     }
 
