@@ -136,12 +136,12 @@ public sealed class BackupService : BackgroundService
     #region Public methods
 
     /// <summary>
-    /// Reads the settings again, as after a restore put other ones in place
+    /// Takes the settings a restore put in place. A backup is written before its own outcome, so it holds the one of the
+    /// backup before it: the last backup is the one restored
     /// </summary>
-    public void Reload()
-    {
-        this.Settings = this.Read();
-    }
+    /// <param name="made">When the backup restored was made</param>
+    /// <returns>A task that completes when the settings are written</returns>
+    public Task ResumeAsync(DateTimeOffset made) => this.SaveAsync(this.Read() with { LastRun = made, LastError = null });
 
     /// <summary>
     /// Changes the settings

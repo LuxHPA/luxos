@@ -39,7 +39,11 @@ public sealed class BackupTests : IDisposable
     [InlineData("roon/database/RoonServer/Logs/RoonServer_log.txt", true)]
     [InlineData("roon/database/RAATServer/Logs", true)]
     [InlineData("lms/config/cache/library.db", true)]
+    [InlineData("lms/config/cache/artwork.db", true)]
+    [InlineData("lms/config/cache/InstalledPluginsOld/a.pm", true)]
     [InlineData("lms/config/logs/server.log", true)]
+    [InlineData("luxos.upload/bundle.raucb", true)]
+    [InlineData("luxos.download/luxos-1.2.0.raucb", true)]
     [InlineData("panel/share-test", true)]
     [InlineData("ssh/authorized_keys", true)]
     [InlineData("console/services.json", true)]
@@ -47,6 +51,9 @@ public sealed class BackupTests : IDisposable
     [InlineData("roon/application", false)]
     [InlineData("lms/config/prefs/server.prefs", false)]
     [InlineData("lms/playlist/Evening.m3u", false)]
+    [InlineData("lms/config/cache", false)]
+    [InlineData("lms/config/cache/InstalledPlugins/Plugins/AutoRescan/install.xml", false)]
+    [InlineData("lms/config/cache/DownloadedPlugins/AutoRescan.zip", false)]
     [InlineData("appliance.json", false)]
     [InlineData("panel/backup.json", false)]
     [InlineData("acme/music.example.org_ecc/music.example.org.key", false)]
@@ -69,6 +76,7 @@ public sealed class BackupTests : IDisposable
         Write(source, "lms/playlist/Sera.m3u", "#EXTM3U\n/srv/music/a.flac\n");
         Write(source, "lms/config/prefs/server.prefs", "language: IT\n");
         Write(source, "lms/config/cache/library.db", new string('x', 4096));
+        Write(source, "lms/config/cache/InstalledPlugins/Plugins/AutoRescan/install.xml", "<extension/>");
         Write(source, "roon/app/RoonServer/Server/RoonServer", "binary");
         Write(source, "roon/database/RoonServer/Database/Core/core.db", "core");
         Write(source, "panel/credentials/srv-music-nas.mount", "username=me\npassword=secret\n");
@@ -96,7 +104,8 @@ public sealed class BackupTests : IDisposable
         Assert.Equal("language: IT\n", File.ReadAllText(Path.Combine(target, "lms/config/prefs/server.prefs")));
         Assert.Equal("core", File.ReadAllText(Path.Combine(target, "roon/database/RoonServer/Database/Core/core.db")));
         Assert.True(Directory.Exists(Path.Combine(target, "luxdsp/empty")));
-        Assert.False(Directory.Exists(Path.Combine(target, "lms/config/cache")));
+        Assert.False(File.Exists(Path.Combine(target, "lms/config/cache/library.db")));
+        Assert.Equal("<extension/>", File.ReadAllText(Path.Combine(target, "lms/config/cache/InstalledPlugins/Plugins/AutoRescan/install.xml")));
         Assert.False(Directory.Exists(Path.Combine(target, "roon/app")));
         Assert.Equal("playlist/Sera.m3u", new FileInfo(Path.Combine(target, "lms/current.m3u")).LinkTarget);
         Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(Path.Combine(target, "panel/credentials/srv-music-nas.mount")));
