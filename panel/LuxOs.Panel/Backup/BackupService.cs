@@ -155,6 +155,8 @@ public sealed class BackupService : BackgroundService
     public async Task RunAsync()
     {
         BackupDestination destination = this.Settings.Destination ?? throw new InvalidOperationException("no destination");
+        if (this._operations.Busy)
+            throw new InvalidOperationException("another operation is running");
         if (!await this._running.WaitAsync(0))
             throw new InvalidOperationException("a backup is running");
 
@@ -320,12 +322,12 @@ public sealed class BackupService : BackgroundService
     }
 
     /// <summary>
-    /// Starts the services an interrupted backup left stopped, unless a backup runs
+    /// Starts the services an interrupted backup left stopped, unless an operation or a backup runs
     /// </summary>
     /// <returns>A task that completes when each one was started or tried</returns>
     private async Task ResumeServicesAsync()
     {
-        if (!await this._running.WaitAsync(0))
+        if (this._operations.Busy || !await this._running.WaitAsync(0))
             return;
         try
         {

@@ -91,11 +91,11 @@ public sealed class HostShell
 
     /// <summary>
     /// Creates or replaces a file of the host, readable by root only, through a program of the host that writes what it
-    /// is given
+    /// is given and waits for the disk
     /// </summary>
     /// <param name="path">The path on the host</param>
     /// <returns>The content, a stream that reports when it is closed a file that could not be written</returns>
-    public Stream OpenWrite(string path) => new HostFileStream(this.Start("sh", ["-c", "umask 077 && cat > \"$1\"", "sh", path]), true);
+    public Stream OpenWrite(string path) => new HostFileStream(this.Start("sh", ["-c", "umask 077 && cat > \"$1\" && sync \"$1\"", "sh", path]), true);
 
     /// <summary>
     /// The arguments of <c>nsenter</c> that run a program in the namespaces of the first process of the host
