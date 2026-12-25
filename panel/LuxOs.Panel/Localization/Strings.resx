@@ -1230,6 +1230,21 @@
   <data name="settings.time" xml:space="preserve">
     <value>Time</value>
   </data>
+  <data name="settings.temperature" xml:space="preserve">
+    <value>CPU temperature</value>
+  </data>
+  <data name="settings.sensor" xml:space="preserve">
+    <value>Sensor</value>
+  </data>
+  <data name="settings.sensorAutomatic" xml:space="preserve">
+    <value>Automatic</value>
+  </data>
+  <data name="settings.sensorChanged" xml:space="preserve">
+    <value>Sensor changed</value>
+  </data>
+  <data name="settings.sensorFailed" xml:space="preserve">
+    <value>Sensor not changed</value>
+  </data>
   <data name="storage.connection" xml:space="preserve">
     <value>Connection</value>
   </data>

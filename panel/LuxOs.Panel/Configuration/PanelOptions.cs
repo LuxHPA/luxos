@@ -68,6 +68,11 @@ public sealed class PanelOptions
     public string MusicSharePath { get; set; } = "/run/lux/share";
 
     /// <summary>
+    /// The folder of the hardware monitors of the host
+    /// </summary>
+    public string HardwareMonitors { get; set; } = "/sys/class/hwmon";
+
+    /// <summary>
     /// The configuration file of Samba on the host
     /// </summary>
     public string SambaConfig { get; set; } = "/etc/samba/smb.conf";

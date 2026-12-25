@@ -1,0 +1,138 @@
+@using LuxOs.Panel.Interface
+@using LuxOs.Panel.Stats
+@inject ProcessorTemperature Temperature
+@inject Toasts Toasts
+
+@* The temperature of the processor with the sensor that gives it, automatic or chosen in a dialog among those of the host, each with its temperature *@
+<div class="card-grid">
+    <section class="card widget" aria-labelledby="temperature-title">
+        <div class="card-header">
+            <h2 id="temperature-title" data-marquee><span class="marquee-text">@L["settings.temperature"]</span></h2>
+        </div>
+        <dl class="data-rows">
+            <KeyValue Key="@L["settings.sensor"]">@(_sensors.FirstOrDefault(sensor => sensor.Id == Temperature.Chosen)?.Name ?? L["settings.sensorAutomatic"])</KeyValue>
+            <KeyValue Key="@L["storage.temperature"]">@CelsiusText(Temperature.Read())</KeyValue>
+        </dl>
+        <div class="actions widget-actions">
+            <LuxButton Disabled="@(_sensors.Count == 0)" OnClick="AskChangeAsync">@L["common.manage"]</LuxButton>
+        </div>
+    </section>
+</div>
+
+<LuxDialog @ref="_dialog" Title="@L["settings.temperature"]" Width="520">
+    <ChildContent>
+        <div class="form-grid">
+            <LuxSelect TOption="string"
+                       TValue="string"
+                       Class="wide"
+                       AriaLabel="@L["settings.sensor"]"
+                       Items="@([Automatic, .. _sensors.Select(sensor => sensor.Id)])"
+                       OptionText="SensorText"
+                       @bind-Value="_sensor"
+                       Disabled="_changing" />
+        </div>
+    </ChildContent>
+    <Actions>
+        <LuxButton OnClick="@(() => _dialog!.HideAsync())">@L["common.cancel"]</LuxButton>
+        <LuxButton Appearance="LuxButtonAppearance.Primary" Disabled="@(_sensor == (Temperature.Chosen ?? Automatic) || _changing)" Loading="_changing" LoadingLabel="@L["setup.applying"]" OnClick="ChangeAsync">@L["storage.apply"]</LuxButton>
+    </Actions>
+</LuxDialog>
+
+@code {
+    #region Constants
+
+    /// <summary>
+    /// The option of the automatic choice
+    /// </summary>
+    private const string Automatic = "";
+
+    #endregion
+
+    #region Fields
+
+    /// <summary>
+    /// The sensors of the host
+    /// </summary>
+    private IReadOnlyList<TemperatureSensor> _sensors = [];
+
+    /// <summary>
+    /// The option chosen in the dialog
+    /// </summary>
+    private string _sensor = Automatic;
+
+    /// <summary>
+    /// Whether the choice is being kept
+    /// </summary>
+    private bool _changing;
+
+    /// <summary>
+    /// The dialog that chooses the sensor
+    /// </summary>
+    private LuxDialog? _dialog;
+
+    #endregion
+
+    #region Protected methods
+
+    /// <inheritdoc />
+    protected override void OnInitialized()
+    {
+        this._sensors = this.Temperature.Sensors();
+    }
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// A temperature as a text
+    /// </summary>
+    /// <param name="celsius">The temperature, or <see langword="null"/> when nothing measures it</param>
+    /// <returns>The text</returns>
+    private static string CelsiusText(double? celsius) => celsius is double value ? Quantities.Celsius(value) : "—";
+
+    /// <summary>
+    /// An option of the dialog with its temperature
+    /// </summary>
+    /// <param name="id">The id of a sensor, or the automatic choice</param>
+    /// <returns>The text</returns>
+    private string SensorText(string id) => this._sensors.FirstOrDefault(sensor => sensor.Id == id) is TemperatureSensor sensor
+        ? $"{sensor.Name} · {CelsiusText(sensor.Celsius)}"
+        : $"{L["settings.sensorAutomatic"]} · {CelsiusText(this.Temperature.ReadAutomatic())}";
+
+    /// <summary>
+    /// Opens the dialog with the sensors read again and the one in use chosen
+    /// </summary>
+    /// <returns>A task that completes when the dialog is open</returns>
+    private Task AskChangeAsync()
+    {
+        this._sensors = this.Temperature.Sensors();
+        this._sensor = this.Temperature.Chosen ?? Automatic;
+        return this._dialog!.ShowAsync();
+    }
+
+    /// <summary>
+    /// Keeps the sensor chosen
+    /// </summary>
+    /// <returns>A task that completes when the choice is kept or failed</returns>
+    private async Task ChangeAsync()
+    {
+        this._changing = true;
+        try
+        {
+            await this.Temperature.ChooseAsync(this._sensor == Automatic ? null : this._sensor);
+            await this._dialog!.HideAsync();
+            await this.Toasts.SuccessAsync(L["settings.sensorChanged"]);
+        }
+        catch (Exception error)
+        {
+            await this.Toasts.ErrorAsync(L["settings.sensorFailed"], error.Message);
+        }
+        finally
+        {
+            this._changing = false;
+        }
+    }
+
+    #endregion
+}

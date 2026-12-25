@@ -15,6 +15,7 @@ namespace LuxOs.Panel.Setup;
 /// <param name="Music">The sources of the music</param>
 /// <param name="MusicShareUser">The user of the share of the local music on the home network, none when not shared</param>
 /// <param name="Name">Its name, as typed, as <c>Living room</c></param>
+/// <param name="TemperatureSensor">The sensor of the temperature of the processor, by its id, none for the automatic choice</param>
 public sealed record ApplianceSettings(
     bool SetupComplete,
     string? HostName,
@@ -23,7 +24,8 @@ public sealed record ApplianceSettings(
     GraphicsAssignment? Graphics,
     IReadOnlyList<MusicLocation>? Music = null,
     string? MusicShareUser = null,
-    string? Name = null)
+    string? Name = null,
+    string? TemperatureSensor = null)
 {
     #region Properties
 

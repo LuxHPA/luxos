@@ -119,6 +119,7 @@ builder.Services.AddHostedService(services => services.GetRequiredService<Bundle
 builder.Services.AddSingleton<AlertBoard>();
 builder.Services.AddSingleton<DiskSpaces>();
 builder.Services.AddSingleton<MusicSpaces>();
+builder.Services.AddSingleton<ProcessorTemperature>();
 if (OperatingSystem.IsLinux())
     builder.Services.AddSingleton<IHostMetrics, ProcHostMetrics>();
 else
