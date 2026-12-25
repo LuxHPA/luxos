@@ -60,6 +60,8 @@ public sealed class ContainerReplacementTests : IDisposable
         await this._services.ReplaceAsync("lms", new CreateContainerParameters { Name = "lms" }, CancellationToken.None);
 
         this.OnlyRunning(container => container.Id != old.Id);
+        // Stopped under its own name it would stay stopped after a power cut
+        Assert.All(this._engine.Stopped, name => Assert.Equal("lms-previous", name));
     }
 
     [Fact]

@@ -101,7 +101,7 @@ public sealed class ContainerServices
     }
 
     /// <summary>
-    /// Replaces a container by a new one with the same name: the old one stops and steps aside, and comes back if the
+    /// Replaces a container by a new one with the same name: the old one steps aside and stops, and comes back if the
     /// new one does not start; once the new one runs, the old one goes with its image
     /// </summary>
     /// <param name="name">The name of the container</param>
@@ -115,14 +115,15 @@ public sealed class ContainerServices
             ?? throw new InvalidOperationException($"no container {name}");
         try
         {
-            await this._docker.StopAsync(old.ID, cancellation);
+            // The new name comes first: a stopped container stays stopped at the next boot, and the name tells to start it
             await this._docker.RenameAsync(old.ID, name + PreviousSuffix, cancellation);
+            await this._docker.StopAsync(old.ID, cancellation);
             await this._docker.RunAsync(next, cancellation);
         }
         catch
         {
             await this.RecoverAsync(name, CancellationToken.None);
-            // The old container keeps its name when the stop or the renaming failed
+            // The old container keeps its name when the renaming failed
             await this._docker.StartAsync(old.ID, CancellationToken.None);
             throw;
         }
