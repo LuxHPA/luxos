@@ -1,5 +1,3 @@
-using System.Text.Json;
-using System.Text.Json.Serialization;
 using LuxOs.Panel.Configuration;
 using Microsoft.Extensions.Options;
 
@@ -11,19 +9,6 @@ namespace LuxOs.Panel.Setup;
 /// </summary>
 public sealed class ApplianceStore
 {
-    #region Static fields
-
-    /// <summary>
-    /// The format of the file
-    /// </summary>
-    private static readonly JsonSerializerOptions s_json = new JsonSerializerOptions(JsonSerializerDefaults.Web)
-    {
-        WriteIndented = true,
-        Converters = { new JsonStringEnumConverter() },
-    };
-
-    #endregion
-
     #region Fields
 
     /// <summary>
@@ -65,10 +50,7 @@ public sealed class ApplianceStore
         try
         {
             ApplianceSettings next = change(this.Current);
-            Directory.CreateDirectory(Path.GetDirectoryName(this._file)!);
-            string temporary = this._file + ".new";
-            await File.WriteAllTextAsync(temporary, JsonSerializer.Serialize(next, s_json));
-            File.Move(temporary, this._file, true);
+            DataFile.Write(this._file, next);
             this.Current = next;
         }
         finally
@@ -97,9 +79,7 @@ public sealed class ApplianceStore
     /// Reads the file
     /// </summary>
     /// <returns>The configuration, the initial one without a file</returns>
-    private ApplianceSettings Read() => File.Exists(this._file)
-        ? JsonSerializer.Deserialize<ApplianceSettings>(File.ReadAllText(this._file), s_json)!
-        : ApplianceSettings.Initial;
+    private ApplianceSettings Read() => DataFile.Read(this._file, ApplianceSettings.Initial);
 
     #endregion
 

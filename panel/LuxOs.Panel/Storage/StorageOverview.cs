@@ -1,6 +1,5 @@
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.Json;
 using LuxOs.Panel.Alerts;
 using LuxOs.Panel.Configuration;
 using LuxOs.Panel.Interface;
@@ -24,11 +23,6 @@ public sealed class StorageOverview : IAlertSource
     /// How long a reading lasts
     /// </summary>
     private static readonly TimeSpan s_lifetime = TimeSpan.FromMinutes(1);
-
-    /// <summary>
-    /// The format of the files of what is remembered of the archives
-    /// </summary>
-    private static readonly JsonSerializerOptions s_json = new JsonSerializerOptions(JsonSerializerDefaults.Web) { WriteIndented = true };
 
     #endregion
 
@@ -109,8 +103,8 @@ public sealed class StorageOverview : IAlertSource
         this._store = store;
         this._membersFile = Path.Combine(options.Value.DataRoot, "panel", "archive-disks.json");
         this._checksFile = Path.Combine(options.Value.DataRoot, "panel", "archive-checks.json");
-        this._members = Remembered<DiskDescription>(this._membersFile);
-        this._checks = Remembered<ArchiveScan>(this._checksFile);
+        this._members = DataFile.Read<Dictionary<string, DiskDescription>>(this._membersFile, []);
+        this._checks = DataFile.Read<Dictionary<string, ArchiveScan>>(this._checksFile, []);
     }
 
     #endregion
@@ -229,9 +223,9 @@ public sealed class StorageOverview : IAlertSource
             }
         }
         if (learned)
-            await RememberAsync(this._membersFile, this._members, cancellation);
+            DataFile.Write(this._membersFile, this._members);
         if (ended)
-            await RememberAsync(this._checksFile, this._checks, cancellation);
+            DataFile.Write(this._checksFile, this._checks);
 
         List<ArchiveView> archiveViews = [];
         foreach (Archive archive in archives)
@@ -261,30 +255,6 @@ public sealed class StorageOverview : IAlertSource
             diskViews.Add(new DiskView(disk, health, DiskChoice.ArchiveOf(disk, archives)?.Name));
         }
         return new StorageSnapshot(archiveViews, used.Except(archives.Select(archive => archive.Name)).ToList(), diskViews, disks, DateTimeOffset.UtcNow);
-    }
-
-    /// <summary>
-    /// What a file remembers of the archives
-    /// </summary>
-    /// <typeparam name="TValue">What it remembers</typeparam>
-    /// <param name="file">The file</param>
-    /// <returns>The values by their identifier, none without the file</returns>
-    private static Dictionary<string, TValue> Remembered<TValue>(string file) => File.Exists(file)
-        ? JsonSerializer.Deserialize<Dictionary<string, TValue>>(File.ReadAllText(file), s_json)!
-        : [];
-
-    /// <summary>
-    /// Writes the file of what is remembered of the archives
-    /// </summary>
-    /// <typeparam name="TValue">What it remembers</typeparam>
-    /// <param name="file">The file</param>
-    /// <param name="values">The values by their identifier</param>
-    /// <param name="cancellation">Cancels the writing</param>
-    /// <returns>A task that completes when the file is written</returns>
-    private static async Task RememberAsync<TValue>(string file, Dictionary<string, TValue> values, CancellationToken cancellation)
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-        await File.WriteAllTextAsync(file, JsonSerializer.Serialize(values, s_json), cancellation);
     }
 
     #endregion

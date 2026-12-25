@@ -128,10 +128,7 @@ public sealed class ConsoleServiceList : IHostedService
                 return;
             try
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(this._file)!);
-                string temporary = this._file + ".tmp";
-                File.WriteAllText(temporary, content + "\n");
-                File.Move(temporary, this._file, true);
+                DataFile.WriteText(this._file, content + "\n");
                 this._written = content;
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)

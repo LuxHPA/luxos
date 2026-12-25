@@ -1,4 +1,3 @@
-using System.Text.Json;
 using LuxOs.Panel.Configuration;
 using Microsoft.Extensions.Options;
 
@@ -10,15 +9,6 @@ namespace LuxOs.Panel.Alerts;
 /// </summary>
 public sealed class AlertBoard
 {
-    #region Static fields
-
-    /// <summary>
-    /// The format of the file of the outcomes
-    /// </summary>
-    private static readonly JsonSerializerOptions s_json = new JsonSerializerOptions(JsonSerializerDefaults.Web) { WriteIndented = true };
-
-    #endregion
-
     #region Fields
 
     /// <summary>
@@ -54,9 +44,7 @@ public sealed class AlertBoard
     {
         this._sources = sources.ToList();
         this._file = Path.Combine(options.Value.DataRoot, "panel", "alerts.json");
-        this._outcomes = File.Exists(this._file)
-            ? JsonSerializer.Deserialize<List<Alert>>(File.ReadAllText(this._file), s_json)!
-            : [];
+        this._outcomes = DataFile.Read<List<Alert>>(this._file, []);
     }
 
     #endregion
@@ -89,7 +77,7 @@ public sealed class AlertBoard
         lock (this._lock)
         {
             this._outcomes.Add(new Alert(Guid.NewGuid(), DateTimeOffset.UtcNow, severity, code, values, true));
-            this.Save();
+            DataFile.Write(this._file, this._outcomes);
         }
         this.Changed?.Invoke();
     }
@@ -103,22 +91,9 @@ public sealed class AlertBoard
         lock (this._lock)
         {
             this._outcomes = this._outcomes.Where(alert => alert.Id != id).ToList();
-            this.Save();
+            DataFile.Write(this._file, this._outcomes);
         }
         this.Changed?.Invoke();
-    }
-
-    #endregion
-
-    #region Private methods
-
-    /// <summary>
-    /// Writes the outcomes to their file
-    /// </summary>
-    private void Save()
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(this._file)!);
-        File.WriteAllText(this._file, JsonSerializer.Serialize(this._outcomes, s_json));
     }
 
     #endregion

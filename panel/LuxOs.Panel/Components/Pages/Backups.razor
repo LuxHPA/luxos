@@ -322,7 +322,7 @@
             BackupDestination destination = this._destination;
             if (string.IsNullOrEmpty(destination.Password) && settings.Destination is BackupDestination stored && stored with { Password = null } == destination)
                 destination = stored;
-            await this.Service.SaveAsync(settings with
+            this.Service.Save(settings with
             {
                 Destination = destination,
                 Schedule = new BackupSchedule(this._frequency, this._day, this._hour),
@@ -351,7 +351,7 @@
         this._deleting = true;
         try
         {
-            await this.Service.SaveAsync(this.Service.Settings with { Destination = null });
+            this.Service.Save(this.Service.Settings with { Destination = null });
             await this._dialog!.HideAsync();
             this._files = null;
             await this.Toasts.SuccessAsync(L["backup.saved"]);

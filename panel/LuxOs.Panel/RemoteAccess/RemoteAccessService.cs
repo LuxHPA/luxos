@@ -1,8 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography.X509Certificates;
-using System.Text.Json;
-using System.Text.Json.Serialization;
 using LuxOs.Panel.Catalog;
 using LuxOs.Panel.Configuration;
 using LuxOs.Panel.Operations;
@@ -19,15 +17,6 @@ namespace LuxOs.Panel.RemoteAccess;
 public sealed class RemoteAccessService
 {
     #region Static fields
-
-    /// <summary>
-    /// The format of the file of the settings
-    /// </summary>
-    private static readonly JsonSerializerOptions s_json = new JsonSerializerOptions(JsonSerializerDefaults.Web)
-    {
-        WriteIndented = true,
-        Converters = { new JsonStringEnumConverter() },
-    };
 
     /// <summary>
     /// The service that answers the public IPv4 address it is reached from, as ddclient reads it
@@ -100,7 +89,7 @@ public sealed class RemoteAccessService
         this._web = web;
         this._options = options.Value;
         this._file = Path.Combine(this._options.DataRoot, "panel", "remote-access.json");
-        this.Settings = this.Read();
+        this.Settings = DataFile.Read(this._file, RemoteAccessSettings.Initial);
     }
 
     #endregion
@@ -112,7 +101,7 @@ public sealed class RemoteAccessService
     /// </summary>
     public void Reload()
     {
-        this.Settings = this.Read();
+        this.Settings = DataFile.Read(this._file, RemoteAccessSettings.Initial);
     }
 
     /// <summary>
@@ -126,7 +115,7 @@ public sealed class RemoteAccessService
     {
         string domain = settings.Domain!.Trim().ToLowerInvariant();
         DdnsProvider provider = DdnsProvider.Of(settings.DdnsProtocol) ?? throw new InvalidOperationException("no dynamic DNS provider");
-        await this.SaveAsync(settings with { Enabled = false, Domain = domain });
+        this.Save(settings with { Enabled = false, Domain = domain });
 
         await this._board.RefreshAsync(CancellationToken.None);
         if (!this._board[ServiceId.Caddy].Installed)
@@ -134,7 +123,7 @@ public sealed class RemoteAccessService
         await this._host.StartDdnsAsync(provider.Configuration(domain, settings.DdnsValues), cancellation);
         await this._host.CertifyAsync(new CertificateRequest(domain, settings.Challenge, settings.DnsHook, settings.DnsValues, this._caddy.CertificateFolder), cancellation);
         await this.ServeAsync(Caddyfile.WithSite(domain, this._options.LuxDspPort));
-        await this.SaveAsync(settings with { Enabled = true, Domain = domain });
+        this.Save(settings with { Enabled = true, Domain = domain });
     });
 
     /// <summary>
@@ -146,7 +135,7 @@ public sealed class RemoteAccessService
     {
         await this.ServeAsync(Caddyfile.Empty());
         await this._host.StopDdnsAsync(cancellation);
-        await this.SaveAsync(this.Settings with { Enabled = false });
+        this.Save(this.Settings with { Enabled = false });
     });
 
     /// <summary>
@@ -230,24 +219,6 @@ public sealed class RemoteAccessService
     }
 
     /// <summary>
-    /// Reads the file of the settings
-    /// </summary>
-    /// <returns>The settings, the initial ones without a file or with a file the panel no longer reads</returns>
-    private RemoteAccessSettings Read()
-    {
-        if (!File.Exists(this._file))
-            return RemoteAccessSettings.Initial;
-        try
-        {
-            return JsonSerializer.Deserialize<RemoteAccessSettings>(File.ReadAllText(this._file), s_json)!;
-        }
-        catch (JsonException)
-        {
-            return RemoteAccessSettings.Initial;
-        }
-    }
-
-    /// <summary>
     /// Writes the Caddyfile and gives Caddy, when it is installed, a container that reads it with the certificate
     /// </summary>
     /// <param name="caddyfile">The text of the Caddyfile</param>
@@ -265,16 +236,9 @@ public sealed class RemoteAccessService
     /// Writes the settings, readable by root only
     /// </summary>
     /// <param name="settings">The settings</param>
-    /// <returns>A task that completes when they are written</returns>
-    private async Task SaveAsync(RemoteAccessSettings settings)
+    private void Save(RemoteAccessSettings settings)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(this._file)!);
-        string temporary = this._file + ".new";
-        await File.WriteAllTextAsync(temporary, string.Empty);
-        if (!OperatingSystem.IsWindows())
-            File.SetUnixFileMode(temporary, UnixFileMode.UserRead | UnixFileMode.UserWrite);
-        await File.WriteAllTextAsync(temporary, JsonSerializer.Serialize(settings, s_json));
-        File.Move(temporary, this._file, true);
+        DataFile.Write(this._file, settings, true);
         this.Settings = settings;
     }
 

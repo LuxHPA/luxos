@@ -144,7 +144,7 @@ public sealed class BackupRestore
             await BackupArchive.ExtractAsync(input, this._options.DataRoot, cancellation);
 
         await this._store.ReloadAsync(settings => settings with { SetupComplete = false, Graphics = null });
-        await this._backups.ResumeAsync(manifest.Created);
+        this._backups.Resume(manifest.Created);
         this._remote.Reload();
         // The unit found no player when the system started, and starts only when asked
         if (await this._player.InstalledVersionAsync(cancellation) is not null)

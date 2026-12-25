@@ -1,5 +1,3 @@
-using System.Text.Json;
-using System.Text.Json.Serialization;
 using LuxOs.Panel.Alerts;
 using LuxOs.Panel.Catalog;
 using LuxOs.Panel.Configuration;
@@ -20,15 +18,6 @@ namespace LuxOs.Panel.Backup;
 public sealed class BackupService : BackgroundService
 {
     #region Static fields
-
-    /// <summary>
-    /// The format of the file of the settings
-    /// </summary>
-    private static readonly JsonSerializerOptions s_json = new JsonSerializerOptions(JsonSerializerDefaults.Web)
-    {
-        WriteIndented = true,
-        Converters = { new JsonStringEnumConverter() },
-    };
 
     /// <summary>
     /// The services that write their data while they run, in the order they stop
@@ -128,7 +117,7 @@ public sealed class BackupService : BackgroundService
         this._options = options.Value;
         this._log = log;
         this._file = Path.Combine(this._options.DataRoot, "panel", "backup.json");
-        this.Settings = this.Read();
+        this.Settings = DataFile.Read(this._file, BackupSettings.Initial);
     }
 
     #endregion
@@ -140,23 +129,15 @@ public sealed class BackupService : BackgroundService
     /// backup before it: the last backup is the one restored
     /// </summary>
     /// <param name="made">When the backup restored was made</param>
-    /// <returns>A task that completes when the settings are written</returns>
-    public Task ResumeAsync(DateTimeOffset made) => this.SaveAsync(this.Read() with { LastRun = made, LastError = null });
+    public void Resume(DateTimeOffset made) => this.Save(DataFile.Read(this._file, BackupSettings.Initial) with { LastRun = made, LastError = null });
 
     /// <summary>
     /// Changes the settings
     /// </summary>
     /// <param name="settings">The settings</param>
-    /// <returns>A task that completes when they are written</returns>
-    public async Task SaveAsync(BackupSettings settings)
+    public void Save(BackupSettings settings)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(this._file)!);
-        string temporary = this._file + ".new";
-        await File.WriteAllTextAsync(temporary, string.Empty);
-        if (!OperatingSystem.IsWindows())
-            File.SetUnixFileMode(temporary, UnixFileMode.UserRead | UnixFileMode.UserWrite);
-        await File.WriteAllTextAsync(temporary, JsonSerializer.Serialize(settings, s_json));
-        File.Move(temporary, this._file, true);
+        DataFile.Write(this._file, settings, true);
         this.Settings = settings;
         this.Changed?.Invoke();
     }
@@ -176,12 +157,12 @@ public sealed class BackupService : BackgroundService
             this.Running = true;
             this.Changed?.Invoke();
             await this.BackUpAsync(destination, CancellationToken.None);
-            await this.SaveAsync(this.Settings with { LastRun = DateTimeOffset.UtcNow, LastError = null });
+            this.Save(this.Settings with { LastRun = DateTimeOffset.UtcNow, LastError = null });
             this._alerts.Record(AlertSeverity.Success, AlertCode.BackupSucceeded, destination.ToString());
         }
         catch (Exception error)
         {
-            await this.SaveAsync(this.Settings with { LastRun = DateTimeOffset.UtcNow, LastError = error.Message });
+            this.Save(this.Settings with { LastRun = DateTimeOffset.UtcNow, LastError = error.Message });
             this._alerts.Record(AlertSeverity.Failure, AlertCode.BackupFailed, destination.ToString(), error.Message);
             throw;
         }
@@ -234,14 +215,6 @@ public sealed class BackupService : BackgroundService
     #endregion
 
     #region Private methods
-
-    /// <summary>
-    /// Reads the file of the settings
-    /// </summary>
-    /// <returns>The settings, the initial ones without a file</returns>
-    private BackupSettings Read() => File.Exists(this._file)
-        ? JsonSerializer.Deserialize<BackupSettings>(File.ReadAllText(this._file), s_json)!
-        : BackupSettings.Initial;
 
     /// <summary>
     /// Stops the services that write their data, writes the archive under a temporary name and gives it its name,
