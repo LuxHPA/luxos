@@ -123,7 +123,8 @@ public sealed class StorageOverview : IAlertSource
     /// <param name="fresh">Whether to read again whatever the age of the last reading</param>
     /// <param name="cancellation">Cancels the reading</param>
     /// <returns>The storage</returns>
-    public async Task<StorageSnapshot> ReadAsync(bool fresh, CancellationToken cancellation)
+    /// <remarks>It runs apart from the page that asks for it, which would keep the others waiting if it stopped</remarks>
+    public Task<StorageSnapshot> ReadAsync(bool fresh, CancellationToken cancellation) => Task.Run(async () =>
     {
         await this._reading.WaitAsync(cancellation);
         try
@@ -136,7 +137,7 @@ public sealed class StorageOverview : IAlertSource
         {
             this._reading.Release();
         }
-    }
+    }, cancellation);
 
     /// <inheritdoc />
     async Task<IReadOnlyList<Alert>> IAlertSource.ReadAsync(CancellationToken cancellation)

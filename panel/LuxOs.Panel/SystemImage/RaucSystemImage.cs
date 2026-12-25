@@ -43,12 +43,8 @@ public sealed class RaucSystemImage : ISystemImage
     #region Public methods
 
     /// <inheritdoc />
-    public async Task<SemanticVersion?> InstalledVersionAsync(CancellationToken cancellation)
-    {
-        await using Stream file = this._shell.OpenRead(OsReleaseFile);
-        using StreamReader reader = new StreamReader(file);
-        return OsRelease.ImageVersion(await reader.ReadToEndAsync(cancellation));
-    }
+    public async Task<SemanticVersion?> InstalledVersionAsync(CancellationToken cancellation) =>
+        OsRelease.ImageVersion(await this._shell.RunAsync("cat", [OsReleaseFile], null, cancellation));
 
     /// <inheritdoc />
     public async Task<SlotOverview> SlotsAsync(CancellationToken cancellation) =>

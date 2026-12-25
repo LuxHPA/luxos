@@ -200,14 +200,15 @@ internal sealed class HostFileStream(Process process, bool writing) : Stream
             process.StandardInput.Close();
             if (!writing)
                 process.StandardOutput.Close();
-            await process.WaitForExitAsync();
-            string error = (await this._error).Trim();
+            // Dispose waits for this on the thread of the page, which could not run what follows
+            await process.WaitForExitAsync().ConfigureAwait(false);
+            string error = (await this._error.ConfigureAwait(false)).Trim();
             int code = process.ExitCode;
             process.Dispose();
             if (code != 0 && (writing || (this._drained && error.Length > 0)))
                 throw new HostCommandException(writing ? "write" : "read", code, error);
         }
-        await base.DisposeAsync();
+        await base.DisposeAsync().ConfigureAwait(false);
     }
 
     #endregion

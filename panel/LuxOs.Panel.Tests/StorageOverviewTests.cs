@@ -51,6 +51,21 @@ public sealed class StorageOverviewTests : IDisposable
     }
 
     /// <summary>
+    /// A page that stops while it reads the storage leaves the reading to the others
+    /// </summary>
+    [Fact]
+    public async Task AFrozenPageHoldsNoReading()
+    {
+        ArchiveMember works = new ArchiveMember("a", "1", "/dev/disk/by-id/ata-a-part1", Archive.Online, 4, 0, false);
+        StorageOverview overview = await this.OverviewAsync(new Archive("vault", "9002", Archive.Online, [new ArchiveGroup("ata-a", "disk", Archive.Online, [works])], null, null, 0, 4, 8));
+
+        FrozenPage.Run(() => _ = overview.ReadAsync(true, CancellationToken.None));
+        StorageSnapshot snapshot = await overview.ReadAsync(true, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Single(snapshot.Disks);
+    }
+
+    /// <summary>
     /// An archive of the music the host could not open is told apart from the one that works, and is an alert
     /// </summary>
     [Fact]
@@ -102,8 +117,11 @@ public sealed class StorageOverviewTests : IDisposable
         public Task<(long Used, long Available)> SpaceAsync(string name, CancellationToken cancellation) => Task.FromResult((1L, 3L));
 
         /// <inheritdoc />
-        public Task<IReadOnlyList<Disk>> AllDisksAsync(CancellationToken cancellation) =>
-            Task.FromResult<IReadOnlyList<Disk>>([new Disk("/dev/sda", "/dev/disk/by-id/ata-a", "A", "S-A", 4, "sata", [])]);
+        public async Task<IReadOnlyList<Disk>> AllDisksAsync(CancellationToken cancellation)
+        {
+            await Task.Yield();
+            return [new Disk("/dev/sda", "/dev/disk/by-id/ata-a", "A", "S-A", 4, "sata", [])];
+        }
 
         /// <inheritdoc />
         public Task<DiskHealth> ReadAsync(string device, CancellationToken cancellation) =>
