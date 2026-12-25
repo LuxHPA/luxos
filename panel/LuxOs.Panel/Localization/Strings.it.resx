@@ -39,6 +39,21 @@
   <data name="shell.menu" xml:space="preserve">
     <value>Menu</value>
   </data>
+  <data name="power.title" xml:space="preserve">
+    <value>Spegni</value>
+  </data>
+  <data name="power.shutDown" xml:space="preserve">
+    <value>Spegni</value>
+  </data>
+  <data name="power.shuttingDown" xml:space="preserve">
+    <value>Spegnimento…</value>
+  </data>
+  <data name="power.shutDownTitle" xml:space="preserve">
+    <value>Spegnere Lux OS ora?</value>
+  </data>
+  <data name="power.shutDownFailed" xml:space="preserve">
+    <value>Lux OS non spento</value>
+  </data>
   <data name="shell.reconnecting" xml:space="preserve">
     <value>Riconnessione</value>
   </data>

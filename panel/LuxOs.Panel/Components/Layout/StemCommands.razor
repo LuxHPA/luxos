@@ -2,8 +2,8 @@
 @inject ThemeChoice ThemeChoice
 
 @*
-    The command at the bottom of the stem: the theme. On a wide desktop it is a command with its current value as label;
-    narrower, and on phones, one ⋮ opens the themes in a menu
+    The commands at the bottom of the stem: the theme, then the restart and the shutdown of the host. On a wide desktop
+    each is a command with its menu; narrower, and on phones, one ⋮ opens them all in a menu
 *@
 <div class="stem-wide">
     @{
@@ -16,11 +16,21 @@
         <span class="command-label" data-marquee aria-hidden="true"><span class="marquee-text">@theme</span></span>
     </button>
     <LuxMenu Anchor="@_themeId" Beside>@ThemeItems</LuxMenu>
+    <button type="button" id="@_powerId" class="stem-command" aria-haspopup="menu" aria-expanded="false" aria-label="@L["power.title"]">
+        <LuxIcon Icon="LuxIcons.Power" />
+        <span class="command-label" data-marquee aria-hidden="true"><span class="marquee-text">@L["power.title"]</span></span>
+    </button>
+    <LuxMenu Anchor="@_powerId" Beside>@PowerItems</LuxMenu>
 </div>
 <div class="stem-narrow">
     <IconButton Id="@_menuId" Icon="LuxIcons.More" Label="@L["shell.menu"]" aria-haspopup="menu" aria-expanded="false" />
-    <LuxMenu Anchor="@_menuId" Beside>@ThemeItems</LuxMenu>
+    <LuxMenu Anchor="@_menuId" Beside>
+        @ThemeItems
+        <LuxDivider />
+        @PowerItems
+    </LuxMenu>
 </div>
+<HostPowerDialog @ref="_powerDialog" CancelLabel="@L["common.cancel"]" />
 
 @code {
     #region Fields
@@ -29,6 +39,16 @@
     /// The id of the command of the theme, which anchors its menu
     /// </summary>
     private readonly string _themeId = LuxId.New();
+
+    /// <summary>
+    /// The id of the command of the restart and the shutdown, which anchors its menu
+    /// </summary>
+    private readonly string _powerId = LuxId.New();
+
+    /// <summary>
+    /// The confirmation of the restart and of the shutdown
+    /// </summary>
+    private HostPowerDialog? _powerDialog;
 
     /// <summary>
     /// The id of the ⋮, which anchors its menu
@@ -67,6 +87,14 @@
         {
             <LuxMenuItem @key="mode" Checked="@(mode == ThemeChoice.Mode)" OnClick="@(() => ThemeChoice.ChooseAsync(mode))">@L["shell.themes." + mode.ToString().ToLowerInvariant()]</LuxMenuItem>
         }
+    </text>;
+
+    /// <summary>
+    /// The restart and the shutdown of the host
+    /// </summary>
+    private RenderFragment PowerItems => @<text>
+        <LuxMenuItem OnClick="@(() => _powerDialog!.AskRestartAsync())">@L["updates.restart"]</LuxMenuItem>
+        <LuxMenuItem OnClick="@(() => _powerDialog!.AskShutDownAsync())">@L["power.shutDown"]</LuxMenuItem>
     </text>;
 
     #endregion

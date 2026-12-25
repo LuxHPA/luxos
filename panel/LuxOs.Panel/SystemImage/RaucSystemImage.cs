@@ -76,5 +76,8 @@ public sealed class RaucSystemImage : ISystemImage
     /// <inheritdoc />
     public Task RebootAsync(CancellationToken cancellation) => this._shell.RunAsync("systemctl", ["reboot"], null, cancellation);
 
+    /// <inheritdoc />
+    public Task ShutDownAsync(CancellationToken cancellation) => this._shell.RunAsync("systemctl", ["poweroff"], null, cancellation);
+
     #endregion
 }

@@ -155,13 +155,7 @@
                ConfirmLabel="@L["updates.update"]"
                Confirmed="UpdateSystemAsync" />
 <BundleUploadDialog @ref="_uploadDialog" Installed="AskRestartAsync" />
-<ConfirmDialog @ref="_restartDialog"
-               Title="@L["updates.system.restartTitle"]"
-               CancelLabel="@L["updates.later"]"
-               ConfirmLabel="@L["updates.restart"]"
-               Loading="_restarting"
-               LoadingLabel="@L["updates.restarting"]"
-               Confirmed="RestartAsync" />
+<HostPowerDialog @ref="_powerDialog" CancelLabel="@L["updates.later"]" />
 
 @code {
     #region Fields
@@ -194,7 +188,7 @@
     /// <summary>
     /// The confirmation of the restart
     /// </summary>
-    private ConfirmDialog? _restartDialog;
+    private HostPowerDialog? _powerDialog;
 
     /// <summary>
     /// The service of the open confirmation
@@ -215,11 +209,6 @@
     /// Whether the uninstallation deletes the data too
     /// </summary>
     private bool _deleteData;
-
-    /// <summary>
-    /// Whether the restart was asked for
-    /// </summary>
-    private bool _restarting;
 
     #endregion
 
@@ -461,26 +450,7 @@
     /// <returns>A task that completes when the confirmation is open</returns>
     private async Task AskRestartAsync()
     {
-        await this._restartDialog!.ShowAsync();
-    }
-
-    /// <summary>
-    /// Restarts the host; the page reconnects when the panel is back
-    /// </summary>
-    /// <returns>A task that completes when the restart started, or its failure is shown</returns>
-    private async Task RestartAsync()
-    {
-        this._restarting = true;
-        try
-        {
-            await this.OsUpdate.RebootAsync();
-        }
-        catch (Exception error)
-        {
-            this._restarting = false;
-            await this._restartDialog!.HideAsync();
-            await this.Toasts.ErrorAsync(L["updates.system.restartFailed"], error.Message);
-        }
+        await this._powerDialog!.AskRestartAsync();
     }
 
     /// <summary>

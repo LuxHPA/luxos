@@ -49,5 +49,12 @@ public interface ISystemImage
     /// <returns>A task that completes when the restart started</returns>
     Task RebootAsync(CancellationToken cancellation);
 
+    /// <summary>
+    /// Shuts the host down
+    /// </summary>
+    /// <param name="cancellation">Cancels the request</param>
+    /// <returns>A task that completes when the shutdown started</returns>
+    Task ShutDownAsync(CancellationToken cancellation);
+
     #endregion
 }

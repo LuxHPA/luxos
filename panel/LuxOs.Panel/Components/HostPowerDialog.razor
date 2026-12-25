@@ -1,0 +1,94 @@
+@using LuxOs.Panel.SystemImage
+@inject SystemUpdate OsUpdate
+@inject Toasts Toasts
+
+@* The confirmation of the restart or of the shutdown of the host, which stays open while it runs: the page then loses its connection *@
+<ConfirmDialog @ref="_dialog"
+               Title="@L[_shutDown ? "power.shutDownTitle" : "updates.system.restartTitle"]"
+               CancelLabel="@CancelLabel"
+               ConfirmLabel="@L[_shutDown ? "power.shutDown" : "updates.restart"]"
+               Loading="_running"
+               LoadingLabel="@L[_shutDown ? "power.shuttingDown" : "updates.restarting"]"
+               Confirmed="RunAsync" />
+
+@code {
+    #region Fields
+
+    /// <summary>
+    /// The confirmation
+    /// </summary>
+    private ConfirmDialog? _dialog;
+
+    /// <summary>
+    /// Whether the host shuts down rather than restarts
+    /// </summary>
+    private bool _shutDown;
+
+    /// <summary>
+    /// Whether the restart or the shutdown runs
+    /// </summary>
+    private bool _running;
+
+    #endregion
+
+    #region Public methods
+
+    /// <summary>
+    /// Asks to restart the host
+    /// </summary>
+    /// <returns>A task that completes when the confirmation is open</returns>
+    public Task AskRestartAsync() => this.AskAsync(false);
+
+    /// <summary>
+    /// Asks to shut the host down
+    /// </summary>
+    /// <returns>A task that completes when the confirmation is open</returns>
+    public Task AskShutDownAsync() => this.AskAsync(true);
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// Opens the confirmation
+    /// </summary>
+    /// <param name="shutDown">Whether the host shuts down rather than restarts</param>
+    /// <returns>A task that completes when the confirmation is open</returns>
+    private Task AskAsync(bool shutDown)
+    {
+        this._shutDown = shutDown;
+        this.StateHasChanged();
+        return this._dialog!.ShowAsync();
+    }
+
+    /// <summary>
+    /// Restarts the host or shuts it down
+    /// </summary>
+    /// <returns>A task that completes when the host began, or its failure is shown</returns>
+    private async Task RunAsync()
+    {
+        this._running = true;
+        try
+        {
+            await (this._shutDown ? this.OsUpdate.ShutDownAsync() : this.OsUpdate.RebootAsync());
+        }
+        catch (Exception error)
+        {
+            this._running = false;
+            await this._dialog!.HideAsync();
+            await this.Toasts.ErrorAsync(L[this._shutDown ? "power.shutDownFailed" : "updates.system.restartFailed"], error.Message);
+        }
+    }
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>
+    /// The label of the button that leaves the host on
+    /// </summary>
+    [Parameter, EditorRequired]
+    public string CancelLabel { get; set; } = string.Empty;
+
+    #endregion
+}

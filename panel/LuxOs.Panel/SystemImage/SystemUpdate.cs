@@ -153,6 +153,12 @@ public sealed class SystemUpdate
     /// <returns>A task that completes when the restart started</returns>
     public Task RebootAsync() => this._image.RebootAsync(this._stopping);
 
+    /// <summary>
+    /// Shuts the host down
+    /// </summary>
+    /// <returns>A task that completes when the shutdown started</returns>
+    public Task ShutDownAsync() => this._image.ShutDownAsync(this._stopping);
+
     #endregion
 
     #region Private methods

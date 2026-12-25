@@ -225,6 +225,9 @@ public static class HostStandIns
 
         /// <inheritdoc />
         public Task RebootAsync(CancellationToken cancellation) => Task.Delay(500, cancellation);
+
+        /// <inheritdoc />
+        public Task ShutDownAsync(CancellationToken cancellation) => Task.Delay(500, cancellation);
     }
 
     /// <summary>

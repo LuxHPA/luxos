@@ -39,6 +39,21 @@
   <data name="shell.menu" xml:space="preserve">
     <value>Menu</value>
   </data>
+  <data name="power.title" xml:space="preserve">
+    <value>Power</value>
+  </data>
+  <data name="power.shutDown" xml:space="preserve">
+    <value>Shut down</value>
+  </data>
+  <data name="power.shuttingDown" xml:space="preserve">
+    <value>Shutting down…</value>
+  </data>
+  <data name="power.shutDownTitle" xml:space="preserve">
+    <value>Shut down Lux OS now?</value>
+  </data>
+  <data name="power.shutDownFailed" xml:space="preserve">
+    <value>Lux OS did not shut down</value>
+  </data>
   <data name="shell.reconnecting" xml:space="preserve">
     <value>Reconnecting</value>
   </data>
