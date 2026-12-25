@@ -10,6 +10,11 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
   </ItemGroup>
 
+  <!-- They use the stand-ins of the host, which only the Debug build of the panel has -->
+  <ItemGroup Condition="'$(Configuration)' != 'Debug'">
+    <Compile Remove="BackupServiceTests.cs" />
+  </ItemGroup>
+
   <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
