@@ -1,4 +1,3 @@
-using System.Net;
 using LuxHPA.Api;
 using LuxOs.Panel.Backup;
 using LuxOs.Panel.Catalog;
@@ -22,11 +21,6 @@ public sealed class SetupAnswers
     /// The host name given to the appliance
     /// </summary>
     public string? HostName { get; set; }
-
-    /// <summary>
-    /// The address the changed interface took, after a change of the network
-    /// </summary>
-    public IPAddress? NewAddress { get; set; }
 
     /// <summary>
     /// Whether the configuration comes from a backup rather than new answers

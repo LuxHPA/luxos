@@ -113,6 +113,36 @@ public sealed class SetupLogicTests
     }
 
     /// <summary>
+    /// A card has the names of the hardware database, then those it gives itself; one built into the board has none
+    /// </summary>
+    [Theory]
+    [InlineData("ID_MODEL=802.11ac_NIC\nID_MODEL_FROM_DATABASE=RTL8812AU\nID_VENDOR=Realtek\nID_VENDOR_FROM_DATABASE=Realtek Corp.\n", "Realtek Corp. RTL8812AU")]
+    [InlineData("ID_VENDOR=Realtek\nID_MODEL=802.11ac_NIC\n", "Realtek 802.11ac NIC")]
+    [InlineData("INTERFACE=wlan0\nDRIVER=brcmfmac\n", null)]
+    public void CardModelComesFromUdev(string properties, string? expected)
+    {
+        Assert.Equal(expected, NetworkManagerSettings.Model(properties));
+    }
+
+    /// <summary>
+    /// A gateway answers when the ARP table has its address, complete, on the interface of the change
+    /// </summary>
+    [Fact]
+    public void GatewayAnswersOnItsInterface()
+    {
+        string[] table =
+        [
+            "IP address       HW type     Flags       HW address            Mask     Device",
+            "192.168.1.1      0x1         0x2         aa:bb:cc:dd:ee:ff     *        eth0",
+            "192.168.1.9      0x1         0x0         00:00:00:00:00:00     *        eth0",
+        ];
+
+        Assert.True(NetworkManagerSettings.Answered(table, "eth0", IPAddress.Parse("192.168.1.1")));
+        Assert.False(NetworkManagerSettings.Answered(table, "wlan0", IPAddress.Parse("192.168.1.1")));
+        Assert.False(NetworkManagerSettings.Answered(table, "eth0", IPAddress.Parse("192.168.1.9")));
+    }
+
+    /// <summary>
     /// The disk list leaves out the system disk, by its data partition or by its root, the swap in RAM and the boot areas
     /// of an eMMC; it keeps the filesystems Lux OS mounts, names a disk by its stable path and tells what else it holds
     /// </summary>

@@ -1,4 +1,3 @@
-using System.Net;
 using LuxHPA.Api;
 using LuxOs.Panel.Backup;
 using LuxOs.Panel.Catalog;
@@ -6,7 +5,6 @@ using LuxOs.Panel.Configuration;
 using LuxOs.Panel.Containers;
 using LuxOs.Panel.Graphics;
 using LuxOs.Panel.HostSystem;
-using LuxOs.Panel.Network;
 using LuxOs.Panel.Operations;
 using LuxOs.Panel.RemoteAccess;
 using LuxOs.Panel.Storage;
@@ -31,11 +29,6 @@ public sealed class SetupWizard
     /// The name and time zone of the host
     /// </summary>
     private readonly IHostIdentity _identity;
-
-    /// <summary>
-    /// The network of the host
-    /// </summary>
-    private readonly INetworkSettings _network;
 
     /// <summary>
     /// The sources of the music
@@ -106,7 +99,6 @@ public sealed class SetupWizard
     /// </summary>
     /// <param name="store">The configuration of the appliance</param>
     /// <param name="identity">The name and time zone of the host</param>
-    /// <param name="network">The network of the host</param>
     /// <param name="library">The sources of the music</param>
     /// <param name="graphics">The graphics cards of the host</param>
     /// <param name="disks">The disks of the host</param>
@@ -121,7 +113,6 @@ public sealed class SetupWizard
     public SetupWizard(
         ApplianceStore store,
         IHostIdentity identity,
-        INetworkSettings network,
         MusicLibrary library,
         IGraphicsCards graphics,
         IDiskInventory disks,
@@ -136,7 +127,6 @@ public sealed class SetupWizard
     {
         this._store = store;
         this._identity = identity;
-        this._network = network;
         this._library = library;
         this._graphics = graphics;
         this._disks = disks;
@@ -191,25 +181,6 @@ public sealed class SetupWizard
         await this._store.UpdateAsync(settings => settings with { Name = this.Answers.Name, HostName = hostName });
         this.Answers.HostName = hostName;
         this.Next();
-    }
-
-    /// <summary>
-    /// Gives an interface new settings; the change goes on when the page that asked for it loses the appliance, as it
-    /// does when the address it used changes
-    /// </summary>
-    /// <param name="change">The settings</param>
-    /// <returns>The address the interface took</returns>
-    public Task<IPAddress> ApplyNetworkAsync(NetworkChange change)
-    {
-        this.NetworkChange = Task.Run(async () =>
-        {
-            IReadOnlyList<HostInterface> before = await this._network.InterfacesAsync(CancellationToken.None);
-            IPAddress address = await this._network.ApplyAsync(change, CancellationToken.None);
-            this.Answers.NewAddress = before.Any(entry => entry.Addresses.Any(own => own.Address.Equals(address))) ? null : address;
-            this.Changed?.Invoke();
-            return address;
-        });
-        return this.NetworkChange;
     }
 
     /// <summary>
@@ -481,11 +452,6 @@ public sealed class SetupWizard
     /// The answers so far
     /// </summary>
     public SetupAnswers Answers { get; } = new SetupAnswers();
-
-    /// <summary>
-    /// The last change of the network, while it runs and after
-    /// </summary>
-    public Task<IPAddress>? NetworkChange { get; private set; }
 
     /// <summary>
     /// The tasks of the end of the setup, once started

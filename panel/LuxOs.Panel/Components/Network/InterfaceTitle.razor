@@ -1,0 +1,41 @@
+@* The name and the kind of a network interface, with its state *@
+<div class="card-header">
+    @if (Section)
+    {
+        <h2 id="@Id" data-marquee><span class="marquee-text">@Text</span></h2>
+    }
+    else
+    {
+        <h3 class="data-rows-title" data-marquee><span class="marquee-text">@Text</span></h3>
+    }
+    <Tag Tone="@(Interface.Connected ? LuxTone.Good : LuxTone.Neutral)" Dot>@L[Interface.Connected ? "setup.network.connected" : "setup.network.disconnected"]</Tag>
+</div>
+
+@code {
+    #region Properties
+
+    /// <summary>
+    /// The interface
+    /// </summary>
+    [Parameter, EditorRequired]
+    public HostInterface Interface { get; set; } = null!;
+
+    /// <summary>
+    /// Whether the title is the one of a card, rather than of a part of it
+    /// </summary>
+    [Parameter]
+    public bool Section { get; set; }
+
+    /// <summary>
+    /// The id of the title of a card
+    /// </summary>
+    [Parameter]
+    public string? Id { get; set; }
+
+    /// <summary>
+    /// The title
+    /// </summary>
+    private string Text => $"{this.Interface.Interface} · {L["setup.network.kinds." + this.Interface.Kind.ToString().ToLowerInvariant()]}";
+
+    #endregion
+}

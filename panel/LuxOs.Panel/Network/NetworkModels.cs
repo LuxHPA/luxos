@@ -12,7 +12,8 @@ namespace LuxOs.Panel.Network;
 /// <param name="Addresses">Its IPv4 addresses, with their prefix length</param>
 /// <param name="Gateway">Its IPv4 gateway</param>
 /// <param name="Dns">Its IPv4 name servers</param>
-/// <param name="Ssid">The Wi-Fi network it is connected to</param>
+/// <param name="Wifi">The Wi-Fi network it is connected to</param>
+/// <param name="Model">The maker and model of the card, or <see langword="null"/> for one built into the board, which has none</param>
 public sealed record HostInterface(
     string Interface,
     NetworkKind Kind,
@@ -21,7 +22,8 @@ public sealed record HostInterface(
     IReadOnlyList<InterfaceAddress> Addresses,
     IPAddress? Gateway,
     IReadOnlyList<IPAddress> Dns,
-    string? Ssid);
+    WifiNetwork? Wifi,
+    string? Model);
 
 /// <summary>
 /// The kind of a network interface
@@ -105,7 +107,7 @@ public enum WifiSecurity
 /// <param name="Interface">The interface</param>
 /// <param name="Kind">Its kind</param>
 /// <param name="Ssid">The Wi-Fi network to join, for Wi-Fi</param>
-/// <param name="Password">The password of the Wi-Fi network, for a secured one</param>
+/// <param name="Password">The password of the Wi-Fi network, for a secured one; <see langword="null"/> keeps the one saved for the network in use</param>
 /// <param name="Security">How the Wi-Fi network is secured</param>
 /// <param name="Hidden">Whether the Wi-Fi network hides its name, so the interface looks for it by name</param>
 /// <param name="Static">The static address, or <see langword="null"/> to take it from DHCP</param>

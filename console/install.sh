@@ -1,6 +1,6 @@
 #!/bin/bash
 # Installs the console of Lux OS into a root file system: the program, its fonts, the boot splash, the support SSH
-# access, the LAN-only firewall and their systemd units and configuration.
+# access, the LAN-only firewall, the choice of the Wi-Fi card and their systemd units and configuration.
 # Usage: install.sh <root> <lux-console binary>
 set -euo pipefail
 
@@ -15,6 +15,7 @@ install -D -m 0755 "$here/bin/ethernet-dhcp" "$root/usr/lib/lux/console/ethernet
 
 install -D -m 0755 "$here/bin/luxos-lan-firewall" "$root/usr/sbin/luxos-lan-firewall"
 install -D -m 0755 "$here/bin/nm-dispatcher-lux-lan" "$root/usr/lib/NetworkManager/dispatcher.d/90-lux-lan"
+install -D -m 0755 "$here/bin/nm-dispatcher-lux-wifi" "$root/usr/lib/NetworkManager/dispatcher.d/80-lux-wifi"
 install -D -m 0755 "$here/bin/luxos-ssh" "$root/usr/sbin/luxos-ssh"
 install -D -m 0644 "$here/config/sshd_config" "$root/etc/ssh/sshd_config.d/lux.conf"
 install -D -m 0644 "$here/config/pam-sshd" "$root/etc/pam.d/sshd"

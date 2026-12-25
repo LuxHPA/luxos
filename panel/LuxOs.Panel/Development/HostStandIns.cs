@@ -13,7 +13,7 @@ using Microsoft.Extensions.Options;
 namespace LuxOs.Panel.Development;
 
 /// <summary>
-/// Stand-ins of the host for a development run on a system that is not the appliance: a sample host with two network
+/// Stand-ins of the host for a development run on a system that is not the appliance: a sample host with three network
 /// interfaces, four disks, two graphics cards, Lux OS in two slots and no SSH access, whose changes take a moment and change nothing.
 /// A release build does not contain them
 /// </summary>
@@ -43,30 +43,71 @@ public static class HostStandIns
     #region Nested types
 
     /// <summary>
-    /// A cable connected by DHCP and a Wi-Fi interface not connected
+    /// A cable and the Wi-Fi of the board connected by DHCP, and a USB Wi-Fi card not in use; a change to the password
+    /// <c>wrong-password</c> fails
     /// </summary>
     private sealed class SampleNetwork : INetworkSettings
     {
+        /// <summary>
+        /// The networks in reach
+        /// </summary>
+        private static readonly WifiNetwork[] s_networks = [new WifiNetwork("Casa", 82, WifiSecurity.Wpa), new WifiNetwork("Casa-5G", 64, WifiSecurity.Wpa3), new WifiNetwork("Ospiti", 41, WifiSecurity.Open)];
+
+        /// <summary>
+        /// The Wi-Fi interface connected, or <see langword="null"/> with the Wi-Fi off
+        /// </summary>
+        private string? _wifi = "wlp2s0";
+
+        /// <summary>
+        /// The Wi-Fi network joined
+        /// </summary>
+        private WifiNetwork _joined = s_networks[0];
+
         /// <inheritdoc />
         public Task<IReadOnlyList<HostInterface>> InterfacesAsync(CancellationToken cancellation) => Task.FromResult<IReadOnlyList<HostInterface>>(
         [
-            new HostInterface("enp3s0", NetworkKind.Ethernet, true, Addressing.Automatic, [new InterfaceAddress(IPAddress.Parse("192.168.1.50"), 24)], IPAddress.Parse("192.168.1.1"), [IPAddress.Parse("192.168.1.1")], null),
-            new HostInterface("wlp2s0", NetworkKind.WiFi, false, null, [], null, [], null),
+            new HostInterface("enp3s0", NetworkKind.Ethernet, true, Addressing.Automatic, [new InterfaceAddress(IPAddress.Parse("192.168.1.50"), 24)], IPAddress.Parse("192.168.1.1"), [IPAddress.Parse("192.168.1.1")], null, "Realtek Semiconductor Co., Ltd. RTL8111/8168/8411 PCI Express Gigabit Ethernet Controller"),
+            this.Wifi("wlp2s0", null),
+            this.Wifi("wlx00c0caa1b2c3", "Realtek Semiconductor Corp. RTL8812AU 802.11a/b/g/n/ac 2T2R DB WLAN Adapter"),
         ]);
 
         /// <inheritdoc />
         public async Task<IReadOnlyList<WifiNetwork>> ScanAsync(string interfaceName, CancellationToken cancellation)
         {
             await Task.Delay(1500, cancellation);
-            return [new WifiNetwork("Casa", 82, WifiSecurity.Wpa), new WifiNetwork("Casa-5G", 64, WifiSecurity.Wpa3), new WifiNetwork("Ospiti", 41, WifiSecurity.Open)];
+            return s_networks;
         }
 
         /// <inheritdoc />
         public async Task<IPAddress> ApplyAsync(NetworkChange change, CancellationToken cancellation)
         {
             await Task.Delay(2000, cancellation);
+            if (change.Password == "wrong-password")
+                throw new InvalidOperationException("the connection did not come up");
+            if (change.Kind == NetworkKind.WiFi)
+            {
+                this._wifi = change.Interface;
+                this._joined = s_networks.FirstOrDefault(network => network.Ssid == change.Ssid) ?? new WifiNetwork(change.Ssid!, 70, change.Security);
+            }
             return change.Static?.Address.Address ?? IPAddress.Parse("192.168.1.57");
         }
+
+        /// <inheritdoc />
+        public Task ForgetWifiAsync()
+        {
+            this._wifi = null;
+            return Task.Delay(500);
+        }
+
+        /// <summary>
+        /// A Wi-Fi interface, connected when it is the one in use
+        /// </summary>
+        /// <param name="name">The interface</param>
+        /// <param name="model">Its maker and model</param>
+        /// <returns>The interface</returns>
+        private HostInterface Wifi(string name, string? model) => name == this._wifi
+            ? new HostInterface(name, NetworkKind.WiFi, true, Addressing.Automatic, [new InterfaceAddress(IPAddress.Parse("192.168.1.57"), 24)], IPAddress.Parse("192.168.1.1"), [IPAddress.Parse("192.168.1.1")], this._joined, model)
+            : new HostInterface(name, NetworkKind.WiFi, false, null, [], null, [], null, model);
     }
 
     /// <summary>

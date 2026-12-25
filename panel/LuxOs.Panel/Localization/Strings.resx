@@ -1296,4 +1296,34 @@
   <data name="storage.atHours" xml:space="preserve">
     <value>{0} hours</value>
   </data>
+  <data name="titles.network" xml:space="preserve">
+    <value>Network</value>
+  </data>
+  <data name="network.card" xml:space="preserve">
+    <value>Card</value>
+  </data>
+  <data name="network.builtIn" xml:space="preserve">
+    <value>Built-in</value>
+  </data>
+  <data name="network.signal" xml:space="preserve">
+    <value>Signal</value>
+  </data>
+  <data name="network.use" xml:space="preserve">
+    <value>Use</value>
+  </data>
+  <data name="network.changed" xml:space="preserve">
+    <value>Network changed</value>
+  </data>
+  <data name="network.turnOff" xml:space="preserve">
+    <value>Turn off Wi-Fi</value>
+  </data>
+  <data name="network.turnOffTitle" xml:space="preserve">
+    <value>Turn off Wi-Fi and forget the network?</value>
+  </data>
+  <data name="network.turnedOff" xml:space="preserve">
+    <value>Wi-Fi off</value>
+  </data>
+  <data name="network.turnOffFailed" xml:space="preserve">
+    <value>Wi-Fi not turned off</value>
+  </data>
 </root>

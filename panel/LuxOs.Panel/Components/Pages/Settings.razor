@@ -3,10 +3,11 @@
 @using LuxOs.Panel.Components.Settings
 @inject NavigationManager Navigation
 
-@* The settings, one tab each: the remote access, the alerts, the SSH access, the time zone and the temperature of the processor *@
+@* The settings, one tab each: the network, the remote access, the alerts, the SSH access, the time zone and the temperature of the processor *@
 <PageHeader Title="@L["titles.settings"]" DocumentTitle="@L["titles.settings"]" />
 
 <LuxTabs Class="content-tabs" AriaLabel="@L["titles.settings"]" ActiveId="@Active" ActiveIdChanged="Choose">
+    <LuxTab Id="@NetworkTab" Header="@L["titles.network"]" />
     <LuxTab Id="@RemoteTab" Header="@L["titles.remote"]" />
     <LuxTab Id="@AlertsTab" Header="@L["titles.alerts"]" />
     <LuxTab Id="@SshTab" Header="@L["titles.ssh"]" />
@@ -28,13 +29,21 @@
     case TemperatureTab:
         <TemperatureSetting />
         break;
-    default:
+    case RemoteTab:
         <RemoteAccessSetting />
+        break;
+    default:
+        <NetworkSetting />
         break;
 }
 
 @code {
     #region Constants
+
+    /// <summary>
+    /// The tab of the network
+    /// </summary>
+    public const string NetworkTab = "network";
 
     /// <summary>
     /// The tab of the remote access
@@ -85,9 +94,9 @@
     public string? Tab { get; set; }
 
     /// <summary>
-    /// The tab shown: the one of the address, the remote access otherwise
+    /// The tab shown: the one of the address, the network otherwise
     /// </summary>
-    private string Active => this.Tab is AlertsTab or SshTab or TimeZoneTab or TemperatureTab ? this.Tab : RemoteTab;
+    private string Active => this.Tab is RemoteTab or AlertsTab or SshTab or TimeZoneTab or TemperatureTab ? this.Tab : NetworkTab;
 
     #endregion
 }

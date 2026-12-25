@@ -1,0 +1,349 @@
+@using System.Globalization
+@using LuxOs.Panel.Setup
+@implements IDisposable
+@inject INetworkSettings Network
+@inject NetworkChanges Changes
+@inject ApplianceStore Store
+@inject Toasts Toasts
+
+@*
+    The new settings of an interface: for Wi-Fi the network in use, one found or a hidden one by its name and security, DHCP
+    or a static address, and the address of the appliance after the change, as links while the change is on its way
+*@
+<div class="form-grid">
+    @ChildContent
+    @if (Interface.Kind == NetworkKind.WiFi)
+    {
+        <div class="field-with-action">
+            <LuxSelect TOption="WifiNetwork"
+                       TValue="string"
+                       Label="@L["setup.network.wifi"]"
+                       Items="Networks"
+                       OptionText="@(network => network == s_hidden ? L["setup.network.hidden"] : network.Ssid)"
+                       OptionValue="@(network => network.Ssid)"
+                       @bind-Value="_ssid" @bind-Value:after="TellAsync"
+                       Disabled="@(Changes.Running || _scanning)" />
+            <IconButton Icon="LuxIcons.Search" Label="@L["setup.network.scan"]" Loading="_scanning" LoadingLabel="@L["setup.network.scanning"]" Disabled="@Changes.Running" OnClick="ScanAsync" />
+        </div>
+        @if (HiddenChosen)
+        {
+            <Yard TOption="WifiSecurity"
+                  TValue="WifiSecurity"
+                  Class="wide"
+                  Label="@L["setup.network.security"]"
+                  Items="s_securities"
+                  OptionText="@(security => L["setup.network.securities." + security.ToString().ToLowerInvariant()])"
+                  @bind-Value="_hiddenSecurity" @bind-Value:after="TellAsync"
+                  Disabled="@Changes.Running" />
+            <LuxTextInput Label="@L["setup.network.ssid"]" AutoComplete="off" spellcheck="false" Immediate MaxLength="32" Disabled="@Changes.Running" @bind-Value="_hiddenSsid" @bind-Value:after="TellAsync" />
+        }
+        @if (SsidSecured)
+        {
+            <LuxTextInput Label="@L["setup.network.password"]" Type="password" AutoComplete="off" Placeholder="@(SavedChosen ? "••••••••" : null)" Immediate Disabled="@Changes.Running" @bind-Value="_password" @bind-Value:after="TellAsync" />
+        }
+    }
+</div>
+<Yard TOption="Addressing"
+      TValue="Addressing"
+      Label="@L["setup.network.addressing"]"
+      Items="s_addressings"
+      OptionText="@(addressing => L["setup.network.addressings." + addressing.ToString().ToLowerInvariant()])"
+      @bind-Value="_addressing" @bind-Value:after="TellAsync"
+      Disabled="@Changes.Running" />
+@if (_addressing == Addressing.Static)
+{
+    <div class="form-grid">
+        <LuxTextInput Label="@L["setup.network.address"]" Mono Immediate Disabled="@Changes.Running" @bind-Value="_address" @bind-Value:after="TellAsync" />
+        <LuxTextInput Label="@L["setup.network.prefix"]" Mono Immediate Disabled="@Changes.Running" Type="number" @bind-Value="_prefix" @bind-Value:after="TellAsync" />
+        <LuxTextInput Label="@L["setup.network.gateway"]" Mono Immediate Disabled="@Changes.Running" @bind-Value="_gateway" @bind-Value:after="TellAsync" />
+        <LuxTextInput Label="@L["setup.network.dns"]" Mono Immediate Disabled="@Changes.Running" @bind-Value="_dns" @bind-Value:after="TellAsync" />
+    </div>
+}
+<dl class="data-rows">
+    <KeyValue Key="@L["setup.network.addressAfter"]" Mono>@string.Join(" · ", AddressesAfter)</KeyValue>
+</dl>
+@if (Changes.Running)
+{
+    <dl class="data-rows">
+        @foreach (string link in AddressesAfter)
+        {
+            <KeyValue @key="link" Key="@L["setup.network.newAddress"]" Mono><a href="@link" data-next-address>@link</a></KeyValue>
+        }
+    </dl>
+}
+
+@code {
+    #region Static fields
+
+    /// <summary>
+    /// The ways to take an address
+    /// </summary>
+    private static readonly Addressing[] s_addressings = [Addressing.Automatic, Addressing.Static];
+
+    /// <summary>
+    /// The securities of a hidden network
+    /// </summary>
+    private static readonly WifiSecurity[] s_securities = [WifiSecurity.Open, WifiSecurity.Wpa, WifiSecurity.Wpa3];
+
+    /// <summary>
+    /// The choice of a hidden network among the networks found, by the empty name no network found has
+    /// </summary>
+    private static readonly WifiNetwork s_hidden = new WifiNetwork(string.Empty, 0, WifiSecurity.Wpa);
+
+    #endregion
+
+    #region Fields
+
+    /// <summary>
+    /// The interface the fields were filled for
+    /// </summary>
+    private HostInterface? _shown;
+
+    /// <summary>
+    /// The Wi-Fi networks found
+    /// </summary>
+    private IReadOnlyList<WifiNetwork> _networks = [];
+
+    /// <summary>
+    /// The Wi-Fi network chosen
+    /// </summary>
+    private string? _ssid;
+
+    /// <summary>
+    /// The name of the hidden Wi-Fi network
+    /// </summary>
+    private string? _hiddenSsid;
+
+    /// <summary>
+    /// The security of the hidden Wi-Fi network
+    /// </summary>
+    private WifiSecurity _hiddenSecurity = WifiSecurity.Wpa;
+
+    /// <summary>
+    /// The password of the Wi-Fi network
+    /// </summary>
+    private string? _password;
+
+    /// <summary>
+    /// How the interface is to take its address
+    /// </summary>
+    private Addressing _addressing = Addressing.Automatic;
+
+    /// <summary>
+    /// The static address
+    /// </summary>
+    private string? _address;
+
+    /// <summary>
+    /// The prefix length of the static address
+    /// </summary>
+    private string? _prefix = "24";
+
+    /// <summary>
+    /// The gateway of the static address
+    /// </summary>
+    private string? _gateway;
+
+    /// <summary>
+    /// The name servers of the static address
+    /// </summary>
+    private string? _dns;
+
+    /// <summary>
+    /// Whether a scan runs
+    /// </summary>
+    private bool _scanning;
+
+    #endregion
+
+    #region Public methods
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        this.Changes.Changed -= this.Refresh;
+    }
+
+    #endregion
+
+    #region Protected methods
+
+    /// <inheritdoc />
+    protected override void OnInitialized()
+    {
+        this.Changes.Changed += this.Refresh;
+    }
+
+    /// <summary>
+    /// Fills the fields with the settings of the interface, each time the owner gives another one or reads it again
+    /// </summary>
+    /// <returns>A task that completes when the owner has the change they give</returns>
+    protected override Task OnParametersSetAsync()
+    {
+        if (this._shown == this.Interface)
+            return Task.CompletedTask;
+        this._shown = this.Interface;
+        this._networks = [];
+        this._password = null;
+        this._addressing = Addressing.Automatic;
+        this._ssid = this.Interface.Kind == NetworkKind.WiFi ? this.Saved?.Ssid : null;
+        if (this.Interface.Addressing == Addressing.Static)
+        {
+            InterfaceAddress address = this.Interface.Addresses[0];
+            this._addressing = Addressing.Static;
+            this._address = address.Address.ToString();
+            this._prefix = address.PrefixLength.ToString(CultureInfo.InvariantCulture);
+            this._gateway = this.Interface.Gateway?.ToString();
+            this._dns = string.Join(", ", this.Interface.Dns);
+        }
+        return this.TellAsync();
+    }
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// Looks for the Wi-Fi networks in reach of the interface
+    /// </summary>
+    /// <returns>A task that completes when the networks are shown</returns>
+    private async Task ScanAsync()
+    {
+        this._scanning = true;
+        try
+        {
+            this._networks = await this.Network.ScanAsync(this.Interface.Interface, CancellationToken.None);
+        }
+        catch (Exception error)
+        {
+            await this.Toasts.ErrorAsync(L["setup.network.scanFailed"], error.Message);
+        }
+        finally
+        {
+            this._scanning = false;
+        }
+    }
+
+    /// <summary>
+    /// Tells the owner the change the fields give now
+    /// </summary>
+    /// <returns>A task that completes when the owner has it</returns>
+    private Task TellAsync() => this.ChangeChanged.InvokeAsync(this.Current);
+
+    /// <summary>
+    /// Draws the form again when a change starts or ends
+    /// </summary>
+    private void Refresh()
+    {
+        _ = this.InvokeAsync(this.StateHasChanged);
+    }
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>
+    /// The interface to change
+    /// </summary>
+    [Parameter, EditorRequired]
+    public HostInterface Interface { get; set; } = null!;
+
+    /// <summary>
+    /// The field of the owner that goes first, as the choice of the interface
+    /// </summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>
+    /// The Wi-Fi network in use, on any interface, whose password is saved
+    /// </summary>
+    [Parameter]
+    public WifiNetwork? Saved { get; set; }
+
+    /// <summary>
+    /// Receives the change the fields give, or <see langword="null"/> while they are not complete
+    /// </summary>
+    [Parameter]
+    public EventCallback<NetworkChange?> ChangeChanged { get; set; }
+
+    /// <summary>
+    /// The change the fields give: a Wi-Fi network chosen for Wi-Fi, with its password when it asks for one and none is
+    /// saved, and a valid static setting for a static address
+    /// </summary>
+    private NetworkChange? Current
+    {
+        get
+        {
+            bool wifi = this.Interface.Kind == NetworkKind.WiFi;
+            string? password = this.SsidSecured && !string.IsNullOrEmpty(this._password) ? this._password : null;
+            if (wifi && (this.TargetSsid is null || (this.SsidSecured && password is null && !this.SavedChosen)))
+                return null;
+            if (this._addressing == Addressing.Static && this.Static is null)
+                return null;
+            return new NetworkChange(
+                this.Interface.Interface,
+                this.Interface.Kind,
+                wifi ? this.TargetSsid : null,
+                wifi ? password : null,
+                wifi ? this.TargetSecurity : WifiSecurity.Open,
+                wifi && this.HiddenChosen,
+                this.Static);
+        }
+    }
+
+    /// <summary>
+    /// The Wi-Fi networks to choose from: the one in use, those found, then a hidden one
+    /// </summary>
+    private IReadOnlyList<WifiNetwork> Networks =>
+    [
+        .. this.Saved is WifiNetwork saved && this._networks.All(network => network.Ssid != saved.Ssid) ? [saved] : Array.Empty<WifiNetwork>(),
+        .. this._networks,
+        s_hidden,
+    ];
+
+    /// <summary>
+    /// Whether the Wi-Fi network chosen is a hidden one
+    /// </summary>
+    private bool HiddenChosen => this._ssid == s_hidden.Ssid;
+
+    /// <summary>
+    /// The name of the Wi-Fi network to join: the one chosen, or the one typed for a hidden network
+    /// </summary>
+    private string? TargetSsid => this.HiddenChosen ? (string.IsNullOrWhiteSpace(this._hiddenSsid) ? null : this._hiddenSsid.Trim()) : this._ssid;
+
+    /// <summary>
+    /// The security of the Wi-Fi network to join: the one found, or the one chosen for a hidden network
+    /// </summary>
+    private WifiSecurity TargetSecurity => this.HiddenChosen
+        ? this._hiddenSecurity
+        : this.Networks.FirstOrDefault(network => network.Ssid == this._ssid)?.Security ?? WifiSecurity.Open;
+
+    /// <summary>
+    /// Whether the Wi-Fi network to join asks for a password
+    /// </summary>
+    private bool SsidSecured => this.TargetSecurity != WifiSecurity.Open;
+
+    /// <summary>
+    /// The static setting typed, or <see langword="null"/> for DHCP or a setting not valid
+    /// </summary>
+    private StaticAddressing? Static => this._addressing == Addressing.Static
+        ? StaticAddressing.Parse(this._address, int.TryParse(this._prefix, out int prefix) ? prefix : null, this._gateway, this._dns)
+        : null;
+
+    /// <summary>
+    /// Whether the network to join is the one in use, whose password is saved
+    /// </summary>
+    private bool SavedChosen => this.Saved is WifiNetwork saved && this._ssid == saved.Ssid;
+
+    /// <summary>
+    /// The addresses the appliance answers on after the change: its name, and the static address when there is one. While
+    /// the change is on its way they are links, since the page may lose the appliance before it ends
+    /// </summary>
+    private IEnumerable<string> AddressesAfter =>
+    [
+        $"http://{this.Store.Current.HostName}.local/",
+        .. this.Static is StaticAddressing address ? [$"http://{address.Address.Address}/"] : Array.Empty<string>(),
+    ];
+
+    #endregion
+}

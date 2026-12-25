@@ -1,5 +1,6 @@
 @using System.Net
 @using LuxOs.Panel.Components.Disks
+@using LuxOs.Panel.Network
 @using LuxOs.Panel.Storage
 @implements IDisposable
 @inject ServiceCatalog Catalog
@@ -7,6 +8,7 @@
 @inject NavigationManager Navigation
 @inject IDiskInventory DiskInventory
 @inject MusicLibrary Library
+@inject NetworkChanges NetworkChanges
 
 @*
     What the setup does, then doing it: the name and the addresses, the time zone of the browser, the music,
@@ -16,7 +18,7 @@
 <div class="card-header"><h2 data-marquee><span class="marquee-text">@L["setup.steps.summary"]</span></h2></div>
 <dl class="data-rows">
     <KeyValue Key="@L["setup.summary.name"]" Mono>@($"{Answers.HostName}.local")</KeyValue>
-    @if (Answers.NewAddress is IPAddress address)
+    @if (NetworkChanges.NewAddress is IPAddress address)
     {
         <KeyValue Key="@L["setup.network.newAddress"]" Mono>@address</KeyValue>
     }

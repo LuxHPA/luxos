@@ -1,0 +1,192 @@
+@using LuxOs.Panel.Components.Network
+@using LuxOs.Panel.Network
+@implements IDisposable
+@inject INetworkSettings Network
+@inject NetworkChanges Changes
+@inject Toasts Toasts
+
+@* The network interfaces, one card each, changed in a dialog; one Wi-Fi card at a time is in use, and the Wi-Fi is turned off while Ethernet is connected *@
+@if (_interfaces is null)
+{
+    <LoadingThread />
+}
+else
+{
+    <div class="card-grid">
+        @foreach (HostInterface entry in _interfaces)
+        {
+            <section class="card widget" aria-labelledby="@TitleId(entry)" @key="entry.Interface">
+                <InterfaceTitle Section Id="@TitleId(entry)" Interface="entry" />
+                <InterfaceData Interface="entry" />
+                <div class="actions widget-actions">
+                    @if (entry.Wifi is not null && _interfaces.Any(other => other.Kind == NetworkKind.Ethernet && other.Connected))
+                    {
+                        <LuxButton Appearance="LuxButtonAppearance.GhostDanger" Disabled="@Changes.Running" OnClick="@(() => _turnOff!.ShowAsync())">@L["network.turnOff"]</LuxButton>
+                    }
+                    <LuxButton Disabled="@Changes.Running" OnClick="@(() => AskChangeAsync(entry))">@L[entry is { Kind: NetworkKind.WiFi, Connected: false } ? "network.use" : "common.manage"]</LuxButton>
+                </div>
+            </section>
+        }
+    </div>
+}
+
+<LuxDialog @ref="_dialog" Title="@_edited?.Interface" Width="640">
+    <ChildContent>
+        @if (_edited is HostInterface edited)
+        {
+            <NetworkForm Interface="edited" Saved="@_interfaces?.FirstOrDefault(entry => entry.Wifi is not null)?.Wifi" ChangeChanged="@(change => _change = change)" />
+        }
+    </ChildContent>
+    <Actions>
+        <LuxButton OnClick="@(() => _dialog!.HideAsync())">@L["common.cancel"]</LuxButton>
+        <LuxButton Appearance="LuxButtonAppearance.Primary" Disabled="@(_change is null || Changes.Running)" Loading="@Changes.Running" LoadingLabel="@L["setup.applying"]" OnClick="ApplyAsync">@L["setup.network.apply"]</LuxButton>
+    </Actions>
+</LuxDialog>
+
+<ConfirmDialog @ref="_turnOff"
+               Title="@L["network.turnOffTitle"]"
+               CancelLabel="@L["common.cancel"]"
+               ConfirmLabel="@L["network.turnOff"]"
+               Danger
+               Loading="@Changes.Running"
+               LoadingLabel="@L["setup.applying"]"
+               Confirmed="TurnOffAsync" />
+
+@code {
+    #region Fields
+
+    /// <summary>
+    /// The interfaces, or <see langword="null"/> while they are read
+    /// </summary>
+    private IReadOnlyList<HostInterface>? _interfaces;
+
+    /// <summary>
+    /// The interface of the dialog
+    /// </summary>
+    private HostInterface? _edited;
+
+    /// <summary>
+    /// The change typed, or <see langword="null"/> while it is not complete
+    /// </summary>
+    private NetworkChange? _change;
+
+    /// <summary>
+    /// The dialog that changes an interface
+    /// </summary>
+    private LuxDialog? _dialog;
+
+    /// <summary>
+    /// The confirmation that turns the Wi-Fi off
+    /// </summary>
+    private ConfirmDialog? _turnOff;
+
+    #endregion
+
+    #region Public methods
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        this.Changes.Changed -= this.Refresh;
+    }
+
+    #endregion
+
+    #region Protected methods
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        this.Changes.Changed += this.Refresh;
+        await this.LoadAsync();
+    }
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// The id of the title of an interface
+    /// </summary>
+    /// <param name="entry">The interface</param>
+    /// <returns>The id</returns>
+    private static string TitleId(HostInterface entry) => $"network-{entry.Interface}";
+
+    /// <summary>
+    /// Reads the interfaces
+    /// </summary>
+    /// <returns>A task that completes when the interfaces are read</returns>
+    private async Task LoadAsync()
+    {
+        this._interfaces = await this.Network.InterfacesAsync(CancellationToken.None);
+    }
+
+    /// <summary>
+    /// Opens the dialog on an interface, read again
+    /// </summary>
+    /// <param name="entry">The interface</param>
+    /// <returns>A task that completes when the dialog is open</returns>
+    private async Task AskChangeAsync(HostInterface entry)
+    {
+        await this.LoadAsync();
+        this._change = null;
+        this._edited = this._interfaces!.FirstOrDefault(read => read.Interface == entry.Interface);
+        if (this._edited is not null)
+            await this._dialog!.ShowAsync();
+    }
+
+    /// <summary>
+    /// Gives the interface its new settings; when the page loses the appliance, the dialog shows the new addresses as links
+    /// </summary>
+    /// <returns>A task that completes when the interface is connected or the change failed</returns>
+    private async Task ApplyAsync()
+    {
+        if (this._change is not NetworkChange change || this.Changes.Running)
+            return;
+        if (await this.RunAsync(() => this.Changes.ApplyAsync(change), L["network.changed"], L["setup.network.applyFailed"]))
+            await this._dialog!.HideAsync();
+    }
+
+    /// <summary>
+    /// Turns the Wi-Fi off
+    /// </summary>
+    /// <returns>A task that completes when the Wi-Fi is off or the failure shown</returns>
+    private async Task TurnOffAsync()
+    {
+        await this.RunAsync(this.Changes.ForgetWifiAsync, L["network.turnedOff"], L["network.turnOffFailed"]);
+        await this._turnOff!.HideAsync();
+    }
+
+    /// <summary>
+    /// Runs a change, shows its outcome and reads the interfaces again
+    /// </summary>
+    /// <param name="change">The change</param>
+    /// <param name="success">The outcome when it succeeds</param>
+    /// <param name="failure">The outcome when it fails</param>
+    /// <returns>Whether the change succeeded</returns>
+    private async Task<bool> RunAsync(Func<Task> change, string success, string failure)
+    {
+        try
+        {
+            await change();
+            await this.LoadAsync();
+            await this.Toasts.SuccessAsync(success);
+            return true;
+        }
+        catch (Exception error)
+        {
+            await this.Toasts.ErrorAsync(failure, error.Message);
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Draws the page again when a change starts or ends
+    /// </summary>
+    private void Refresh()
+    {
+        _ = this.InvokeAsync(this.StateHasChanged);
+    }
+
+    #endregion
+}

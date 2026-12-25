@@ -1,16 +1,13 @@
-@using System.Net
+@using LuxOs.Panel.Components.Network
 @using LuxOs.Panel.Network
 @implements IDisposable
 @inject INetworkSettings Network
+@inject NetworkChanges Changes
 
-@*
-    The network: each interface with its state, then the change of one: for Wi-Fi a network found or a hidden one by its
-    name and security, DHCP or a static address, and the address of the appliance after the change, as links once the change
-    is on its way
-*@
+@* The network: each interface with its state, then the change of one *@
 <div class="card-header">
     <h2 data-marquee><span class="marquee-text">@L["setup.steps.network"]</span></h2>
-    <IconButton Icon="LuxIcons.Retry" Label="@L["setup.network.reload"]" Disabled="Applying" OnClick="LoadAsync" />
+    <IconButton Icon="LuxIcons.Retry" Label="@L["setup.network.reload"]" Disabled="@Changes.Running" OnClick="LoadAsync" />
 </div>
 @if (_interfaces is null)
 {
@@ -20,123 +17,33 @@ else
 {
     @foreach (HostInterface entry in _interfaces)
     {
-        <div class="card-header" @key="entry.Interface">
-            <h3 class="data-rows-title" data-marquee><span class="marquee-text">@entry.Interface · @L["setup.network.kinds." + entry.Kind.ToString().ToLowerInvariant()]</span></h3>
-            <Tag Tone="@(entry.Connected ? LuxTone.Good : LuxTone.Neutral)" Dot>@L[entry.Connected ? "setup.network.connected" : "setup.network.disconnected"]</Tag>
-        </div>
-        <dl class="data-rows">
-            @if (entry.Connected)
-            {
-                @if (entry.Ssid is string ssid)
-                {
-                    <KeyValue Key="@L["setup.network.wifi"]">@ssid</KeyValue>
-                }
-                <KeyValue Key="@L["setup.network.address"]" Mono>@string.Join(" · ", entry.Addresses)</KeyValue>
-                <KeyValue Key="@L["setup.network.addressing"]">@L["setup.network.addressings." + entry.Addressing.ToString()!.ToLowerInvariant()]</KeyValue>
-                <KeyValue Key="@L["setup.network.gateway"]" Mono="@(entry.Gateway is not null)">@(entry.Gateway?.ToString() ?? "—")</KeyValue>
-                <KeyValue Key="@L["setup.network.dns"]" Mono="@(entry.Dns.Count > 0)">@(entry.Dns.Count > 0 ? string.Join(" · ", entry.Dns) : "—")</KeyValue>
-            }
-        </dl>
+        <InterfaceTitle @key="entry" Interface="entry" />
+        <InterfaceData Interface="entry" />
     }
 
     <h3 class="data-rows-title">@L["setup.network.change"]</h3>
     <form class="stack" @onsubmit="ApplyAsync">
-        <div class="form-grid">
-            <LuxSelect TOption="HostInterface"
-                       TValue="string"
-                       Label="@L["setup.network.interface"]"
-                       Items="_interfaces"
-                       OptionText="@(entry => $"{entry.Interface} · {L["setup.network.kinds." + entry.Kind.ToString().ToLowerInvariant()]}")"
-                       OptionValue="@(entry => entry.Interface)"
-                       Value="_interface"
-                       ValueChanged="ChooseInterface"
-                       Disabled="Applying" />
-            @if (Chosen?.Kind == NetworkKind.WiFi)
-            {
-                <div class="field-with-action">
-                    <LuxSelect TOption="WifiNetwork"
-                               TValue="string"
-                               Label="@L["setup.network.wifi"]"
-                               Items="Networks"
-                               OptionText="@(network => network == s_hidden ? L["setup.network.hidden"] : network.Ssid)"
-                               OptionValue="@(network => network.Ssid)"
-                               @bind-Value="_ssid"
-                               Disabled="@(Applying || _scanning)" />
-                    <IconButton Icon="LuxIcons.Search" Label="@L["setup.network.scan"]" Loading="_scanning" LoadingLabel="@L["setup.network.scanning"]" Disabled="Applying" OnClick="ScanAsync" />
-                </div>
-                @if (HiddenChosen)
-                {
-                    <Yard TOption="WifiSecurity"
-                          TValue="WifiSecurity"
-                          Class="wide"
-                          Label="@L["setup.network.security"]"
-                          Items="s_securities"
-                          OptionText="@(security => L["setup.network.securities." + security.ToString().ToLowerInvariant()])"
-                          @bind-Value="_hiddenSecurity"
-                          Disabled="Applying" />
-                    <LuxTextInput Label="@L["setup.network.ssid"]" AutoComplete="off" spellcheck="false" Immediate MaxLength="32" Disabled="Applying" @bind-Value="_hiddenSsid" />
-                }
-                @if (SsidSecured)
-                {
-                    <LuxTextInput Label="@L["setup.network.password"]" Type="password" AutoComplete="off" Immediate Disabled="Applying" @bind-Value="_password" />
-                }
-            }
-        </div>
-        <Yard TOption="Addressing"
-              TValue="Addressing"
-              Label="@L["setup.network.addressing"]"
-              Items="s_addressings"
-              OptionText="@(addressing => L["setup.network.addressings." + addressing.ToString().ToLowerInvariant()])"
-              @bind-Value="_addressing"
-              Disabled="Applying" />
-        @if (_addressing == Addressing.Static)
+        @if (Chosen is HostInterface chosen)
         {
-            <div class="form-grid">
-                <LuxTextInput Label="@L["setup.network.address"]" Mono Immediate Disabled="Applying" @bind-Value="_address" />
-                <LuxTextInput Label="@L["setup.network.prefix"]" Mono Immediate Disabled="Applying" Type="number" @bind-Value="_prefix" />
-                <LuxTextInput Label="@L["setup.network.gateway"]" Mono Immediate Disabled="Applying" @bind-Value="_gateway" />
-                <LuxTextInput Label="@L["setup.network.dns"]" Mono Immediate Disabled="Applying" @bind-Value="_dns" />
-            </div>
+            <NetworkForm Interface="chosen" Saved="@_interfaces.FirstOrDefault(entry => entry.Wifi is not null)?.Wifi" ChangeChanged="@(change => _change = change)">
+                <LuxSelect TOption="HostInterface"
+                           TValue="string"
+                           Label="@L["setup.network.interface"]"
+                           Items="_interfaces"
+                           OptionText="@(entry => $"{entry.Interface} · {L["setup.network.kinds." + entry.Kind.ToString().ToLowerInvariant()]}")"
+                           OptionValue="@(entry => entry.Interface)"
+                           @bind-Value="_interface"
+                           Disabled="@Changes.Running" />
+            </NetworkForm>
         }
-        <dl class="data-rows">
-            <KeyValue Key="@L["setup.network.addressAfter"]" Mono>@string.Join(" · ", AddressesAfter)</KeyValue>
-        </dl>
         <div class="actions step-actions">
-            <LuxButton Type="submit" Disabled="@(!CanApply)" Loading="Applying" LoadingLabel="@L["setup.applying"]">@L["setup.network.apply"]</LuxButton>
+            <LuxButton Type="submit" Disabled="@(_change is null || Changes.Running)" Loading="@Changes.Running" LoadingLabel="@L["setup.applying"]">@L["setup.network.apply"]</LuxButton>
         </div>
     </form>
-    @if (NewAddresses.Any())
-    {
-        <dl class="data-rows">
-            @foreach (string link in NewAddresses)
-            {
-                <KeyValue @key="link" Key="@L["setup.network.newAddress"]" Mono><a href="@link" data-next-address="@Applying">@link</a></KeyValue>
-            }
-        </dl>
-    }
 }
-<StepActions Busy="Applying" />
+<StepActions Busy="@Changes.Running" />
 
 @code {
-    #region Static fields
-
-    /// <summary>
-    /// The ways to take an address
-    /// </summary>
-    private static readonly Addressing[] s_addressings = [Addressing.Automatic, Addressing.Static];
-
-    /// <summary>
-    /// The securities of a hidden network
-    /// </summary>
-    private static readonly WifiSecurity[] s_securities = [WifiSecurity.Open, WifiSecurity.Wpa, WifiSecurity.Wpa3];
-
-    /// <summary>
-    /// The choice of a hidden network among the networks found, by the empty name no network found has
-    /// </summary>
-    private static readonly WifiNetwork s_hidden = new WifiNetwork(string.Empty, 0, WifiSecurity.Wpa);
-
-    #endregion
-
     #region Fields
 
     /// <summary>
@@ -150,59 +57,9 @@ else
     private string? _interface;
 
     /// <summary>
-    /// The Wi-Fi networks found
+    /// The change typed, or <see langword="null"/> while it is not complete
     /// </summary>
-    private IReadOnlyList<WifiNetwork> _networks = [];
-
-    /// <summary>
-    /// The Wi-Fi network chosen
-    /// </summary>
-    private string? _ssid;
-
-    /// <summary>
-    /// The name of the hidden Wi-Fi network
-    /// </summary>
-    private string? _hiddenSsid;
-
-    /// <summary>
-    /// The security of the hidden Wi-Fi network
-    /// </summary>
-    private WifiSecurity _hiddenSecurity = WifiSecurity.Wpa;
-
-    /// <summary>
-    /// The password of the Wi-Fi network
-    /// </summary>
-    private string? _password;
-
-    /// <summary>
-    /// How the interface is to take its address
-    /// </summary>
-    private Addressing _addressing = Addressing.Automatic;
-
-    /// <summary>
-    /// The static address
-    /// </summary>
-    private string? _address;
-
-    /// <summary>
-    /// The prefix length of the static address
-    /// </summary>
-    private string? _prefix = "24";
-
-    /// <summary>
-    /// The gateway of the static address
-    /// </summary>
-    private string? _gateway;
-
-    /// <summary>
-    /// The name servers of the static address
-    /// </summary>
-    private string? _dns;
-
-    /// <summary>
-    /// Whether a scan runs
-    /// </summary>
-    private bool _scanning;
+    private NetworkChange? _change;
 
     #endregion
 
@@ -211,7 +68,7 @@ else
     /// <inheritdoc />
     public void Dispose()
     {
-        this.Wizard.Changed -= this.Refresh;
+        this.Changes.Changed -= this.Refresh;
     }
 
     #endregion
@@ -221,7 +78,7 @@ else
     /// <inheritdoc />
     protected override async Task OnInitializedAsync()
     {
-        this.Wizard.Changed += this.Refresh;
+        this.Changes.Changed += this.Refresh;
         await this.LoadAsync();
     }
 
@@ -237,67 +94,21 @@ else
     {
         this._interfaces = null;
         this._interfaces = await this.Network.InterfacesAsync(CancellationToken.None);
-        if (this._interface is null || this._interfaces.All(entry => entry.Interface != this._interface))
-            this.ChooseInterface((this._interfaces.FirstOrDefault(entry => entry.Connected) ?? this._interfaces.FirstOrDefault())?.Interface);
+        if (this.Chosen is null)
+            this._interface = (this._interfaces.FirstOrDefault(entry => entry.Connected) ?? this._interfaces.FirstOrDefault())?.Interface;
     }
 
     /// <summary>
-    /// Chooses the interface to change, with its current way to take an address
-    /// </summary>
-    /// <param name="name">The interface</param>
-    private void ChooseInterface(string? name)
-    {
-        this._interface = name;
-        this._addressing = this.Chosen?.Addressing ?? Addressing.Automatic;
-        this._ssid = null;
-        this._hiddenSsid = null;
-        this._hiddenSecurity = WifiSecurity.Wpa;
-        this._password = null;
-        this._networks = [];
-    }
-
-    /// <summary>
-    /// Looks for the Wi-Fi networks in reach of the interface
-    /// </summary>
-    /// <returns>A task that completes when the networks are shown</returns>
-    private async Task ScanAsync()
-    {
-        this._scanning = true;
-        try
-        {
-            this._networks = await this.Network.ScanAsync(this._interface!, CancellationToken.None);
-        }
-        catch (Exception error)
-        {
-            await this.Toasts.ErrorAsync(L["setup.network.scanFailed"], error.Message);
-        }
-        finally
-        {
-            this._scanning = false;
-        }
-    }
-
-    /// <summary>
-    /// Gives the interface its new settings; when the page loses the appliance, the new addresses are shown as
-    /// links
+    /// Gives the interface its new settings; when the page loses the appliance, the new addresses are shown as links
     /// </summary>
     /// <returns>A task that completes when the interface is connected or the change failed</returns>
     private async Task ApplyAsync()
     {
-        if (!this.CanApply)
+        if (this._change is not NetworkChange change || this.Changes.Running)
             return;
-        bool wifi = this.Chosen!.Kind == NetworkKind.WiFi;
-        NetworkChange change = new NetworkChange(
-            this._interface!,
-            this.Chosen.Kind,
-            wifi ? this.TargetSsid : null,
-            wifi && this.SsidSecured ? this._password : null,
-            wifi ? this.TargetSecurity : WifiSecurity.Open,
-            wifi && this.HiddenChosen,
-            this.Static);
         try
         {
-            await this.Wizard.ApplyNetworkAsync(change);
+            await this.Changes.ApplyAsync(change);
             await this.LoadAsync();
         }
         catch (Exception error)
@@ -307,7 +118,7 @@ else
     }
 
     /// <summary>
-    /// Draws the step again after the wizard changed
+    /// Draws the step again when a change starts or ends
     /// </summary>
     private void Refresh()
     {
@@ -322,71 +133,6 @@ else
     /// The interface chosen
     /// </summary>
     private HostInterface? Chosen => this._interfaces?.FirstOrDefault(entry => entry.Interface == this._interface);
-
-    /// <summary>
-    /// The Wi-Fi networks to choose from: those found, then a hidden one
-    /// </summary>
-    private IReadOnlyList<WifiNetwork> Networks => [.. this._networks, s_hidden];
-
-    /// <summary>
-    /// Whether the Wi-Fi network chosen is a hidden one
-    /// </summary>
-    private bool HiddenChosen => this._ssid == s_hidden.Ssid;
-
-    /// <summary>
-    /// The name of the Wi-Fi network to join: the one chosen, or the one typed for a hidden network
-    /// </summary>
-    private string? TargetSsid => this.HiddenChosen ? (string.IsNullOrWhiteSpace(this._hiddenSsid) ? null : this._hiddenSsid.Trim()) : this._ssid;
-
-    /// <summary>
-    /// The security of the Wi-Fi network to join: the one found, or the one chosen for a hidden network
-    /// </summary>
-    private WifiSecurity TargetSecurity => this.HiddenChosen
-        ? this._hiddenSecurity
-        : this._networks.FirstOrDefault(network => network.Ssid == this._ssid)?.Security ?? WifiSecurity.Open;
-
-    /// <summary>
-    /// Whether the Wi-Fi network to join asks for a password
-    /// </summary>
-    private bool SsidSecured => this.TargetSecurity != WifiSecurity.Open;
-
-    /// <summary>
-    /// The static setting typed, or <see langword="null"/> for DHCP or a setting not valid
-    /// </summary>
-    private StaticAddressing? Static => this._addressing == Addressing.Static
-        ? StaticAddressing.Parse(this._address, int.TryParse(this._prefix, out int prefix) ? prefix : null, this._gateway, this._dns)
-        : null;
-
-    /// <summary>
-    /// Whether the change can be applied: a Wi-Fi network chosen for Wi-Fi, with its password when it asks for one, and
-    /// a valid static setting for a static address
-    /// </summary>
-    private bool CanApply => this.Chosen is HostInterface chosen
-        && !this.Applying
-        && (chosen.Kind != NetworkKind.WiFi || (this.TargetSsid is not null && (!this.SsidSecured || !string.IsNullOrEmpty(this._password))))
-        && (this._addressing == Addressing.Automatic || this.Static is not null);
-
-    /// <summary>
-    /// The addresses the appliance answers on after the change: its name, and the static address when there is one
-    /// </summary>
-    private IEnumerable<string> AddressesAfter =>
-    [
-        $"http://{this.Wizard.Answers.HostName}.local/",
-        .. this.Static is StaticAddressing address ? [$"http://{address.Address.Address}/"] : Array.Empty<string>(),
-    ];
-
-    /// <summary>
-    /// The addresses to open the appliance on: all those after the change while it is on its way, since the page may
-    /// lose the appliance before it ends, then the one the appliance took
-    /// </summary>
-    private IEnumerable<string> NewAddresses => this.Applying
-        ? this.AddressesAfter
-        : this.Wizard.Answers.NewAddress is IPAddress address ? [$"http://{address}/"] : [];
-
-    /// <summary>
-    /// Whether a change of the network runs
-    /// </summary>
-    private bool Applying => this.Wizard.NetworkChange is { IsCompleted: false };
 
     #endregion
 }

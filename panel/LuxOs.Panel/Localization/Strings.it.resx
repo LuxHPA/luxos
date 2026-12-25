@@ -1296,4 +1296,34 @@
   <data name="storage.atHours" xml:space="preserve">
     <value>{0} ore</value>
   </data>
+  <data name="titles.network" xml:space="preserve">
+    <value>Rete</value>
+  </data>
+  <data name="network.card" xml:space="preserve">
+    <value>Scheda</value>
+  </data>
+  <data name="network.builtIn" xml:space="preserve">
+    <value>Integrata</value>
+  </data>
+  <data name="network.signal" xml:space="preserve">
+    <value>Segnale</value>
+  </data>
+  <data name="network.use" xml:space="preserve">
+    <value>Usa</value>
+  </data>
+  <data name="network.changed" xml:space="preserve">
+    <value>Rete modificata</value>
+  </data>
+  <data name="network.turnOff" xml:space="preserve">
+    <value>Spegni il Wi-Fi</value>
+  </data>
+  <data name="network.turnOffTitle" xml:space="preserve">
+    <value>Spegnere il Wi-Fi e dimenticare la rete?</value>
+  </data>
+  <data name="network.turnedOff" xml:space="preserve">
+    <value>Wi-Fi spento</value>
+  </data>
+  <data name="network.turnOffFailed" xml:space="preserve">
+    <value>Wi-Fi non spento</value>
+  </data>
 </root>

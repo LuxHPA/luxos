@@ -1,0 +1,28 @@
+@* The card of a network interface and, when it is connected, its Wi-Fi network and its IPv4 settings *@
+<dl class="data-rows">
+    <KeyValue Key="@L["network.card"]">@(Interface.Model ?? L["network.builtIn"])</KeyValue>
+    @if (Interface.Connected)
+    {
+        @if (Interface.Wifi is WifiNetwork wifi)
+        {
+            <KeyValue Key="@L["setup.network.wifi"]">@wifi.Ssid</KeyValue>
+            <KeyValue Key="@L["network.signal"]">@($"{wifi.Strength}%")</KeyValue>
+        }
+        <KeyValue Key="@L["setup.network.address"]" Mono>@string.Join(" · ", Interface.Addresses)</KeyValue>
+        <KeyValue Key="@L["setup.network.addressing"]">@L["setup.network.addressings." + Interface.Addressing.ToString()!.ToLowerInvariant()]</KeyValue>
+        <KeyValue Key="@L["setup.network.gateway"]" Mono="@(Interface.Gateway is not null)">@(Interface.Gateway?.ToString() ?? "—")</KeyValue>
+        <KeyValue Key="@L["setup.network.dns"]" Mono="@(Interface.Dns.Count > 0)">@(Interface.Dns.Count > 0 ? string.Join(" · ", Interface.Dns) : "—")</KeyValue>
+    }
+</dl>
+
+@code {
+    #region Properties
+
+    /// <summary>
+    /// The interface
+    /// </summary>
+    [Parameter, EditorRequired]
+    public HostInterface Interface { get; set; } = null!;
+
+    #endregion
+}

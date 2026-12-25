@@ -133,6 +133,7 @@ builder.Services.AddSingleton<LuxDspClient>();
 builder.Services.AddSingleton<LmsClient>();
 builder.Services.AddSingleton<ApplianceTimeZone>();
 builder.Services.AddSingleton<SetupWizard>();
+builder.Services.AddSingleton<NetworkChanges>();
 
 // The storage, with its alerts; the remote access; the backups on their schedule and their restore; Lux OS, with its
 // slots and its releases
