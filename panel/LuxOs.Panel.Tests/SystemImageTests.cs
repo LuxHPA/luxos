@@ -124,7 +124,7 @@ public sealed class SystemImageTests
         Assert.True(SemanticVersion.TryParse(version, out SemanticVersion parsed));
         return new GitHubRelease(parsed, assets.ToDictionary(
             asset => asset,
-            asset => new Uri($"https://github.com/LuxHPA/luxos-releases/releases/download/{version}/{asset}")));
+            asset => new Uri($"https://github.com/LuxHPA/luxos/releases/download/{version}/{asset}")));
     }
 
     #endregion

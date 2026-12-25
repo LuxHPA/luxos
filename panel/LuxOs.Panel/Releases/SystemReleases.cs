@@ -28,7 +28,7 @@ public sealed class LuxOsReleases : ISystemReleases
     /// <summary>
     /// The repository of the releases
     /// </summary>
-    private const string Repository = "luxos-releases";
+    private const string Repository = "luxos";
 
     #endregion
 
