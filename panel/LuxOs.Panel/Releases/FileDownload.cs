@@ -1,14 +1,15 @@
 using System.Net;
 using System.Net.Http.Headers;
+using LuxOs.Panel.Interface;
 
-namespace LuxOs.Panel.SystemImage;
+namespace LuxOs.Panel.Releases;
 
 /// <summary>
 /// The download of a large file that resumes where it stopped: the part already on disk is kept and the rest is asked
-/// for with a <c>Range</c> request. Each attempt asks the published address again, so a signed address it redirects to,
+/// for with a <c>Range</c> request; a file that does not fit on the disk is not downloaded. Each attempt asks the published address again, so a signed address it redirects to,
 /// which expires, is a fresh one
 /// </summary>
-public sealed class BundleDownload
+public sealed class FileDownload
 {
     #region Constants
 
@@ -21,6 +22,11 @@ public sealed class BundleDownload
     /// The size of a read
     /// </summary>
     private const int BufferSize = 1 << 20;
+
+    /// <summary>
+    /// The free space left on the data partition next to a large file, for the services that write on it
+    /// </summary>
+    public const long SpareSpace = 1L << 30;
 
     #endregion
 
@@ -48,7 +54,7 @@ public sealed class BundleDownload
     /// Creates the download
     /// </summary>
     /// <param name="http">The client of the downloads</param>
-    public BundleDownload(HttpClient http)
+    public FileDownload(HttpClient http)
     {
         this._http = http;
     }
@@ -65,6 +71,7 @@ public sealed class BundleDownload
     /// <param name="progress">Receives the percentage downloaded</param>
     /// <param name="cancellation">Cancels the download, which keeps the part on disk</param>
     /// <returns>A task that completes when the file is complete</returns>
+    /// <exception cref="InvalidOperationException">The disk has no space for the file</exception>
     public async Task DownloadAsync(Uri source, string path, Action<int> progress, CancellationToken cancellation)
     {
         for (int attempt = 1; ; attempt++)
@@ -115,6 +122,9 @@ public sealed class BundleDownload
         long? length = resumed ? response.Content.Headers.ContentRange?.Length : response.Content.Headers.ContentLength;
         if (!resumed)
             have = 0;
+        long free = new DriveInfo(Path.GetDirectoryName(path)!).AvailableFreeSpace;
+        if (length is long size && size - have > free - SpareSpace)
+            throw new InvalidOperationException($"no space for the download: it takes {Quantities.Bytes(size - have)}, {Quantities.Bytes(free)} are free");
 
         await using Stream body = await response.Content.ReadAsStreamAsync(cancellation);
         await using FileStream file = new FileStream(path, resumed ? FileMode.Append : FileMode.Create, FileAccess.Write, FileShare.None, BufferSize, true);

@@ -97,9 +97,7 @@ public sealed class LuxPlayerInstaller : ILuxComponent
         {
             ChecksumList checksums = ChecksumList.Parse(await this._http.GetStringAsync(release.PlayerChecksums, cancellation));
             string archive = Path.Combine(work, this._options.LuxPlayerAsset);
-            await using (Stream download = await this._http.GetStreamAsync(release.PlayerArchive, cancellation))
-            await using (FileStream file = File.Create(archive))
-                await download.CopyToAsync(file, cancellation);
+            await new FileDownload(this._http).DownloadAsync(release.PlayerArchive, archive, _ => { }, cancellation);
             await using (FileStream file = File.OpenRead(archive))
                 await checksums.VerifyAsync(this._options.LuxPlayerAsset, file, cancellation);
 

@@ -124,7 +124,7 @@ public sealed class SystemUpdate
 
         this.Report(SystemUpdateStep.Downloading, 0);
         ChecksumList checksums = ChecksumList.Parse(await this._http.GetStringAsync(release.Checksums, cancellation));
-        await new BundleDownload(this._http).DownloadAsync(release.Bundle, bundle, percent => this.Report(SystemUpdateStep.Downloading, percent), cancellation);
+        await new FileDownload(this._http).DownloadAsync(release.Bundle, bundle, percent => this.Report(SystemUpdateStep.Downloading, percent), cancellation);
 
         this.Report(SystemUpdateStep.Verifying, null);
         try

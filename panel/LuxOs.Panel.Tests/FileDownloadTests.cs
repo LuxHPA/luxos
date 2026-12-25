@@ -2,14 +2,14 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using LuxOs.Panel.Player;
-using LuxOs.Panel.SystemImage;
+using LuxOs.Panel.Releases;
 
 namespace LuxOs.Panel.Tests;
 
 /// <summary>
 /// The bundle of Lux OS resumes from the part on disk and goes to RAUC only when it matches its checksum
 /// </summary>
-public sealed class BundleDownloadTests : IDisposable
+public sealed class FileDownloadTests : IDisposable
 {
     #region Fields
 
@@ -40,7 +40,7 @@ public sealed class BundleDownloadTests : IDisposable
         await File.WriteAllBytesAsync(path, this._bundle[..120_000]);
         Server server = new Server(this._bundle, true);
 
-        await new BundleDownload(new HttpClient(server)).DownloadAsync(new Uri("https://example.test/luxos-1.2.0.raucb"), path, _ => { }, CancellationToken.None);
+        await new FileDownload(new HttpClient(server)).DownloadAsync(new Uri("https://example.test/luxos-1.2.0.raucb"), path, _ => { }, CancellationToken.None);
 
         Assert.Equal(120_000, server.FirstByte);
         await this.VerifyAsync(path);
@@ -52,7 +52,7 @@ public sealed class BundleDownloadTests : IDisposable
         string path = Path.Combine(this._folder, "luxos-1.2.0.raucb");
         await File.WriteAllBytesAsync(path, this._bundle[..120_000]);
 
-        await new BundleDownload(new HttpClient(new Server(this._bundle, false))).DownloadAsync(new Uri("https://example.test/luxos-1.2.0.raucb"), path, _ => { }, CancellationToken.None);
+        await new FileDownload(new HttpClient(new Server(this._bundle, false))).DownloadAsync(new Uri("https://example.test/luxos-1.2.0.raucb"), path, _ => { }, CancellationToken.None);
 
         await this.VerifyAsync(path);
     }
@@ -63,9 +63,20 @@ public sealed class BundleDownloadTests : IDisposable
         string path = Path.Combine(this._folder, "luxos-1.2.0.raucb");
         await File.WriteAllBytesAsync(path, this._bundle);
 
-        await new BundleDownload(new HttpClient(new Server(this._bundle, true))).DownloadAsync(new Uri("https://example.test/luxos-1.2.0.raucb"), path, _ => { }, CancellationToken.None);
+        await new FileDownload(new HttpClient(new Server(this._bundle, true))).DownloadAsync(new Uri("https://example.test/luxos-1.2.0.raucb"), path, _ => { }, CancellationToken.None);
 
         await this.VerifyAsync(path);
+    }
+
+    [Fact]
+    public async Task FileThatDoesNotFitIsNotDownloaded()
+    {
+        string path = Path.Combine(this._folder, "luxos-1.2.0.raucb");
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => new FileDownload(new HttpClient(new Server(this._bundle, false) { Declared = 1L << 60 }))
+            .DownloadAsync(new Uri("https://example.test/luxos-1.2.0.raucb"), path, _ => { }, CancellationToken.None));
+
+        Assert.False(File.Exists(path));
     }
 
     #endregion
@@ -101,6 +112,11 @@ public sealed class BundleDownloadTests : IDisposable
         /// </summary>
         public long FirstByte { get; private set; }
 
+        /// <summary>
+        /// The size it declares, the one of the bundle unless set
+        /// </summary>
+        public long? Declared { get; init; }
+
         /// <inheritdoc />
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -113,6 +129,7 @@ public sealed class BundleDownloadTests : IDisposable
             {
                 Content = new ByteArrayContent(content, (int)from, content.Length - (int)from),
             };
+            response.Content.Headers.ContentLength = this.Declared ?? content.Length - from;
             if (from > 0)
                 response.Content.Headers.ContentRange = new ContentRangeHeaderValue(from, content.Length - 1, content.Length);
             return Task.FromResult(response);

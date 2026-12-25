@@ -1,6 +1,7 @@
 using System.Text.Json;
 using LuxOs.Panel.Configuration;
 using LuxOs.Panel.HostSystem;
+using LuxOs.Panel.Releases;
 using Microsoft.Extensions.Options;
 
 namespace LuxOs.Panel.SystemImage;
@@ -20,11 +21,6 @@ public sealed class BundleUpload : BackgroundService
     /// The largest bundle accepted
     /// </summary>
     public const long MaxSize = 4L << 30;
-
-    /// <summary>
-    /// The space of the data partition a bundle leaves free, so that it never fills the partition the services use
-    /// </summary>
-    public const long SpareSpace = 1L << 30;
 
     /// <summary>
     /// The file of the bundle while it arrives
@@ -253,7 +249,7 @@ public sealed class BundleUpload : BackgroundService
     internal static UploadRefusal? Refusal(long size, long free) =>
         size <= 0 ? new UploadRefusal(UploadRefusalReason.Unverified)
         : size > MaxSize ? new UploadRefusal(UploadRefusalReason.TooLarge)
-        : size > free - SpareSpace ? new UploadRefusal(UploadRefusalReason.NoSpace, null, free)
+        : size > free - FileDownload.SpareSpace ? new UploadRefusal(UploadRefusalReason.NoSpace, null, free)
         : null;
 
     /// <summary>
@@ -475,7 +471,7 @@ public enum UploadRefusalReason
     TooLarge,
 
     /// <summary>
-    /// The bundle does not fit in the free space of the data partition with <see cref="BundleUpload.SpareSpace"/> left over
+    /// The bundle does not fit in the free space of the data partition with <see cref="FileDownload.SpareSpace"/> left over
     /// </summary>
     NoSpace,
 
