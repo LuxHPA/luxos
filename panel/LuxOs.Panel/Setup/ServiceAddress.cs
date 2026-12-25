@@ -22,7 +22,7 @@ public sealed record ServiceAddress(ServiceId Service, string? Address)
 
     /// <summary>
     /// The services of an appliance with their addresses on a host: the panel first, on its port without a number, then each
-    /// service on its own port; Roon Server, LuxPlayer and Caddy have no web address
+    /// service on its own port; Roon Server and LuxPlayer have no web address
     /// </summary>
     /// <param name="services">The services, the panel aside</param>
     /// <param name="host">The name or address of the host, as <c>lux-living-room.local</c></param>

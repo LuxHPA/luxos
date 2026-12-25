@@ -116,8 +116,8 @@ public sealed class RemoteAccessService
     }
 
     /// <summary>
-    /// Turns the remote access on with some settings, or applies them again: the dynamic DNS, the certificate, then
-    /// the site of Caddy
+    /// Turns the remote access on with some settings, or applies them again: Caddy, installed when missing because the
+    /// certificate stops and restarts it, the dynamic DNS, the certificate, then the site of Caddy
     /// </summary>
     /// <param name="settings">The settings</param>
     /// <param name="cancellation">Cancels the work</param>
@@ -128,6 +128,9 @@ public sealed class RemoteAccessService
         DdnsProvider provider = DdnsProvider.Of(settings.DdnsProtocol) ?? throw new InvalidOperationException("no dynamic DNS provider");
         await this.SaveAsync(settings with { Enabled = false, Domain = domain });
 
+        await this._board.RefreshAsync(CancellationToken.None);
+        if (!this._board[ServiceId.Caddy].Installed)
+            await this._operations.InstallAsync(ServiceId.Caddy);
         await this._host.StartDdnsAsync(provider.Configuration(domain, settings.DdnsValues), cancellation);
         await this._host.CertifyAsync(new CertificateRequest(domain, settings.Challenge, settings.DnsHook, settings.DnsValues, this._caddy.CertificateFolder), cancellation);
         await this.ServeAsync(Caddyfile.WithSite(domain, this._options.LuxDspPort));
@@ -245,7 +248,7 @@ public sealed class RemoteAccessService
     }
 
     /// <summary>
-    /// Writes the Caddyfile and gives Caddy a container that reads it with the certificate, installing Caddy when missing
+    /// Writes the Caddyfile and gives Caddy, when it is installed, a container that reads it with the certificate
     /// </summary>
     /// <param name="caddyfile">The text of the Caddyfile</param>
     /// <returns>A task that completes when Caddy runs with it</returns>
@@ -256,8 +259,6 @@ public sealed class RemoteAccessService
         await this._board.RefreshAsync(CancellationToken.None);
         if (this._board[ServiceId.Caddy].Installed)
             await this._operations.ReconfigureAsync(ServiceId.Caddy);
-        else
-            await this._operations.InstallAsync(ServiceId.Caddy);
     }
 
     /// <summary>

@@ -320,7 +320,7 @@ public sealed class SetupWizard
                     await this._operations.ReconfigureAsync(ServiceId.LuxDsp);
             }));
         }
-        foreach (ServiceId service in answers.Services.Append(ServiceId.Caddy))
+        foreach (ServiceId service in answers.Services)
         {
             tasks.Add(new SetupTask("install", service.ToString(), async () =>
             {

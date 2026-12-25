@@ -211,7 +211,7 @@
     /// <summary>
     /// The services to install with their addresses, the panel first
     /// </summary>
-    private IReadOnlyList<ServiceAddress> Addresses => ServiceAddress.Of(this.Answers.Services.Append(ServiceId.Caddy), $"{this.Answers.HostName}.local", this.Catalog);
+    private IReadOnlyList<ServiceAddress> Addresses => ServiceAddress.Of(this.Answers.Services, $"{this.Answers.HostName}.local", this.Catalog);
 
     /// <summary>
     /// Where the music comes from, in a line: the sources of a restored configuration this host has, then the music

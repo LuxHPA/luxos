@@ -288,8 +288,7 @@ public sealed class SetupLogicTests
     }
 
     /// <summary>
-    /// The summary gives the panel on port 80, the web services on their ports, and Roon Server and Caddy without an
-    /// address
+    /// The summary gives the panel on port 80, the web services on their ports, and Roon Server without an address
     /// </summary>
     [Fact]
     public void ServiceAddresses()
@@ -298,13 +297,12 @@ public sealed class SetupLogicTests
         IOptions<PanelOptions> options = Options.Create(new PanelOptions { DataRoot = root });
         ServiceCatalog catalog = new ServiceCatalog(options, new ApplianceStore(options));
 
-        IReadOnlyList<ServiceAddress> roon = ServiceAddress.Of([ServiceId.LuxDsp, ServiceId.Roon, ServiceId.Caddy], "lux-studio.local", catalog);
-        IReadOnlyList<ServiceAddress> lms = ServiceAddress.Of([ServiceId.LuxDsp, ServiceId.Lms, ServiceId.Caddy], "lux-studio.local", catalog);
+        IReadOnlyList<ServiceAddress> roon = ServiceAddress.Of([ServiceId.LuxDsp, ServiceId.Roon], "lux-studio.local", catalog);
+        IReadOnlyList<ServiceAddress> lms = ServiceAddress.Of([ServiceId.LuxDsp, ServiceId.Lms], "lux-studio.local", catalog);
 
         Assert.Equal(new ServiceAddress(ServiceId.Panel, "http://lux-studio.local/"), roon[0]);
         Assert.Contains(new ServiceAddress(ServiceId.LuxDsp, "http://lux-studio.local:8790/"), roon);
         Assert.Contains(new ServiceAddress(ServiceId.Roon, null), roon);
-        Assert.Contains(new ServiceAddress(ServiceId.Caddy, null), roon);
         Assert.Contains(new ServiceAddress(ServiceId.Lms, "http://lux-studio.local:9000/"), lms);
     }
 

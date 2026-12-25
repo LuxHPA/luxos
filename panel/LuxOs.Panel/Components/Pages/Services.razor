@@ -73,7 +73,7 @@
         CatalogEntry entry = status.Entry;
         (SemanticVersion? available, string? error) = ServiceUpdates.Available(Check.Result, entry);
         SemanticVersion? update = ServiceUpdates.Update(Check.Result, status);
-        bool install = status.State == ServiceState.NotInstalled;
+        bool install = status.State == ServiceState.NotInstalled && entry.Removable;
         bool uninstall = status.Installed && entry.Removable;
         <section @key="id" class="card widget" aria-labelledby="@($"service-{id}")">
             <div class="card-header">
