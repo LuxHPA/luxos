@@ -226,7 +226,7 @@ public sealed class RemoteAccessService
     private async Task ServeAsync(string caddyfile)
     {
         this._caddy.Prepare();
-        await File.WriteAllTextAsync(this._caddy.CaddyfilePath, caddyfile);
+        DataFile.WriteText(this._caddy.CaddyfilePath, caddyfile);
         await this._board.RefreshAsync(CancellationToken.None);
         if (this._board[ServiceId.Caddy].Installed)
             await this._operations.ReconfigureAsync(ServiceId.Caddy);

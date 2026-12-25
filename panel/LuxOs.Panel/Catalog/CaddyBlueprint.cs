@@ -21,7 +21,7 @@ public sealed class CaddyBlueprint(PanelOptions options) : ContainerBlueprint(op
         Directory.CreateDirectory(Path.Combine(this.DataFolder, "state"));
         Directory.CreateDirectory(this.CertificateFolder);
         if (!File.Exists(this.CaddyfilePath))
-            File.WriteAllText(this.CaddyfilePath, Caddyfile.Empty());
+            DataFile.WriteText(this.CaddyfilePath, Caddyfile.Empty());
     }
 
     #endregion
