@@ -1,0 +1,22 @@
+@using LuxOs.Panel.Sound
+
+@* The sound output in use and the card whose EEPROM the board read *@
+<dl class="data-rows">
+    <KeyValue Key="@L["sound.inUse"]">@L.SoundOutput(State.Current)</KeyValue>
+    @if (State.Board.Eeprom is string eeprom)
+    {
+        <KeyValue Key="@L["sound.detected"]">@eeprom</KeyValue>
+    }
+</dl>
+
+@code {
+    #region Properties
+
+    /// <summary>
+    /// The sound card of the appliance
+    /// </summary>
+    [Parameter, EditorRequired]
+    public SoundCardState State { get; set; } = null!;
+
+    #endregion
+}

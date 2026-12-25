@@ -1,6 +1,7 @@
 using LuxHPA.Api;
 using LuxOs.Panel.Backup;
 using LuxOs.Panel.Catalog;
+using LuxOs.Panel.Sound;
 using LuxOs.Panel.Storage;
 
 namespace LuxOs.Panel.Setup;
@@ -146,6 +147,16 @@ public sealed class SetupAnswers
     /// The outcome of the Vulkan check of LuxDSP, for the card it checked
     /// </summary>
     public (string? Slot, VulkanReport Report)? GraphicsCheck { get; set; }
+
+    /// <summary>
+    /// The sound output chosen, <see langword="null"/> until it is
+    /// </summary>
+    public SoundChoice? SoundCard { get; set; }
+
+    /// <summary>
+    /// The sound output in use when the setup first read it, which the host restarts to leave
+    /// </summary>
+    public SoundChoice? SoundCardAtStart { get; set; }
 
     /// <summary>
     /// The network share as answered

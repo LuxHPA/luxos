@@ -62,11 +62,9 @@ public sealed class UpdateCheck
         this._system = system;
         this._lux = lux;
         this._registry = registry;
-        Dictionary<ServiceId, string> repositories = catalog.Entries
-            .Where(entry => entry.Update == UpdatePolicy.Image && entry.Container is not null)
-            .ToDictionary(entry => entry.Id, entry => entry.Container!.Repository);
-        repositories[ServiceId.Panel] = options.Value.PanelImage;
-        this._repositories = repositories;
+        this._repositories = catalog.Entries
+            .Where(entry => entry.Update == UpdatePolicy.Image)
+            .ToDictionary(entry => entry.Id, entry => entry.Container?.Repository ?? options.Value.PanelImage);
     }
 
     #endregion

@@ -1,0 +1,67 @@
+@using LuxOs.Panel.Storage
+@inject MusicLibrary Library
+
+@* The rows of the summary about the music: where it comes from and its share on the home network *@
+<KeyValue Key="@L["setup.steps.music"]">@MusicText</KeyValue>
+@if (ExportUser is string exportUser)
+{
+    <KeyValue Key="@L["setup.summary.export"]" Mono>\\@(Answers.HostName).local\@SambaConfig.ShareName · @exportUser</KeyValue>
+}
+
+@code {
+    #region Private methods
+
+    /// <summary>
+    /// The name of a source of music of a restored configuration
+    /// </summary>
+    /// <param name="location">The source</param>
+    /// <returns>The name</returns>
+    private string SourceName(MusicLocation location) => location.Kind switch
+    {
+        MusicLocationKind.SystemFolder => L["setup.music.systemDisk"],
+        MusicLocationKind.Share => location.Key,
+        _ => location.Label ?? location.Key,
+    };
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>
+    /// The answers
+    /// </summary>
+    private SetupAnswers Answers => this.Wizard.Answers;
+
+    /// <summary>
+    /// Where the music comes from, in a line: the sources of a restored configuration this host has, then the music
+    /// chosen for those it does not
+    /// </summary>
+    private string MusicText => this.Answers.Restored is null
+        ? this.ChosenMusicText
+        : string.Join(" · ", this.Answers.RestoredMusic.Select(this.SourceName).Concat(this.Answers.MusicMissing ? [this.ChosenMusicText] : []));
+
+    /// <summary>
+    /// The music chosen in the music step, in a line
+    /// </summary>
+    private string ChosenMusicText => this.Answers.MusicSource == MusicSource.Network
+        ? this.Answers.Share.Address
+        : this.Answers.KeepDisks
+            ? this.KeptSources == 1 ? L["setup.summary.keptVolume"] : L["setup.summary.keptVolumes", this.KeptSources]
+            : this.Answers.ArchiveDisks.Count == 1
+                ? L["setup.summary.newArchiveOneDisk", this.Answers.ArchiveName, L["setup.music.modes." + this.Answers.ArchiveMode!.Key]]
+                : L["setup.summary.newArchive", this.Answers.ArchiveName, L["setup.music.modes." + this.Answers.ArchiveMode!.Key], this.Answers.ArchiveDisks.Count];
+
+    /// <summary>
+    /// How many sources the setup uses as they are
+    /// </summary>
+    private int KeptSources => this.Answers.Volumes.Count + this.Answers.Archives.Count + (this.Answers.SystemDiskMusic ? 1 : 0);
+
+    /// <summary>
+    /// The user of the music share the setup makes, or the one of a restored configuration it shares again
+    /// </summary>
+    private string? ExportUser => this.Answers.Restored is not null && !this.Answers.ExportMusic
+        ? this.Library.ShareUser
+        : this.Answers.MusicSource == MusicSource.Local && this.Answers.ExportMusic ? this.Answers.ExportUser : null;
+
+    #endregion
+}

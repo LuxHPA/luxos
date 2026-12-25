@@ -18,6 +18,11 @@ public sealed class PanelOptions
     #region Properties
 
     /// <summary>
+    /// Whether the appliance runs LuxPlayer alone, on a board, with the panel as a part of the system
+    /// </summary>
+    public bool PlayerOnly { get; set; }
+
+    /// <summary>
     /// The folder of the persistent data: one folder per service, the native player included
     /// </summary>
     public string DataRoot { get; set; } = "/var/lib/lux";

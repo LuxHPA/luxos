@@ -2,6 +2,7 @@
 @using LuxOs.Panel.Components.Backup
 @using LuxOs.Panel.Storage
 @inject BackupRestore Restore
+@inject FullSetup Setup
 @inject IDiskInventory DiskInventory
 
 @*
@@ -204,7 +205,7 @@ else
         this._error = null;
         try
         {
-            await this.Wizard.RestoreAsync(this._searched!, this._chosen!);
+            await this.Setup.RestoreAsync(this._searched!, this._chosen!);
         }
         catch (BackupTooNewException tooNew)
         {

@@ -1,27 +1,18 @@
 @page "/"
-@using LuxOs.Panel.Backup
-@using LuxOs.Panel.Components.Disks
+@using LuxOs.Panel.Configuration
 @using LuxOs.Panel.Releases
-@using LuxOs.Panel.RemoteAccess
-@using LuxOs.Panel.Storage
-@using LuxOs.Panel.Support
 @using LuxOs.Panel.SystemImage
 @implements IDisposable
 @inject StatsMonitor Monitor
 @inject ServiceBoard Board
 @inject UpdateCheck Check
 @inject SystemUpdate OsUpdate
-@inject StorageOverview Overview
-@inject MusicLibrary Library
-@inject MusicSpaces Spaces
-@inject BackupService Backups
-@inject RemoteAccessService Remote
-@inject ISupportAccess Support
+@inject ServiceCatalog Catalog
+@inject AppliancePages Pages
 
 @*
     The state of everything, to read only: the processors, the memory and the data of the system, read again every
-    second; the music with its sources and the protection of its archives, the disks with their health, the backups and
-    the remote access; the services with their use and their updates
+    second; the overview, on an appliance with music; the services with their use and their updates
 *@
 <PageHeader Title="@L["titles.status"]" DocumentTitle="@L["titles.status"]" />
 
@@ -53,98 +44,10 @@ else
     </div>
 }
 
-<section class="page-section" aria-labelledby="overview-title">
-    <h2 id="overview-title">@L["status.overview"]</h2>
-    <div class="card-grid">
-        @{
-            IReadOnlyList<ArchiveView> archives = _storage?.Archives.Where(view => Library.Locations.Any(location => location.Kind == MusicLocationKind.Archive && location.Key == view.Archive.Name)).ToList() ?? [];
-            ArchiveView? worst = archives.OrderBy(view => Severity(StorageTexts.ArchiveTone(view.Archive))).FirstOrDefault();
-        }
-        <section class="card widget" aria-labelledby="overview-music">
-            <div class="card-header">
-                <h2 id="overview-music" data-marquee><span class="marquee-text">@L["titles.music"]</span></h2>
-                @if (_storage is { Unopened.Count: > 0 })
-                {
-                    <Tag Tone="LuxTone.Error" Dot>@L["storage.states.lost"]</Tag>
-                }
-                else if (worst is not null)
-                {
-                    <Tag Tone="@StorageTexts.ArchiveTone(worst.Archive)" Dot>@L.ArchiveState(worst.Archive)</Tag>
-                }
-            </div>
-            @if (Library.Locations.Count == 0)
-            {
-                <EmptyState Title="@L["storage.noSources"]" />
-            }
-            else
-            {
-                <dl class="data-rows">
-                    @foreach (MusicLocation location in Library.Locations)
-                    {
-                        <KeyValue @key="location.Key" Key="@L.SourceTitle(location)">@SourceSpace(location)</KeyValue>
-                    }
-                    @foreach (ArchiveView view in archives)
-                    {
-                        <KeyValue @key="view.Archive.Guid" Key="@(archives.Count == 1 ? L["storage.lastCheck"] : $"{L["storage.lastCheck"]} · {view.Archive.Name}")">@L.CheckText(view)</KeyValue>
-                    }
-                </dl>
-            }
-        </section>
-
-        <section class="card widget" aria-labelledby="overview-disks">
-            <div class="card-header">
-                <h2 id="overview-disks" data-marquee><span class="marquee-text">@L["storage.disks"]</span></h2>
-                @if (_storage is StorageSnapshot storage)
-                {
-                    int faults = storage.Missing.Count + storage.Disks.Count(view => StorageTexts.DiskTone(storage, view) == LuxTone.Error);
-                    <Tag Tone="@(faults > 0 ? LuxTone.Error : LuxTone.Good)" Dot>@(faults > 0 ? L["status.disksFaulty", faults] : L["status.disksGood"])</Tag>
-                }
-            </div>
-            @if (_storage is not StorageSnapshot snapshot)
-            {
-                <LoadingThread />
-            }
-            else
-            {
-                <dl class="data-rows">
-                    @foreach (DiskView view in snapshot.Disks)
-                    {
-                        <KeyValue @key="view.Disk.StablePath" Key="@view.Disk.Model" OnClick="@(() => _diskDialog!.ShowAsync(view))"><Node Tone="@StorageTexts.DiskTone(snapshot, view)" />@L.DiskFigures(view.Health)</KeyValue>
-                    }
-                    @foreach (MemberView view in snapshot.Missing)
-                    {
-                        <KeyValue @key="view.Member.Guid" Key="@StorageTexts.MemberName(view)"><Node Tone="LuxTone.Error" />@L.MemberState(view.Member)</KeyValue>
-                    }
-                </dl>
-            }
-        </section>
-
-        <section class="card widget" aria-labelledby="overview-backup">
-            <div class="card-header">
-                <h2 id="overview-backup" data-marquee><span class="marquee-text">@L["titles.backup"]</span></h2>
-                <Tag Tone="@BackupTexts.OutcomeTone(Backups)" Dot>@L.Outcome(Backups)</Tag>
-            </div>
-            <dl class="data-rows">
-                <KeyValue Key="@L["backup.lastRun"]">@(Backups.Settings.LastRun is DateTimeOffset last ? Quantities.Time(last) : "—")</KeyValue>
-                <KeyValue Key="@L["backup.nextRun"]">@(Backups.Settings.Destination is null ? "—" : Quantities.Time(Backups.NextRun))</KeyValue>
-                <KeyValue Key="@L["backup.destination"]">@(Backups.Settings.Destination?.ToString() ?? "—")</KeyValue>
-                <KeyValue Key="@L["backup.kept"]">@(Backups.Settings.Destination is null ? "—" : Backups.Settings.Keep.ToString(System.Globalization.CultureInfo.CurrentCulture))</KeyValue>
-            </dl>
-        </section>
-
-        <section class="card widget" aria-labelledby="overview-remote">
-            <div class="card-header">
-                <h2 id="overview-remote" data-marquee><span class="marquee-text">@L["titles.remote"]</span></h2>
-                <Tag Tone="@(Remote.Settings.Enabled ? LuxTone.Good : LuxTone.Neutral)" Dot>@L[Remote.Settings.Enabled ? "remote.on" : "remote.off"]</Tag>
-            </div>
-            <dl class="data-rows">
-                <KeyValue Key="@L["services.address"]">@(Remote.Settings.Enabled && Remote.Settings.Domain is string domain ? $"https://{domain}" : "—")</KeyValue>
-                <KeyValue Key="@L["remote.certificate"]">@(_remote?.CertificateExpiry is DateTimeOffset expiry ? L["remote.expires", Quantities.Time(expiry)] : "—")</KeyValue>
-                <KeyValue Key="SSH">@(_ssh is SupportAccessState ssh ? L["ssh.states." + Camel(ssh.ToString())] : "—")</KeyValue>
-            </dl>
-        </section>
-    </div>
-</section>
+@if (Pages.Has(AppliancePages.Music))
+{
+    <StatusOverview />
+}
 
 <section class="page-section" aria-labelledby="services-title">
     <h2 id="services-title">@L["titles.services"]</h2>
@@ -170,7 +73,7 @@ else
                     <td class="numeric" data-label="@L["status.memory"]">—</td>
                     <td data-label="@L["status.update"]"><span data-marquee><span class="marquee-text">@UpdateText(systemUpdate)</span></span></td>
                 </tr>
-                @foreach (ServiceId id in ServiceCatalog.Shown)
+                @foreach (ServiceId id in Catalog.Shown)
                 {
                     ServiceStatus status = Board[id];
                     if (!status.Installed)
@@ -189,45 +92,13 @@ else
     </div>
 </section>
 
-<DiskDialog @ref="_diskDialog" />
-
 @code {
     #region Fields
-
-    /// <summary>
-    /// How often the page takes the storage and the spaces of the music again
-    /// </summary>
-    private readonly PeriodicTimer _storageTimer = new PeriodicTimer(TimeSpan.FromSeconds(10));
 
     /// <summary>
     /// The watch of the statistics while the page is open
     /// </summary>
     private IDisposable? _watch;
-
-    /// <summary>
-    /// The storage, or <see langword="null"/> while it is read or when it could not be
-    /// </summary>
-    private StorageSnapshot? _storage;
-
-    /// <summary>
-    /// The dialog of a disk
-    /// </summary>
-    private DiskDialog? _diskDialog;
-
-    /// <summary>
-    /// The space of the sources of the music, by their folder
-    /// </summary>
-    private IReadOnlyDictionary<string, Space> _spaces = new Dictionary<string, Space>();
-
-    /// <summary>
-    /// The state of the remote access, or <see langword="null"/> while it is read
-    /// </summary>
-    private RemoteAccessStatus? _remote;
-
-    /// <summary>
-    /// The state of the SSH access, or <see langword="null"/> while it is read
-    /// </summary>
-    private SupportAccessState? _ssh;
 
     #endregion
 
@@ -238,9 +109,8 @@ else
     {
         this.Monitor.Updated -= this.Refresh;
         this.Check.Changed -= this.Refresh;
-        this.Backups.Changed -= this.Refresh;
+        this.OsUpdate.Changed -= this.Refresh;
         this._watch?.Dispose();
-        this._storageTimer.Dispose();
     }
 
     #endregion
@@ -252,14 +122,12 @@ else
     {
         this.Monitor.Updated += this.Refresh;
         this.Check.Changed += this.Refresh;
-        this.Backups.Changed += this.Refresh;
+        this.OsUpdate.Changed += this.Refresh;
         this._watch = this.Monitor.Watch();
         if (this.Check.Result is null && !this.Check.Checking)
             _ = this.Check.CheckAsync(CancellationToken.None);
-        _ = this.FollowStorageAsync();
-        _ = this.ReadAsync(async () => this._remote = await this.Remote.StatusAsync(CancellationToken.None));
-        _ = this.ReadAsync(async () => this._ssh = await this.Support.StateAsync(CancellationToken.None));
-        _ = this.ReadAsync(() => this.OsUpdate.Step is null ? this.OsUpdate.RefreshAsync(CancellationToken.None) : Task.CompletedTask);
+        if (this.OsUpdate.Step is null)
+            _ = this.OsUpdate.RefreshAsync(CancellationToken.None);
     }
 
     #endregion
@@ -267,81 +135,11 @@ else
     #region Private methods
 
     /// <summary>
-    /// Reads a part of the state, then draws the page again; a part that cannot be read stays without values
-    /// </summary>
-    /// <param name="read">The reading</param>
-    /// <returns>A task that completes when the page is drawn again</returns>
-    private async Task ReadAsync(Func<Task> read)
-    {
-        try
-        {
-            await read();
-        }
-        catch (Exception)
-        {
-            // The page of the part tells why it could not be read
-        }
-        await this.InvokeAsync(this.StateHasChanged);
-    }
-
-    /// <summary>
-    /// Reads the archives, the disks and the spaces of the music, now and again until the page closes
-    /// </summary>
-    /// <returns>A task that completes when the page closes</returns>
-    private async Task FollowStorageAsync()
-    {
-        do
-        {
-            await Task.WhenAll(
-                this.ReadAsync(async () => this._storage = await this.Overview.ReadAsync(false, CancellationToken.None)),
-                this.ReadAsync(async () => this._spaces = await this.Spaces.ReadAsync(this.Library.Locations)));
-        }
-        while (await this._storageTimer.WaitForNextTickAsync());
-    }
-
-    /// <summary>
-    /// The space of a source of the music: for an archive its mode and its space, for the others the space of the disk
-    /// or of the share
-    /// </summary>
-    /// <param name="location">The source</param>
-    /// <returns>The text</returns>
-    private string SourceSpace(MusicLocation location)
-    {
-        if (location.Kind == MusicLocationKind.Archive)
-        {
-            if (this._storage?.Archives.FirstOrDefault(view => view.Archive.Name == location.Key) is not ArchiveView view)
-                return this._storage?.Unopened.Contains(location.Key) == true ? L["storage.states.lost"] : "—";
-            string space = view is { UsedBytes: long used, AvailableBytes: long available } ? L.SpaceOf(used, used + available) : "—";
-            return $"{L.ModeName(view.Archive)} · {space}";
-        }
-        return this._spaces.GetValueOrDefault(location.Where) is Space found ? L.SpaceOf(found.UsedBytes, found.TotalBytes) : "—";
-    }
-
-    /// <summary>
     /// The update a service can take
     /// </summary>
     /// <param name="version">The version, none when it is up to date</param>
     /// <returns>The text</returns>
     private string UpdateText(SemanticVersion? version) => version is SemanticVersion available ? L["status.updateAvailable", available.ToString()] : "—";
-
-    /// <summary>
-    /// How bad a tone is, the worst first
-    /// </summary>
-    /// <param name="tone">The tone</param>
-    /// <returns>The rank</returns>
-    private static int Severity(LuxTone tone) => tone switch
-    {
-        LuxTone.Error => 0,
-        LuxTone.Accent => 1,
-        _ => 2,
-    };
-
-    /// <summary>
-    /// A name of an enumeration as the key of a text
-    /// </summary>
-    /// <param name="name">The name</param>
-    /// <returns>The key</returns>
-    private static string Camel(string name) => char.ToLowerInvariant(name[0]) + name[1..];
 
     /// <summary>
     /// Draws the page again after a reading

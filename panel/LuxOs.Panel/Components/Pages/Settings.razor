@@ -1,14 +1,23 @@
 @page "/settings"
 @page "/settings/{Tab}"
 @using LuxOs.Panel.Components.Settings
+@using LuxOs.Panel.Configuration
+@inject AppliancePages Pages
 @inject NavigationManager Navigation
 
-@* The settings, one tab each: the network, the remote access, the alerts, the SSH access, the time zone and the temperature of the processor *@
+@* The settings, one tab each: the network, the sound card or the remote access, the alerts, the SSH access, the time zone and the temperature of the processor *@
 <PageHeader Title="@L["titles.settings"]" DocumentTitle="@L["titles.settings"]" />
 
 <LuxTabs Class="content-tabs" AriaLabel="@L["titles.settings"]" ActiveId="@Active" ActiveIdChanged="Choose">
     <LuxTab Id="@NetworkTab" Header="@L["titles.network"]" />
-    <LuxTab Id="@RemoteTab" Header="@L["titles.remote"]" />
+    @if (Pages.Has(AppliancePages.SoundCard))
+    {
+        <LuxTab Id="@SoundCardTab" Header="@L["titles.soundCard"]" />
+    }
+    @if (Pages.Has(AppliancePages.RemoteAccess))
+    {
+        <LuxTab Id="@RemoteTab" Header="@L["titles.remote"]" />
+    }
     <LuxTab Id="@AlertsTab" Header="@L["titles.alerts"]" />
     <LuxTab Id="@SshTab" Header="@L["titles.ssh"]" />
     <LuxTab Id="@TimeZoneTab" Header="@L["status.timeZone"]" />
@@ -29,6 +38,9 @@
     case TemperatureTab:
         <TemperatureSetting />
         break;
+    case SoundCardTab:
+        <SoundCardSetting />
+        break;
     case RemoteTab:
         <RemoteAccessSetting />
         break;
@@ -44,6 +56,11 @@
     /// The tab of the network
     /// </summary>
     public const string NetworkTab = "network";
+
+    /// <summary>
+    /// The tab of the sound card
+    /// </summary>
+    public const string SoundCardTab = "sound-card";
 
     /// <summary>
     /// The tab of the remote access
@@ -96,7 +113,7 @@
     /// <summary>
     /// The tab shown: the one of the address, the network otherwise
     /// </summary>
-    private string Active => this.Tab is RemoteTab or AlertsTab or SshTab or TimeZoneTab or TemperatureTab ? this.Tab : NetworkTab;
+    private string Active => this.Tab is SoundCardTab or RemoteTab or AlertsTab or SshTab or TimeZoneTab or TemperatureTab ? this.Tab : NetworkTab;
 
     #endregion
 }

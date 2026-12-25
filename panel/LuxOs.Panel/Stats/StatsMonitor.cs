@@ -23,9 +23,9 @@ public sealed class StatsMonitor
     private readonly IHostMetrics _host;
 
     /// <summary>
-    /// The Docker Engine of the host
+    /// The Docker Engine of the host, on an appliance with services in containers
     /// </summary>
-    private readonly DockerHost _docker;
+    private readonly DockerHost? _docker;
 
     /// <summary>
     /// The state of the services
@@ -75,12 +75,12 @@ public sealed class StatsMonitor
     /// Creates the monitor
     /// </summary>
     /// <param name="host">The readings of the host</param>
-    /// <param name="docker">The Docker Engine of the host</param>
     /// <param name="board">The state of the services</param>
     /// <param name="units">The service manager of the host</param>
     /// <param name="options">The settings of the panel</param>
     /// <param name="logger">The log of the panel</param>
-    public StatsMonitor(IHostMetrics host, DockerHost docker, ServiceBoard board, IUnitManager units, IOptions<PanelOptions> options, ILogger<StatsMonitor> logger)
+    /// <param name="docker">The Docker Engine of the host, on an appliance with services in containers</param>
+    public StatsMonitor(IHostMetrics host, ServiceBoard board, IUnitManager units, IOptions<PanelOptions> options, ILogger<StatsMonitor> logger, DockerHost? docker = null)
     {
         this._host = host;
         this._docker = docker;
@@ -166,9 +166,9 @@ public sealed class StatsMonitor
                 if (await this._units.UsageAsync(this._options.LuxPlayerUnit) is UnitUsage unit)
                     usages[id] = new ServiceUsage(this.Share(id, unit.CpuTime, Stopwatch.GetElapsedTime(0), Environment.ProcessorCount), unit.MemoryBytes);
             }
-            else if (status.ContainerId is string container)
+            else if (status.ContainerId is string container && this._docker is DockerHost docker)
             {
-                ContainerStatsResponse stats = await this._docker.StatsAsync(container, CancellationToken.None);
+                ContainerStatsResponse stats = await docker.StatsAsync(container, CancellationToken.None);
                 // A container that is starting or stopping has no counters yet; Docker counts the processors of the host
                 // in nanoseconds, all of them together
                 if (stats.CPUStats is { CPUUsage: { } cpu, SystemUsage: ulong system } && stats.MemoryStats is { Usage: ulong memory } memoryStats)

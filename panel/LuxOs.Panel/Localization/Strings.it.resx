@@ -1326,4 +1326,34 @@
   <data name="network.turnOffFailed" xml:space="preserve">
     <value>Wi-Fi non spento</value>
   </data>
+  <data name="titles.soundCard" xml:space="preserve">
+    <value>Scheda audio</value>
+  </data>
+  <data name="setup.steps.soundCard" xml:space="preserve">
+    <value>Scheda audio</value>
+  </data>
+  <data name="setup.tasks.soundCard" xml:space="preserve">
+    <value>Scheda audio · {0}</value>
+  </data>
+  <data name="setup.tasks.restart" xml:space="preserve">
+    <value>Riavvio</value>
+  </data>
+  <data name="sound.none" xml:space="preserve">
+    <value>Nessuna (USB o jack cuffie)</value>
+  </data>
+  <data name="sound.model" xml:space="preserve">
+    <value>Modello</value>
+  </data>
+  <data name="sound.inUse" xml:space="preserve">
+    <value>In uso</value>
+  </data>
+  <data name="sound.detected" xml:space="preserve">
+    <value>Rilevata</value>
+  </data>
+  <data name="sound.readFailed" xml:space="preserve">
+    <value>Scheda audio non letta</value>
+  </data>
+  <data name="sound.failed" xml:space="preserve">
+    <value>Scheda audio non cambiata</value>
+  </data>
 </root>

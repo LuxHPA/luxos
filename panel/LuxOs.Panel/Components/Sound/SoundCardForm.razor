@@ -1,0 +1,109 @@
+@using LuxOs.Panel.Sound
+
+@* The choice of the sound output: none, HDMI or a maker of cards, then the card of the maker, first those the EEPROM can belong to *@
+<div class="form-grid">
+    <LuxSelect TOption="string"
+               TValue="string"
+               Label="@L["titles.soundCard"]"
+               Items="@([None, Hdmi, .. State.Cards.Select(card => card.Vendor).Distinct().Order(StringComparer.OrdinalIgnoreCase)])"
+               OptionText="@(source => source == None ? L["sound.none"] : source == Hdmi ? SoundTexts.Hdmi : source)"
+               Placeholder="@(Value is null ? null : L.SoundOutput(Value))"
+               Value="@_source"
+               ValueChanged="ChooseSourceAsync" />
+    @if (VendorCards is { Count: > 0 } cards)
+    {
+        <LuxSelect TOption="SoundCard"
+                   TValue="SoundCard"
+                   Label="@L["sound.model"]"
+                   Items="cards"
+                   OptionText="@(card => card.Name)"
+                   Value="@Value?.Card"
+                   ValueChanged="@(card => ValueChanged.InvokeAsync(SoundChoice.Of(card!)))" />
+    }
+</div>
+
+@code {
+    #region Constants
+
+    /// <summary>
+    /// The option of no card
+    /// </summary>
+    private const string None = "";
+
+    /// <summary>
+    /// The option of HDMI
+    /// </summary>
+    private const string Hdmi = "hdmi";
+
+    #endregion
+
+    #region Fields
+
+    /// <summary>
+    /// The option chosen: none, HDMI or a maker; <see langword="null"/> for lines typed by hand
+    /// </summary>
+    private string? _source;
+
+    #endregion
+
+    #region Protected methods
+
+    /// <inheritdoc />
+    protected override void OnInitialized()
+    {
+        this._source = this.Value is not SoundChoice choice ? this.State.Detected.FirstOrDefault()?.Vendor
+            : choice == SoundChoice.None ? None
+            : choice == SoundChoice.Hdmi ? Hdmi
+            : choice.Card?.Vendor;
+    }
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// Takes no card, HDMI or a maker, whose card is still to choose when it has more than one
+    /// </summary>
+    /// <param name="source">The option</param>
+    /// <returns>A task that completes when the choice is given</returns>
+    private Task ChooseSourceAsync(string? source)
+    {
+        this._source = source;
+        return this.ValueChanged.InvokeAsync(source switch
+        {
+            None => SoundChoice.None,
+            Hdmi => SoundChoice.Hdmi,
+            _ => this.VendorCards is [SoundCard only] ? SoundChoice.Of(only) : null,
+        });
+    }
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>
+    /// The cards of the maker chosen
+    /// </summary>
+    private IReadOnlyList<SoundCard> VendorCards =>
+        this.State.Cards.Where(card => card.Vendor == this._source).OrderByDescending(card => this.State.Detected.Contains(card)).ToList();
+
+    /// <summary>
+    /// The sound card of the appliance
+    /// </summary>
+    [Parameter, EditorRequired]
+    public SoundCardState State { get; set; } = null!;
+
+    /// <summary>
+    /// The output chosen, or <see langword="null"/> while the card is to choose
+    /// </summary>
+    [Parameter]
+    public SoundChoice? Value { get; set; }
+
+    /// <summary>
+    /// Raised with the output chosen
+    /// </summary>
+    [Parameter]
+    public EventCallback<SoundChoice?> ValueChanged { get; set; }
+
+    #endregion
+}

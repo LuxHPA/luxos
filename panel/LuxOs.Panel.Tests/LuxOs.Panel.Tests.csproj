@@ -13,6 +13,7 @@
   <!-- They use the stand-ins of the host, which only the Debug build of the panel has -->
   <ItemGroup Condition="'$(Configuration)' != 'Debug'">
     <Compile Remove="BackupServiceTests.cs" />
+    <Compile Remove="PlayerSetupTests.cs" />
   </ItemGroup>
 
   <ItemGroup>

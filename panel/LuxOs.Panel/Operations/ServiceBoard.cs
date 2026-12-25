@@ -22,9 +22,9 @@ public sealed class ServiceBoard
     private readonly ServiceCatalog _catalog;
 
     /// <summary>
-    /// The Docker Engine of the host
+    /// The Docker Engine of the host, on an appliance with services in containers
     /// </summary>
-    private readonly DockerHost _docker;
+    private readonly DockerHost? _docker;
 
     /// <summary>
     /// LuxPlayer
@@ -54,11 +54,11 @@ public sealed class ServiceBoard
     /// Creates the board
     /// </summary>
     /// <param name="catalog">The catalog</param>
-    /// <param name="docker">The Docker Engine of the host</param>
     /// <param name="player">LuxPlayer</param>
     /// <param name="units">The service manager of the host</param>
     /// <param name="options">The settings of the panel</param>
-    public ServiceBoard(ServiceCatalog catalog, DockerHost docker, LuxPlayerInstaller player, IUnitManager units, IOptions<PanelOptions> options)
+    /// <param name="docker">The Docker Engine of the host, on an appliance with services in containers</param>
+    public ServiceBoard(ServiceCatalog catalog, LuxPlayerInstaller player, IUnitManager units, IOptions<PanelOptions> options, DockerHost? docker = null)
     {
         this._catalog = catalog;
         this._docker = docker;
@@ -93,8 +93,11 @@ public sealed class ServiceBoard
             string? panelContainer = null;
             try
             {
-                containers = await this._docker.ServiceContainersAsync(cancellation);
-                panelContainer = (await this._docker.InspectAsync(this._options.PanelContainer, cancellation))?.ID;
+                if (this._docker is DockerHost docker)
+                {
+                    containers = await docker.ServiceContainersAsync(cancellation);
+                    panelContainer = (await docker.InspectAsync(this._options.PanelContainer, cancellation))?.ID;
+                }
                 this.DockerProblem = null;
             }
             catch (Exception error) when (error is HttpRequestException or IOException or TimeoutException or DockerApiException)

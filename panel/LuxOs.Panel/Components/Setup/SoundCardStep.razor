@@ -1,0 +1,56 @@
+@using LuxOs.Panel.Components.Sound
+@using LuxOs.Panel.Sound
+@inject SoundCards Cards
+
+@* The sound card of the board, the one detected from its EEPROM already chosen; it takes effect at the end of the setup *@
+<div class="card-header"><h2 data-marquee><span class="marquee-text">@L["setup.steps.soundCard"]</span></h2></div>
+@if (_state is SoundCardState state)
+{
+    <SoundCardData State="state" />
+    <SoundCardForm State="state" @bind-Value="Wizard.Answers.SoundCard" />
+}
+else if (_error is string error)
+{
+    <p class="field-error" role="alert" data-marquee><span class="marquee-text">@L["sound.readFailed"] · @error</span></p>
+}
+else
+{
+    <LoadingThread />
+}
+<StepActions CanAdvance="@(Wizard.Answers.SoundCard is not null || _error is not null)" />
+
+@code {
+    #region Fields
+
+    /// <summary>
+    /// The sound card, or <see langword="null"/> while it is read
+    /// </summary>
+    private SoundCardState? _state;
+
+    /// <summary>
+    /// Why the sound card could not be read, which leaves it as it is
+    /// </summary>
+    private string? _error;
+
+    #endregion
+
+    #region Protected methods
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            SoundCardState state = await this.Cards.ReadAsync(CancellationToken.None);
+            this.Wizard.Answers.SoundCardAtStart ??= state.Current;
+            this.Wizard.Answers.SoundCard ??= state.Proposed;
+            this._state = state;
+        }
+        catch (Exception error)
+        {
+            this._error = error.Message;
+        }
+    }
+
+    #endregion
+}

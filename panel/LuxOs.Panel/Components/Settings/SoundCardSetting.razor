@@ -1,0 +1,112 @@
+@using LuxOs.Panel.Components.Sound
+@using LuxOs.Panel.Sound
+@inject SoundCards Cards
+@inject Toasts Toasts
+
+@* The sound card of the board, changed in a dialog; the change restarts the host, after a confirmation *@
+<div class="card-grid">
+    <section class="card widget" aria-labelledby="sound-card-title">
+        <div class="card-header">
+            <h2 id="sound-card-title" data-marquee><span class="marquee-text">@L["titles.soundCard"]</span></h2>
+        </div>
+        @if (_state is SoundCardState state)
+        {
+            <SoundCardData State="state" />
+        }
+        else if (_error is string error)
+        {
+            <p class="field-error" role="alert" data-marquee><span class="marquee-text">@L["sound.readFailed"] · @error</span></p>
+        }
+        else
+        {
+            <LoadingThread />
+        }
+        <div class="actions widget-actions">
+            <LuxButton Disabled="@(_state is null)" OnClick="AskChangeAsync">@L["common.manage"]</LuxButton>
+        </div>
+    </section>
+</div>
+
+<LuxDialog @ref="_dialog" Title="@L["titles.soundCard"]" Width="640">
+    <ChildContent>
+        <SoundCardForm State="_state!" @bind-Value="_choice" />
+    </ChildContent>
+    <Actions>
+        <LuxButton OnClick="@(() => _dialog!.HideAsync())">@L["common.cancel"]</LuxButton>
+        <LuxButton Appearance="LuxButtonAppearance.Primary" Disabled="@(_choice is null || _choice == _state?.Current)" OnClick="ApplyAsync">@L["storage.apply"]</LuxButton>
+    </Actions>
+</LuxDialog>
+<HostPowerDialog @ref="_powerDialog" CancelLabel="@L["common.cancel"]" />
+
+@code {
+    #region Fields
+
+    /// <summary>
+    /// The sound card, or <see langword="null"/> while it is read
+    /// </summary>
+    private SoundCardState? _state;
+
+    /// <summary>
+    /// Why the sound card could not be read
+    /// </summary>
+    private string? _error;
+
+    /// <summary>
+    /// The output chosen in the dialog, or <see langword="null"/> while the card is to choose
+    /// </summary>
+    private SoundChoice? _choice;
+
+    /// <summary>
+    /// The dialog that chooses the output
+    /// </summary>
+    private LuxDialog? _dialog;
+
+    /// <summary>
+    /// The confirmation of the restart
+    /// </summary>
+    private HostPowerDialog? _powerDialog;
+
+    #endregion
+
+    #region Protected methods
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            this._state = await this.Cards.ReadAsync(CancellationToken.None);
+        }
+        catch (Exception error)
+        {
+            this._error = error.Message;
+        }
+    }
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// Opens the dialog with the output in use chosen, or the card detected
+    /// </summary>
+    /// <returns>A task that completes when the dialog is open</returns>
+    private Task AskChangeAsync()
+    {
+        this._choice = this._state!.Proposed;
+        return this._dialog!.ShowAsync();
+    }
+
+    /// <summary>
+    /// Asks for the restart, which sets the output chosen first
+    /// </summary>
+    /// <returns>A task that completes when the confirmation is open</returns>
+    private async Task ApplyAsync()
+    {
+        SoundChoice choice = this._choice!;
+        await this._dialog!.HideAsync();
+        await this._powerDialog!.AskRestartAsync(() => this.Cards.SetAsync(choice, CancellationToken.None), L["sound.failed"]);
+    }
+
+    #endregion
+}

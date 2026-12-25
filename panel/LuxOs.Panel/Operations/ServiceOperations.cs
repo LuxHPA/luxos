@@ -26,9 +26,9 @@ public sealed class ServiceOperations
     private readonly ServiceBoard _board;
 
     /// <summary>
-    /// The containers of the services
+    /// The containers of the services, on an appliance that has them
     /// </summary>
-    private readonly ContainerServices _containers;
+    private readonly ContainerServices? _containers;
 
     /// <summary>
     /// LuxPlayer
@@ -51,9 +51,9 @@ public sealed class ServiceOperations
     private readonly ImageRegistry _registry;
 
     /// <summary>
-    /// The update of the panel by itself
+    /// The update of the panel by itself, on an appliance that runs it in a container
     /// </summary>
-    private readonly PanelUpdate _panel;
+    private readonly PanelUpdate? _panel;
 
     /// <summary>
     /// The alerts
@@ -61,9 +61,9 @@ public sealed class ServiceOperations
     private readonly AlertBoard _alerts;
 
     /// <summary>
-    /// The API of LuxDSP
+    /// The API of LuxDSP, on an appliance that can have it
     /// </summary>
-    private readonly LuxDspClient _luxDsp;
+    private readonly LuxDspClient? _luxDsp;
 
     /// <summary>
     /// The configuration of the appliance, which names its media server
@@ -89,29 +89,29 @@ public sealed class ServiceOperations
     /// </summary>
     /// <param name="catalog">The catalog</param>
     /// <param name="board">The state of the services</param>
-    /// <param name="containers">The containers of the services</param>
     /// <param name="player">LuxPlayer</param>
     /// <param name="lux">LuxDSP and LuxPlayer</param>
     /// <param name="releases">The releases of Lux</param>
     /// <param name="registry">The registries of the images</param>
-    /// <param name="panel">The update of the panel by itself</param>
     /// <param name="alerts">The alerts</param>
-    /// <param name="luxDsp">The API of LuxDSP</param>
     /// <param name="appliance">The configuration of the appliance</param>
     /// <param name="lifetime">The life of the panel</param>
+    /// <param name="containers">The containers of the services, on an appliance that has them</param>
+    /// <param name="panel">The update of the panel by itself, on an appliance that runs it in a container</param>
+    /// <param name="luxDsp">The API of LuxDSP, on an appliance that can have it</param>
     public ServiceOperations(
         ServiceCatalog catalog,
         ServiceBoard board,
-        ContainerServices containers,
         LuxPlayerInstaller player,
         LuxSuite lux,
         LuxReleases releases,
         ImageRegistry registry,
-        PanelUpdate panel,
         AlertBoard alerts,
-        LuxDspClient luxDsp,
         ApplianceStore appliance,
-        IHostApplicationLifetime lifetime)
+        IHostApplicationLifetime lifetime,
+        ContainerServices? containers = null,
+        PanelUpdate? panel = null,
+        LuxDspClient? luxDsp = null)
     {
         this._catalog = catalog;
         this._board = board;
@@ -155,7 +155,7 @@ public sealed class ServiceOperations
         {
             ContainerBlueprint blueprint = entry.Container!;
             SemanticVersion tag = await this.LatestTagAsync(blueprint.Repository, cancellation);
-            await this._containers.InstallAsync(id, blueprint, tag.ToString(), cancellation);
+            await this._containers!.InstallAsync(id, blueprint, tag.ToString(), cancellation);
         }
         if (entry.Removable)
             await this._appliance.UpdateAsync(settings => settings with { Services = [.. (settings.Services ?? []).Union([id])] });
@@ -164,9 +164,9 @@ public sealed class ServiceOperations
         {
             IEnumerable<CatalogEntry> installed = this._board.Statuses.Where(status => status.Installed && status.Entry.Id != id).Select(status => status.Entry);
             if (id == ServiceId.LuxDsp && installed.FirstOrDefault(other => other.MediaServer) is CatalogEntry server)
-                await this._luxDsp.UseLocalSourceAsync(server.Id, cancellation);
+                await this._luxDsp!.UseLocalSourceAsync(server.Id, cancellation);
             else if (entry.MediaServer && installed.Any(other => other.Id == ServiceId.LuxDsp))
-                await this._luxDsp.UseLocalSourceAsync(id, cancellation);
+                await this._luxDsp!.UseLocalSourceAsync(id, cancellation);
         }
     });
 
@@ -185,7 +185,7 @@ public sealed class ServiceOperations
         if (id == ServiceId.LuxPlayer)
             await this._player.UninstallAsync();
         else
-            await this._containers.UninstallAsync(entry.Container!, deleteData, cancellation);
+            await this._containers!.UninstallAsync(entry.Container!, deleteData, cancellation);
         await this._appliance.UpdateAsync(settings => settings with { Services = [.. (settings.Services ?? []).Except([id])] });
     });
 
@@ -223,9 +223,9 @@ public sealed class ServiceOperations
         try
         {
             if (id == ServiceId.Panel)
-                await this._panel.StartAsync(version, cancellation);
+                await this._panel!.StartAsync(version, cancellation);
             else
-                await this._containers.UpdateAsync(id, entry.Container!, version.ToString(), cancellation);
+                await this._containers!.UpdateAsync(id, entry.Container!, version.ToString(), cancellation);
             this._alerts.Record(AlertSeverity.Success, AlertCode.UpdateSucceeded, id.ToString(), version.ToString());
         }
         catch (Exception error)
@@ -242,7 +242,7 @@ public sealed class ServiceOperations
     /// <param name="id">The service, one in a container</param>
     /// <returns>A task that completes when the new container runs</returns>
     public Task ReconfigureAsync(ServiceId id) => this.RunAsync(id, OperationKind.Update, cancellation =>
-        this._containers.ReconfigureAsync(id, this._catalog[id].Container!, cancellation));
+        this._containers!.ReconfigureAsync(id, this._catalog[id].Container!, cancellation));
 
     /// <summary>
     /// Runs a work that stops or changes the services with no operation next to it, as a backup

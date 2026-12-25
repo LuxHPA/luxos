@@ -1,3 +1,6 @@
+using LuxOs.Panel.Configuration;
+using Microsoft.Extensions.Options;
+
 namespace LuxOs.Panel.Releases;
 
 /// <summary>
@@ -18,8 +21,8 @@ public interface ISystemReleases
 }
 
 /// <summary>
-/// The releases of Lux OS on GitHub: each one carries the RAUC bundle <c>luxos-&lt;version&gt;.raucb</c> with its digest
-/// in <c>SHA256SUMS</c>
+/// The releases of Lux OS on GitHub: each one carries the RAUC bundle <c>luxos-&lt;version&gt;.raucb</c> of the PC and
+/// <c>luxos-rpi-&lt;version&gt;.raucb</c> of the Raspberry Pi with their digests in <c>SHA256SUMS</c>
 /// </summary>
 public sealed class LuxOsReleases : ISystemReleases
 {
@@ -39,6 +42,11 @@ public sealed class LuxOsReleases : ISystemReleases
     /// </summary>
     private readonly GitHubReleases _github;
 
+    /// <summary>
+    /// The name of the bundles of this appliance, before their version
+    /// </summary>
+    private readonly string _bundle;
+
     #endregion
 
     #region Constructor
@@ -47,9 +55,11 @@ public sealed class LuxOsReleases : ISystemReleases
     /// Creates the reader
     /// </summary>
     /// <param name="github">The releases on GitHub</param>
-    public LuxOsReleases(GitHubReleases github)
+    /// <param name="options">The settings of the panel, with what the appliance runs</param>
+    public LuxOsReleases(GitHubReleases github, IOptions<PanelOptions> options)
     {
         this._github = github;
+        this._bundle = options.Value.PlayerOnly ? "luxos-rpi" : "luxos";
     }
 
     #endregion
@@ -60,18 +70,19 @@ public sealed class LuxOsReleases : ISystemReleases
     public async Task<SystemRelease?> LatestAsync(CancellationToken cancellation)
     {
         GitHubRelease? latest = (await this._github.ListAsync(Repository, cancellation)).MaxBy(release => release.Version);
-        return latest is null ? null : Describe(latest);
+        return latest is null ? null : Describe(latest, this._bundle);
     }
 
     /// <summary>
     /// The bundle of a release of Lux OS and its checksums
     /// </summary>
     /// <param name="release">The release</param>
+    /// <param name="name">The name of the bundle, before its version</param>
     /// <returns>The release of the system</returns>
     /// <exception cref="InvalidOperationException">The release lacks the bundle or the checksums</exception>
-    internal static SystemRelease Describe(GitHubRelease release)
+    internal static SystemRelease Describe(GitHubRelease release, string name)
     {
-        string bundle = $"luxos-{release.Version}.raucb";
+        string bundle = $"{name}-{release.Version}.raucb";
         if (!release.Assets.TryGetValue(bundle, out Uri? bundleUri) || !release.Assets.TryGetValue(LuxReleases.ChecksumsAsset, out Uri? checksums))
             throw new InvalidOperationException($"Lux OS {release.Version} has no {bundle} with {LuxReleases.ChecksumsAsset}");
 

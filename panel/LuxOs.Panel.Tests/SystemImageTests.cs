@@ -46,20 +46,22 @@ public sealed class SystemImageTests
         Assert.False(installed < new SemanticVersion(0, 9, 0));
     }
 
-    [Fact]
-    public void ReleaseHandsOverItsBundleAndChecksums()
+    [Theory]
+    [InlineData("luxos", "luxos-1.2.0.raucb")]
+    [InlineData("luxos-rpi", "luxos-rpi-1.2.0.raucb")]
+    public void ReleaseHandsOverItsBundleAndChecksums(string name, string bundle)
     {
-        SystemRelease release = LuxOsReleases.Describe(Release("1.2.0", "luxos.iso", "luxos-1.2.0.raucb", "SHA256SUMS"));
+        SystemRelease release = LuxOsReleases.Describe(Release("1.2.0", "luxos.iso", "luxos-1.2.0.raucb", "luxos-rpi-1.2.0.raucb", "SHA256SUMS"), name);
 
-        Assert.Equal("luxos-1.2.0.raucb", release.BundleName);
-        Assert.EndsWith("/luxos-1.2.0.raucb", release.Bundle.AbsoluteUri);
+        Assert.Equal(bundle, release.BundleName);
+        Assert.EndsWith($"/{bundle}", release.Bundle.AbsoluteUri);
         Assert.EndsWith("/SHA256SUMS", release.Checksums.AbsoluteUri);
     }
 
     [Fact]
     public void ReleaseWithoutBundleIsRejected()
     {
-        Assert.Throws<InvalidOperationException>(() => LuxOsReleases.Describe(Release("1.2.0", "luxos.iso", "SHA256SUMS")));
+        Assert.Throws<InvalidOperationException>(() => LuxOsReleases.Describe(Release("1.2.0", "luxos.iso", "SHA256SUMS"), "luxos"));
     }
 
     [Fact]

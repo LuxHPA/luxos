@@ -1,0 +1,70 @@
+@using LuxOs.Panel.Components.Disks
+@using LuxOs.Panel.Storage
+@inject IDiskInventory DiskInventory
+
+@* The confirmation of the erasure of the disks of the new archive *@
+<ConfirmDialog @ref="_dialog"
+               Title="@L["setup.summary.eraseTitle"]"
+               CancelLabel="@L["common.cancel"]"
+               ConfirmLabel="@L["setup.summary.erase"]"
+               Danger
+               Confirmed="Confirmed">
+    <ErasedDisks Disks="ArchiveDisks" />
+</ConfirmDialog>
+
+@code {
+    #region Fields
+
+    /// <summary>
+    /// The disks of the appliance, read for the archive they make
+    /// </summary>
+    private IReadOnlyList<Disk> _disks = [];
+
+    /// <summary>
+    /// The confirmation
+    /// </summary>
+    private ConfirmDialog? _dialog;
+
+    #endregion
+
+    #region Public methods
+
+    /// <summary>
+    /// Opens the confirmation
+    /// </summary>
+    /// <returns>A task that completes when the confirmation is open</returns>
+    public Task ShowAsync() => this._dialog!.ShowAsync();
+
+    /// <summary>
+    /// Closes the confirmation
+    /// </summary>
+    /// <returns>A task that completes when the confirmation is closed</returns>
+    public Task HideAsync() => this._dialog!.HideAsync();
+
+    #endregion
+
+    #region Protected methods
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        this._disks = await this.DiskInventory.DisksAsync(CancellationToken.None);
+    }
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>
+    /// The disks the new archive erases
+    /// </summary>
+    private IEnumerable<Disk> ArchiveDisks => this._disks.Where(disk => this.Wizard.Answers.ArchiveDisks.Contains(disk.Identity));
+
+    /// <summary>
+    /// Raised by the button that erases the disks
+    /// </summary>
+    [Parameter]
+    public EventCallback Confirmed { get; set; }
+
+    #endregion
+}

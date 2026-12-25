@@ -5,6 +5,7 @@ using LuxOs.Panel.Graphics;
 using LuxOs.Panel.HostSystem;
 using LuxOs.Panel.Network;
 using LuxOs.Panel.Releases;
+using LuxOs.Panel.Sound;
 using LuxOs.Panel.Storage;
 using LuxOs.Panel.Support;
 using LuxOs.Panel.SystemImage;
@@ -14,7 +15,8 @@ namespace LuxOs.Panel.Development;
 
 /// <summary>
 /// Stand-ins of the host for a development run on a system that is not the appliance: a sample host with three network
-/// interfaces, four disks, two graphics cards, Lux OS in two slots and no SSH access, whose changes take a moment and change nothing.
+/// interfaces, Lux OS in two slots and no SSH access, with four disks and two graphics cards, or a Raspberry Pi 4 with a sound
+/// card when it runs LuxPlayer alone; its changes take a moment and change nothing.
 /// A release build does not contain them
 /// </summary>
 public static class HostStandIns
@@ -25,16 +27,22 @@ public static class HostStandIns
     /// Registers the stand-ins in place of the host
     /// </summary>
     /// <param name="services">The services of the panel</param>
-    public static void Add(IServiceCollection services)
+    /// <param name="playerOnly">Whether the appliance runs LuxPlayer alone</param>
+    public static void Add(IServiceCollection services, bool playerOnly)
     {
         services.AddSingleton<INetworkSettings, SampleNetwork>();
         services.AddSingleton<IHostIdentity, SampleIdentity>();
-        services.AddSingleton<IDiskInventory, SampleDisks>();
-        services.AddSingleton<IMusicStorage, SampleStorage>();
-        services.AddSingleton<IGraphicsCards, SampleGraphics>();
         services.AddSingleton<ISystemImage, SampleSystemImage>();
         services.AddSingleton<ISystemReleases, SampleSystemReleases>();
         services.AddSingleton<ISupportAccess, UnavailableSupportAccess>();
+        if (playerOnly)
+        {
+            services.AddSingleton<ISoundCardHost, SampleSoundCard>();
+            return;
+        }
+        services.AddSingleton<IDiskInventory, SampleDisks>();
+        services.AddSingleton<IMusicStorage, SampleStorage>();
+        services.AddSingleton<IGraphicsCards, SampleGraphics>();
         StorageStandIns.Add(services);
     }
 
@@ -202,14 +210,44 @@ public static class HostStandIns
         public Task<int> RenderGroupAsync(GraphicsCard card, CancellationToken cancellation) => Task.FromResult(993);
     }
 
+    /// <summary>
+    /// A Raspberry Pi 4 with a HiFiBerry Digi2 Pro, whose EEPROM is read while no card is set
+    /// </summary>
+    private sealed class SampleSoundCard : ISoundCardHost
+    {
+        /// <summary>
+        /// The lines set
+        /// </summary>
+        private string _lines = string.Empty;
+
+        /// <inheritdoc />
+        public SoundBoard Board() =>
+            this._lines.Length == 0 ? new SoundBoard(BoardModel.Pi4, "HiFiBerry", "Digi2 Pro") : new SoundBoard(BoardModel.Pi4, null, null);
+
+        /// <inheritdoc />
+        public Task<string> LinesAsync(CancellationToken cancellation) => Task.FromResult(this._lines);
+
+        /// <inheritdoc />
+        public Task SetLinesAsync(string lines, CancellationToken cancellation)
+        {
+            this._lines = lines;
+            return Task.Delay(500, cancellation);
+        }
+    }
 
     /// <summary>
     /// Lux OS 0.3.0 from slot A, with slot B good; a file that starts as a squashfs, as a bundle does, is a bundle of
     /// Lux OS of the version written on the rest of its first line, or 0.4.0, any other is refused as RAUC refuses it; an installation reports the steps of RAUC over a few
     /// seconds, after which the next boot starts slot B
     /// </summary>
-    private sealed class SampleSystemImage : ISystemImage
+    /// <param name="options">The settings of the panel, with what the appliance runs</param>
+    private sealed class SampleSystemImage(IOptions<PanelOptions> options) : ISystemImage
     {
+        /// <summary>
+        /// The compatible string of the system and of its bundles
+        /// </summary>
+        private readonly string _compatible = options.Value.PlayerOnly ? "luxos-rpi-arm64" : "luxos-x86-64";
+
         /// <summary>
         /// The steps of an installation, as <c>rauc install</c> prints them
         /// </summary>
@@ -235,7 +273,7 @@ public static class HostStandIns
         /// <inheritdoc />
         public Task<SlotOverview> SlotsAsync(CancellationToken cancellation) => Task.FromResult(SlotOverview.Parse(
             $$$"""
-            {"compatible":"luxos-x86-64","variant":null,"system_version":null,"booted":"A","boot_primary":"{{{(this._installed ? "system.1" : "system.0")}}}","slots":[{"system.1":{"class":"system","device":"/dev/disk/by-partuuid/b","type":"raw","bootname":"B","state":"inactive","parent":null,"mountpoint":null,"boot_status":"good"}},{"system.0":{"class":"system","device":"/dev/disk/by-partuuid/a","type":"raw","bootname":"A","state":"booted","parent":null,"mountpoint":null,"boot_status":"good"}}]}
+            {"compatible":"{{{this._compatible}}}","variant":null,"system_version":null,"booted":"A","boot_primary":"{{{(this._installed ? "system.1" : "system.0")}}}","slots":[{"system.1":{"class":"system","device":"/dev/disk/by-partuuid/b","type":"raw","bootname":"B","state":"inactive","parent":null,"mountpoint":null,"boot_status":"good"}},{"system.0":{"class":"system","device":"/dev/disk/by-partuuid/a","type":"raw","bootname":"A","state":"booted","parent":null,"mountpoint":null,"boot_status":"good"}}]}
             """));
 
         /// <inheritdoc />
@@ -249,7 +287,7 @@ public static class HostStandIns
             if (!head.AsSpan().StartsWith("hsqs"u8))
                 throw new HostCommandException("rauc", 1, "Reading bundle: " + bundle + "\nInvalid bundle format: Signature size is 0");
             string version = Encoding.ASCII.GetString(head, 4, read - 4).Split('\n')[0].Trim('\0', ' ');
-            return new BundleInfo("luxos-x86-64", SemanticVersion.TryParse(version, out _) ? version : "0.4.0");
+            return new BundleInfo(this._compatible, SemanticVersion.TryParse(version, out _) ? version : "0.4.0");
         }
 
         /// <inheritdoc />

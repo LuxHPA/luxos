@@ -1,11 +1,14 @@
 @implements IDisposable
+@using LuxOs.Panel.Configuration
 @using LuxOs.Panel.Setup
 @inject ApplianceStore Store
+@inject AppliancePages Pages
 @inject NavigationManager Navigation
 
 @*
     The shell: the L frame, with the destinations once the first setup is complete and the command of the theme, then the
-    current page. Until the first setup is complete every address leads to it, and afterwards it leads to the status
+    current page. Until the first setup is complete every address leads to it; afterwards it leads to the status, as the
+    pages the appliance does without do
 *@
 <LFrame NavigationLabel="@L["shell.navigation"]" Destinations="@(Store.Current.SetupComplete ? Destinations : null)" Commands="@Commands">
     @if (_admitted)
@@ -62,13 +65,14 @@
     #region Private methods
 
     /// <summary>
-    /// Shows the page of the address, or leads to the setup while it is not complete and away from it once it is
+    /// Shows the page of the address, or leads to the setup while it is not complete, and to the status from the setup
+    /// once it is and from a page the appliance does without
     /// </summary>
     private void Admit()
     {
-        bool onSetup = this.Navigation.ToBaseRelativePath(this.Navigation.Uri).Split('?', '#')[0] == SetupAddress;
+        string address = this.Navigation.ToBaseRelativePath(this.Navigation.Uri).Split('?', '#')[0];
         bool complete = this.Store.Current.SetupComplete;
-        this._admitted = onSetup != complete;
+        this._admitted = (address == SetupAddress) != complete && this.Pages.Has(address);
         if (!this._admitted)
             this.Navigation.NavigateTo(complete ? string.Empty : SetupAddress, replace: true);
     }
@@ -97,8 +101,14 @@
     private RenderFragment Destinations => @<text>
         <NavItem Href="" Match="NavLinkMatch.All" Label="@L["titles.status"]" Icon="LuxIcons.SignalPath" />
         <NavItem Href="services" Label="@L["titles.services"]" Icon="LuxIcons.Services" />
-        <NavItem Href="music" Label="@L["titles.music"]" Icon="LuxIcons.Queue" />
-        <NavItem Href="backup" Label="@L["titles.backup"]" Icon="LuxIcons.Save" />
+        @if (Pages.Has(AppliancePages.Music))
+        {
+            <NavItem Href="@AppliancePages.Music" Label="@L["titles.music"]" Icon="LuxIcons.Queue" />
+        }
+        @if (Pages.Has(AppliancePages.Backup))
+        {
+            <NavItem Href="@AppliancePages.Backup" Label="@L["titles.backup"]" Icon="LuxIcons.Save" />
+        }
         <NavItem Href="settings" Label="@L["titles.settings"]" Icon="LuxIcons.Settings" />
     </text>;
 

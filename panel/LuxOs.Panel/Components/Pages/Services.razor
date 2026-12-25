@@ -67,7 +67,7 @@
             </div>
         }
     </section>
-    @foreach (ServiceId id in ServiceCatalog.Shown)
+    @foreach (ServiceId id in Catalog.Shown)
     {
         ServiceStatus status = Board[id];
         CatalogEntry entry = status.Entry;

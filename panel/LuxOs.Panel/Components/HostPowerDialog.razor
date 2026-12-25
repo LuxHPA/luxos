@@ -32,6 +32,11 @@
     /// </summary>
     private bool _running;
 
+    /// <summary>
+    /// The change made before the restart, with its outcome when it fails
+    /// </summary>
+    private (Func<Task> Run, string Failure)? _change;
+
     #endregion
 
     #region Public methods
@@ -41,6 +46,14 @@
     /// </summary>
     /// <returns>A task that completes when the confirmation is open</returns>
     public Task AskRestartAsync() => this.AskAsync(false);
+
+    /// <summary>
+    /// Asks to restart the host after a change that needs it, made once the restart is confirmed
+    /// </summary>
+    /// <param name="change">The change; the host stays on when it fails</param>
+    /// <param name="failure">The outcome when it fails</param>
+    /// <returns>A task that completes when the confirmation is open</returns>
+    public Task AskRestartAsync(Func<Task> change, string failure) => this.AskAsync(false, (change, failure));
 
     /// <summary>
     /// Asks to shut the host down
@@ -56,30 +69,49 @@
     /// Opens the confirmation
     /// </summary>
     /// <param name="shutDown">Whether the host shuts down rather than restarts</param>
+    /// <param name="change">The change made before, with its outcome when it fails</param>
     /// <returns>A task that completes when the confirmation is open</returns>
-    private Task AskAsync(bool shutDown)
+    private Task AskAsync(bool shutDown, (Func<Task> Run, string Failure)? change = null)
     {
         this._shutDown = shutDown;
+        this._change = change;
         this.StateHasChanged();
         return this._dialog!.ShowAsync();
     }
 
     /// <summary>
-    /// Restarts the host or shuts it down
+    /// Restarts the host, after the change that needs it, or shuts it down
     /// </summary>
     /// <returns>A task that completes when the host began, or its failure is shown</returns>
     private async Task RunAsync()
     {
         this._running = true;
+        if (this._change is var (change, failure) && !await this.TryAsync(change, failure))
+            return;
+        await this.TryAsync(
+            this._shutDown ? this.OsUpdate.ShutDownAsync : this.OsUpdate.RebootAsync,
+            L[this._shutDown ? "power.shutDownFailed" : "updates.system.restartFailed"]);
+    }
+
+    /// <summary>
+    /// Runs a request; when it fails, closes the confirmation and shows its failure
+    /// </summary>
+    /// <param name="request">The request</param>
+    /// <param name="failure">The outcome when it fails</param>
+    /// <returns>Whether the request succeeded</returns>
+    private async Task<bool> TryAsync(Func<Task> request, string failure)
+    {
         try
         {
-            await (this._shutDown ? this.OsUpdate.ShutDownAsync() : this.OsUpdate.RebootAsync());
+            await request();
+            return true;
         }
         catch (Exception error)
         {
             this._running = false;
             await this._dialog!.HideAsync();
-            await this.Toasts.ErrorAsync(L[this._shutDown ? "power.shutDownFailed" : "updates.system.restartFailed"], error.Message);
+            await this.Toasts.ErrorAsync(failure, error.Message);
+            return false;
         }
     }
 

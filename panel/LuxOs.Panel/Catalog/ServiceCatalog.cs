@@ -5,16 +5,16 @@ using Microsoft.Extensions.Options;
 namespace LuxOs.Panel.Catalog;
 
 /// <summary>
-/// The fixed catalog of the services of the appliance and its rules
+/// The fixed catalog of the services of the appliance and its rules; an appliance that runs LuxPlayer alone keeps it
 /// </summary>
 public sealed class ServiceCatalog
 {
-    #region Static properties
+    #region Static fields
 
     /// <summary>
-    /// The services in the order the pages show them, after Lux OS
+    /// The services in the order the pages show them
     /// </summary>
-    public static IReadOnlyList<ServiceId> Shown { get; } = [ServiceId.Panel, ServiceId.LuxDsp, ServiceId.LuxPlayer, ServiceId.Lms, ServiceId.Roon, ServiceId.Caddy];
+    private static readonly ServiceId[] s_shown = [ServiceId.Panel, ServiceId.LuxDsp, ServiceId.LuxPlayer, ServiceId.Lms, ServiceId.Roon, ServiceId.Caddy];
 
     #endregion
 
@@ -28,6 +28,12 @@ public sealed class ServiceCatalog
     public ServiceCatalog(IOptions<PanelOptions> options, ApplianceStore appliance)
     {
         PanelOptions settings = options.Value;
+        if (settings.PlayerOnly)
+        {
+            this.Entries = [new CatalogEntry(ServiceId.LuxPlayer, "LuxPlayer", false, false, null, UpdatePolicy.Lux, null)];
+            return;
+        }
+
         this.Entries =
         [
             new CatalogEntry(ServiceId.LuxDsp, "LuxDSP", true, false, 8790, UpdatePolicy.Lux, new LuxDspBlueprint(settings, appliance)),
@@ -72,6 +78,11 @@ public sealed class ServiceCatalog
     /// The services, in the order the panel shows them
     /// </summary>
     public IReadOnlyList<CatalogEntry> Entries { get; }
+
+    /// <summary>
+    /// The services in the order the pages show them, after Lux OS
+    /// </summary>
+    public IEnumerable<ServiceId> Shown => s_shown.Where(id => this.Entries.Any(entry => entry.Id == id));
 
     #endregion
 }

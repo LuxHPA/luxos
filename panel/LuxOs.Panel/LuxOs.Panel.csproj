@@ -17,6 +17,12 @@
     <ProjectReference Include="..\..\..\luxapi\LuxHPA.Api\LuxHPA.Api.csproj" />
   </ItemGroup>
 
+  <!-- The catalog of the sound cards, read from the assembly. -->
+  <ItemGroup>
+    <Content Remove="Sound/cards.json" />
+    <EmbeddedResource Include="Sound/cards.json" />
+  </ItemGroup>
+
   <!-- The web fonts of the design library, cloned next to this repository, served under fonts/. -->
   <ItemGroup>
     <Content Include="..\..\..\luxdesign\LuxHPA.Design\Fonts\*.woff2" Link="wwwroot\fonts\%(Filename)%(Extension)" />
