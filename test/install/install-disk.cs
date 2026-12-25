@@ -30,15 +30,28 @@ InstallerOptions options = new InstallerOptions
     MinimumDiskBytes = PartitionLayout.SmallestDiskBytes,
 };
 
+DiskInventory inventory = new DiskInventory(new LoopDisk(disk, bytes), Options.Create(options));
 CommandRunner commands = new CommandRunner(NullLogger<CommandRunner>.Instance);
 LinuxInstaller installer = new LinuxInstaller(
+    inventory,
     new PartitionLayout(options.MinimumDiskBytes),
     new RawSlotImage(options.SlotImage, options.GrubConfig, commands),
     new GrubBootloader(commands),
     commands,
     Options.Create(options));
-await installer.InstallAsync(new Disk(disk, null, "Loop disk", null, bytes, 512, DiskTransport.Other), new ConsoleProgress(), CancellationToken.None);
+await installer.InstallAsync((await inventory.ListAsync(CancellationToken.None)).Single(), new ConsoleProgress(), CancellationToken.None);
 Console.WriteLine("Installed");
+
+/// <summary>
+/// The loop device as the only disk of the machine, which the installer leaves out of its list
+/// </summary>
+/// <param name="path">The device</param>
+/// <param name="bytes">Its size</param>
+internal sealed class LoopDisk(string path, long bytes) : IBlockDeviceSource
+{
+    public Task<string> ReadAsync(CancellationToken cancellationToken) => Task.FromResult(
+        $$"""{"blockdevices":[{"name":"loop","path":"{{path}}","type":"disk","size":{{bytes}},"ro":false,"model":"Loop disk","log-sec":512}]}""");
+}
 
 /// <summary>
 /// Writes each step and its share as it advances
