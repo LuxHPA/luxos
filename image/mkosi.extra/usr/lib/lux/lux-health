@@ -2,9 +2,9 @@
 # Confirms the booted slot with RAUC once Docker answers and every check in /usr/lib/lux/health.d passes.
 #
 # A slot on trial, written by an update and not yet confirmed, that is not healthy LUX_HEALTH_TIMEOUT seconds after the
-# kernel started restarts the machine: GRUB counts the try and, after the last one, boots the other slot. Once the
-# booted slot is confirmed, a trial slot that GRUB gave up on is marked bad, and the booted slot is recorded in
-# known.env, where GRUB looks for a slot to boot when grubenv is lost.
+# kernel started restarts the machine: GRUB counts the try and, after the last one, boots the other slot. The panel goes
+# with it, for the next slot to start its own. Once the booted slot is confirmed, a trial slot that GRUB gave up on is
+# marked bad, and the booted slot is recorded in known.env, where GRUB looks for a slot to boot when grubenv is lost.
 set -euo pipefail
 
 grubenv=/boot/grub/grubenv
@@ -25,6 +25,7 @@ until docker info >/dev/null 2>&1 && run-parts --exit-on-error "$health"; do
     read -r uptime _ </proc/uptime
     if grep -qx "${slot}_TRIAL=1" <<<"$environment" && (( ${uptime%.*} >= LUX_HEALTH_TIMEOUT )); then
         echo "Slot $slot is not healthy ${LUX_HEALTH_TIMEOUT}s after boot: restarting"
+        timeout 60 docker rm --force luxos-panel >/dev/null 2>&1 || true
         systemctl reboot
         exit 1
     fi

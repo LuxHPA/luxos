@@ -2,7 +2,7 @@
 # Starts the panel in its container, created from the image of the slot when there is none yet. The container then
 # lives on: Docker restarts it at every boot, and the panel replaces it with its own updates. A slot that carries a
 # newer panel than the one of the container, as a system update brings, replaces the container with its own; an older
-# one never does, so a panel updated on its own stays.
+# one never does, so a panel updated on its own stays. A container that does not start is created again too.
 set -euo pipefail
 
 folder=/usr/lib/lux/panel
@@ -13,14 +13,16 @@ version_of() {
     docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' "$1"
 }
 
+# An update of the panel cut short leaves its old container aside
+docker container inspect "$container" >/dev/null 2>&1 || docker rename "$container-previous" "$container" 2>/dev/null || true
+
 previous=
 if docker container inspect "$container" >/dev/null 2>&1; then
     previous=$(docker container inspect --format '{{.Image}}' "$container")
     running=$(version_of "$previous")
     slot=${image##*:}
     if [[ -z $running || $running == "$slot" || $(printf '%s\n' "$running" "$slot" | sort -V | tail -n 1) != "$slot" ]]; then
-        docker start "$container" >/dev/null
-        exit 0
+        docker start "$container" >/dev/null && exit 0
     fi
 fi
 
