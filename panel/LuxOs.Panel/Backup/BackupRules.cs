@@ -12,6 +12,15 @@ namespace LuxOs.Panel.Backup;
 /// </summary>
 public static class BackupSelection
 {
+    #region Constants
+
+    /// <summary>
+    /// The file, in the folder of the panel, of the services a backup stopped and has still to start
+    /// </summary>
+    public const string StoppedFile = "backup-stopped.json";
+
+    #endregion
+
     #region Static fields
 
     /// <summary>
@@ -30,6 +39,7 @@ public static class BackupSelection
         "luxos.upload",
         "panel/share-test",
         "panel/restore",
+        "panel/" + StoppedFile,
         // A restored appliance starts with the support access off, and the panel lists again the services it installs
         "ssh",
         "console",
@@ -160,6 +170,14 @@ public sealed partial record BackupFile(string FileName, string HostName, DateTi
     /// <returns>The name</returns>
     public static string NameFor(string hostName, DateTimeOffset created) =>
         $"lux-backup-{hostName}-{created.UtcDateTime.ToString(TimeFormat, CultureInfo.InvariantCulture)}.tar.zst";
+
+    /// <summary>
+    /// The name of the file of a backup while it is written, the same for every backup of the appliance: the next one
+    /// replaces what a power cut left
+    /// </summary>
+    /// <param name="hostName">The host name of the appliance</param>
+    /// <returns>The name</returns>
+    public static string PartialNameFor(string hostName) => $"lux-backup-{hostName}.partial";
 
     /// <summary>
     /// The backup a file is, by its name

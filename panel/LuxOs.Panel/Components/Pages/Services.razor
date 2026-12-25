@@ -468,7 +468,7 @@
     /// <summary>
     /// An operation on the services or the update of Lux OS runs, and no other can start
     /// </summary>
-    private bool Busy => this.Operations.Running is not null || this.OsUpdate.Step is not null;
+    private bool Busy => this.Operations.Busy || this.OsUpdate.Step is not null;
 
     #endregion
 }

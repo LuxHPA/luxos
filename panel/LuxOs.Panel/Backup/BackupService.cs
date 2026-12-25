@@ -39,9 +39,9 @@ public sealed class BackupService : BackgroundService
     private readonly DockerHost _docker;
 
     /// <summary>
-    /// The catalog of the services
+    /// The operations on the services, none of which runs next to a backup
     /// </summary>
-    private readonly ServiceCatalog _catalog;
+    private readonly ServiceOperations _operations;
 
     /// <summary>
     /// The service manager of the host
@@ -74,6 +74,11 @@ public sealed class BackupService : BackgroundService
     private readonly string _file;
 
     /// <summary>
+    /// The file of the services a backup stopped and has still to start
+    /// </summary>
+    private readonly string _stoppedFile;
+
+    /// <summary>
     /// Lets one backup run at a time
     /// </summary>
     private readonly SemaphoreSlim _running = new SemaphoreSlim(1, 1);
@@ -92,7 +97,7 @@ public sealed class BackupService : BackgroundService
     /// </summary>
     /// <param name="storage">The destinations of the backups</param>
     /// <param name="docker">The Docker Engine of the host</param>
-    /// <param name="catalog">The catalog of the services</param>
+    /// <param name="operations">The operations on the services</param>
     /// <param name="units">The service manager of the host</param>
     /// <param name="appliance">The configuration of the appliance</param>
     /// <param name="alerts">The alerts</param>
@@ -101,7 +106,7 @@ public sealed class BackupService : BackgroundService
     public BackupService(
         IBackupStorage storage,
         DockerHost docker,
-        ServiceCatalog catalog,
+        ServiceOperations operations,
         IUnitManager units,
         ApplianceStore appliance,
         AlertBoard alerts,
@@ -110,13 +115,14 @@ public sealed class BackupService : BackgroundService
     {
         this._storage = storage;
         this._docker = docker;
-        this._catalog = catalog;
+        this._operations = operations;
         this._units = units;
         this._appliance = appliance;
         this._alerts = alerts;
         this._options = options.Value;
         this._log = log;
         this._file = Path.Combine(this._options.DataRoot, "panel", "backup.json");
+        this._stoppedFile = Path.Combine(this._options.DataRoot, "panel", BackupSelection.StoppedFile);
         this.Settings = DataFile.Read(this._file, BackupSettings.Initial);
     }
 
@@ -156,7 +162,7 @@ public sealed class BackupService : BackgroundService
         {
             this.Running = true;
             this.Changed?.Invoke();
-            await this.BackUpAsync(destination, CancellationToken.None);
+            await this._operations.ExclusiveAsync(() => this.BackUpAsync(destination, CancellationToken.None));
             this.Save(this.Settings with { LastRun = DateTimeOffset.UtcNow, LastError = null });
             this._alerts.Record(AlertSeverity.Success, AlertCode.BackupSucceeded, destination.ToString());
         }
@@ -194,10 +200,12 @@ public sealed class BackupService : BackgroundService
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         // The next time follows the last backup, or the start of the panel before the first one; a time missed while the
-        // appliance was off runs at its start. The settings and the time zone are read again every minute
+        // appliance was off runs at its start, and one that finds an operation running waits for its end. The settings and
+        // the time zone are read again every minute
         while (!stoppingToken.IsCancellationRequested)
         {
-            if (this.NextRun <= DateTimeOffset.UtcNow && this.Settings.Destination is not null && this._appliance.Current.SetupComplete && !this.Running)
+            await this.ResumeServicesAsync();
+            if (this.NextRun <= DateTimeOffset.UtcNow && this.Settings.Destination is not null && this._appliance.Current.SetupComplete && !this.Running && !this._operations.Busy)
             {
                 try
                 {
@@ -218,7 +226,7 @@ public sealed class BackupService : BackgroundService
 
     /// <summary>
     /// Stops the services that write their data, writes the archive under a temporary name and gives it its name,
-    /// starts the services again, then deletes the backups beyond the number kept
+    /// starts the services again, then deletes the backups beyond the number kept. A backup that fails leaves no file
     /// </summary>
     /// <param name="destination">The destination</param>
     /// <param name="cancellation">Cancels the backup</param>
@@ -227,42 +235,106 @@ public sealed class BackupService : BackgroundService
     {
         string hostName = this._appliance.Current.HostName ?? "lux";
         DateTimeOffset created = DateTimeOffset.UtcNow;
-        string name = BackupFile.NameFor(hostName, created);
+        string partial = BackupFile.PartialNameFor(hostName);
         await using IBackupFolder folder = await this._storage.OpenAsync(destination, cancellation);
-
-        List<string> stopped = [];
-        bool playerStopped = false;
         try
         {
-            IReadOnlyDictionary<ServiceId, Docker.DotNet.Models.ContainerListResponse> containers = await this._docker.ServiceContainersAsync(cancellation);
-            foreach (ServiceId service in s_writers)
+            try
             {
-                if (containers.TryGetValue(service, out Docker.DotNet.Models.ContainerListResponse? container) && container.State == "running")
-                {
-                    await this._docker.StopAsync(container.ID, cancellation);
-                    stopped.Add(container.ID);
-                }
+                await this.StopWritersAsync(cancellation);
+                await using (Stream output = folder.OpenWrite(partial))
+                    await BackupArchive.WriteAsync(output, new BackupManifest(hostName, ServiceBoard.PanelVersion, created), this._options.DataRoot, cancellation);
             }
-            if (await this._units.StateAsync(this._options.LuxPlayerUnit) == UnitState.Active)
+            finally
             {
-                await this._units.StopAsync(this._options.LuxPlayerUnit);
-                playerStopped = true;
+                await this.StartStoppedAsync();
             }
+            await folder.RenameAsync(partial, BackupFile.NameFor(hostName, created), cancellation);
+        }
+        catch
+        {
+            try
+            {
+                await folder.DeleteAsync(partial, CancellationToken.None);
+            }
+            catch (Exception error)
+            {
+                this._log.LogWarning(error, "The file of a failed backup stays until the next backup replaces it");
+            }
+            throw;
+        }
 
-            await using (Stream output = folder.OpenWrite(name + ".partial"))
-                await BackupArchive.WriteAsync(output, new BackupManifest(hostName, ServiceBoard.PanelVersion, created), this._options.DataRoot, cancellation);
+        foreach (BackupFile expired in BackupFile.Expired(await folder.ListAsync(cancellation), hostName, this.Settings.Keep))
+            await folder.DeleteAsync(expired.FileName, cancellation);
+    }
+
+    /// <summary>
+    /// Stops the services that write their data and run now, once a file names them: Docker leaves a stopped container
+    /// stopped at the next boot, and the panel starts them again from the file even after a power cut
+    /// </summary>
+    /// <param name="cancellation">Cancels the requests</param>
+    /// <returns>A task that completes when the services are stopped</returns>
+    private async Task StopWritersAsync(CancellationToken cancellation)
+    {
+        IReadOnlyDictionary<ServiceId, Docker.DotNet.Models.ContainerListResponse> containers = await this._docker.ServiceContainersAsync(cancellation);
+        List<ServiceId> running = s_writers.Where(service => containers.TryGetValue(service, out Docker.DotNet.Models.ContainerListResponse? container) && container.State == "running").ToList();
+        bool player = await this._units.StateAsync(this._options.LuxPlayerUnit) == UnitState.Active;
+
+        List<ServiceId> stopped = player ? [.. running, ServiceId.LuxPlayer] : running;
+        DataFile.Write(this._stoppedFile, DataFile.Read<List<ServiceId>>(this._stoppedFile, []).Union(stopped).ToList());
+        foreach (ServiceId service in running)
+            await this._docker.StopAsync(containers[service].ID, cancellation);
+        if (player)
+            await this._units.StopAsync(this._options.LuxPlayerUnit);
+    }
+
+    /// <summary>
+    /// Starts the services a backup stopped, the last one stopped first; one that does not start stays in the file and
+    /// is tried again
+    /// </summary>
+    /// <returns>A task that completes when each one was started or tried</returns>
+    private async Task StartStoppedAsync()
+    {
+        List<ServiceId> stopped = DataFile.Read<List<ServiceId>>(this._stoppedFile, []);
+        foreach (ServiceId service in Enumerable.Reverse(stopped).ToList())
+        {
+            try
+            {
+                if (service == ServiceId.LuxPlayer)
+                {
+                    if (await this._units.StateAsync(this._options.LuxPlayerUnit) != UnitState.Active)
+                        await this._units.RestartAsync(this._options.LuxPlayerUnit);
+                }
+                else if ((await this._docker.ServiceContainersAsync(CancellationToken.None)).TryGetValue(service, out Docker.DotNet.Models.ContainerListResponse? container))
+                {
+                    await this._docker.StartAsync(container.ID, CancellationToken.None);
+                }
+                stopped.Remove(service);
+                DataFile.Write(this._stoppedFile, stopped);
+            }
+            catch (Exception error)
+            {
+                this._log.LogWarning(error, "{Service}, stopped by a backup, did not start", service);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Starts the services an interrupted backup left stopped, unless a backup runs
+    /// </summary>
+    /// <returns>A task that completes when each one was started or tried</returns>
+    private async Task ResumeServicesAsync()
+    {
+        if (!await this._running.WaitAsync(0))
+            return;
+        try
+        {
+            await this.StartStoppedAsync();
         }
         finally
         {
-            foreach (string id in Enumerable.Reverse(stopped))
-                await this._docker.StartAsync(id, CancellationToken.None);
-            if (playerStopped)
-                await this._units.RestartAsync(this._options.LuxPlayerUnit);
+            this._running.Release();
         }
-
-        await folder.RenameAsync(name + ".partial", name, cancellation);
-        foreach (BackupFile expired in BackupFile.Expired(await folder.ListAsync(cancellation), hostName, this.Settings.Keep))
-            await folder.DeleteAsync(expired.FileName, cancellation);
     }
 
     #endregion

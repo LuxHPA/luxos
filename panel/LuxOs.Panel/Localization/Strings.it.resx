@@ -51,6 +51,9 @@
   <data name="power.shutDownTitle" xml:space="preserve">
     <value>Spegnere Lux OS ora?</value>
   </data>
+  <data name="power.interrupts" xml:space="preserve">
+    <value>È in corso un'operazione, che verrà interrotta.</value>
+  </data>
   <data name="power.shutDownFailed" xml:space="preserve">
     <value>Lux OS non spento</value>
   </data>

@@ -1,10 +1,13 @@
+@using LuxOs.Panel.Operations
 @using LuxOs.Panel.SystemImage
 @inject SystemUpdate OsUpdate
+@inject ServiceOperations Operations
 @inject Toasts Toasts
 
 @* The confirmation of the restart or of the shutdown of the host, which stays open while it runs: the page then loses its connection *@
 <ConfirmDialog @ref="_dialog"
                Title="@L[_shutDown ? "power.shutDownTitle" : "updates.system.restartTitle"]"
+               Text="@(Operations.Busy || OsUpdate.Step is not null ? L["power.interrupts"] : string.Empty)"
                CancelLabel="@CancelLabel"
                ConfirmLabel="@L[_shutDown ? "power.shutDown" : "updates.restart"]"
                Loading="_running"

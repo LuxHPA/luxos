@@ -47,6 +47,7 @@ public sealed class BackupTests : IDisposable
     [InlineData("panel/share-test", true)]
     [InlineData("ssh/authorized_keys", true)]
     [InlineData("console/services.json", true)]
+    [InlineData("panel/backup-stopped.json", true)]
     [InlineData("roon/database/RoonServer/Database/Core/abc", false)]
     [InlineData("roon/application", false)]
     [InlineData("lms/config/prefs/server.prefs", false)]
