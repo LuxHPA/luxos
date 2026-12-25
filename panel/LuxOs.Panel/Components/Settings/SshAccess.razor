@@ -3,7 +3,7 @@
 @inject ISupportAccess Access
 @inject Toasts Toasts
 
-@* The SSH access for assistance: its state, its user and where it is reached from; turned on in a dialog with a public key or a password, or off *@
+@* The SSH access for assistance: its state and its user; turned on in a dialog with a public key or a password, or off *@
 @if (_state is not SupportAccessState state)
 {
     <LoadingThread />
@@ -19,7 +19,6 @@ else
             </div>
             <dl class="data-rows">
                 <KeyValue Key="@L["setup.music.user"]" Mono>@ISupportAccess.User</KeyValue>
-                <KeyValue Key="@L["storage.access"]">@L["ssh.homeOnly"]</KeyValue>
             </dl>
             <div class="actions widget-actions">
                 @if (on)

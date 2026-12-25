@@ -1224,9 +1224,6 @@
   <data name="ssh.enableTitle" xml:space="preserve">
     <value>Turn on SSH</value>
   </data>
-  <data name="ssh.homeOnly" xml:space="preserve">
-    <value>Home network only</value>
-  </data>
   <data name="settings.zone" xml:space="preserve">
     <value>Zone</value>
   </data>
