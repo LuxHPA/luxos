@@ -391,7 +391,7 @@ public sealed class SetupWizard
         {
             yield return new SetupTask("createArchive", answers.ArchiveName, async () =>
             {
-                IReadOnlyList<Disk> disks = (await this._disks.DisksAsync(CancellationToken.None)).Where(disk => answers.ArchiveDisks.Contains(disk.Path)).ToList();
+                IReadOnlyList<Disk> disks = DiskChoice.Taken(await this._disks.DisksAsync(CancellationToken.None), answers.ArchiveDisks);
                 await this._library.CreateArchiveAsync(answers.ArchiveName, answers.ArchiveMode!, disks, CancellationToken.None);
             });
         }

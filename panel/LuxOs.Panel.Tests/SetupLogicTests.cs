@@ -113,8 +113,8 @@ public sealed class SetupLogicTests
     }
 
     /// <summary>
-    /// The disk list leaves out the system disk, by its data partition or by its root, and the swap in RAM; it keeps the
-    /// filesystems Lux OS mounts and names a disk by its stable path
+    /// The disk list leaves out the system disk, by its data partition or by its root, the swap in RAM and the boot areas
+    /// of an eMMC; it keeps the filesystems Lux OS mounts, names a disk by its stable path and tells what else it holds
     /// </summary>
     [Fact]
     public void DiskListingKeepsTheMusicDisks()
@@ -132,13 +132,17 @@ public sealed class SetupLogicTests
                "children":[
                  {"name":"sdb1","path":"/dev/sdb1","type":"part","size":1000000000000,"fstype":"exfat","label":null,"uuid":"6A3B-1F20","mountpoints":[null]},
                  {"name":"sdb2","path":"/dev/sdb2","type":"part","size":1000000,"fstype":"swap","uuid":"u-swap","mountpoints":[null]}]},
+              {"name":"sdc","path":"/dev/sdc","type":"disk","size":4000787030016,"model":"WD40","serial":"WD-4","tran":"sata","fstype":null,"mountpoints":[null],"id-link":"ata-WD40_WD-4",
+               "children":[
+                 {"name":"sdc1","path":"/dev/sdc1","type":"part","size":4000777030016,"fstype":"zfs_member","label":"attic","uuid":"77","mountpoints":[null]}]},
+              {"name":"mmcblk0boot0","path":"/dev/mmcblk0boot0","type":"disk","size":4194304,"mountpoints":[null]},
               {"name":"zram0","path":"/dev/zram0","type":"disk","size":4000000000,"mountpoints":["[SWAP]"]}
             ]}
             """;
 
         IReadOnlyList<Disk> disks = DiskListing.Parse(json);
 
-        Assert.Equal(["/dev/sda", "/dev/sdb"], disks.Select(disk => disk.Path));
+        Assert.Equal(["/dev/sda", "/dev/sdb", "/dev/sdc"], disks.Select(disk => disk.Path));
         Disk music = disks[0];
         Assert.Equal("/dev/disk/by-id/ata-WDC_WD20EFRX_WD-1", music.StablePath);
         Assert.Equal("ATA WDC WD20EFRX", music.Model);
@@ -147,6 +151,7 @@ public sealed class SetupLogicTests
         Assert.True(usb.Usb);
         Assert.Equal("/dev/sdb", usb.StablePath);
         Assert.Equal("exfat", Assert.Single(usb.Volumes).FileSystem);
+        Assert.Equal(["WD-4", "attic ZFS"], disks[2].Details);
     }
 
     /// <summary>

@@ -362,8 +362,8 @@ public sealed class StorageTests
     }
 
     /// <summary>
-    /// A disk replacing a gone one is free, not of the system, not a source of music, and at least as large as the
-    /// disks of its group; the smallest fitting disk comes first
+    /// A disk replacing a gone one is free, not of the system, not a source of music nor the disk of the backups, and at
+    /// least as large as the disks of its group; the smallest fitting disk comes first
     /// </summary>
     [Fact]
     public void ReplacementsFitTheGroup()
@@ -376,13 +376,28 @@ public sealed class StorageTests
         Disk large = new Disk("/dev/sdg", "/dev/disk/by-id/ata-large", "Large", "L1", 8_001_563_222_016, "sata", []);
         Disk fitting = new Disk("/dev/sdh", "/dev/disk/by-id/ata-fitting", "Fitting", "F1", 4_000_787_030_016, "sata", []);
         Disk music = new Disk("/dev/sdi", "/dev/disk/by-id/ata-music", "Music", "M1", 8_001_563_222_016, "sata", [new Volume("/dev/sdi1", "ext4", "Music", "uuid-music", 8_001_563_222_016)]);
+        Disk backups = new Disk("/dev/sdj", "/dev/disk/by-id/usb-backups", "Backups", "B1", 8_001_563_222_016, "usb", [new Volume("/dev/sdj1", "exfat", "Backups", "uuid-backups", 8_001_563_222_016)]);
         Disk system = new Disk("/dev/nvme0n1", "/dev/disk/by-id/nvme-system", "System", "N1", 8_001_563_222_016, "nvme", [], true);
         List<MusicLocation> sources = [new MusicLocation(MusicLocationKind.Volume, "uuid-music", "/srv/music/Music", "Music")];
 
         Assert.True(DiskChoice.Replaceable(archive, gone));
-        IReadOnlyList<Disk> choices = DiskChoice.Replacements(archive, gone, [member, small, large, fitting, music, system], [archive], sources);
+        IReadOnlyList<Disk> choices = DiskChoice.Replacements(archive, gone, [member, small, large, fitting, music, backups, system], [archive], sources, "uuid-backups");
 
         Assert.Equal([fitting, large], choices);
+    }
+
+    /// <summary>
+    /// The disks taken for an archive are found by their stable path after the kernel names them in another order, and a
+    /// disk that is gone stops the creation
+    /// </summary>
+    [Fact]
+    public void TakenDisksAreTheOnesChosen()
+    {
+        Disk first = new Disk("/dev/sdb", "/dev/disk/by-id/ata-first", "First", "F1", 4_000_787_030_016, "sata", []);
+        Disk second = new Disk("/dev/sda", "/dev/disk/by-id/ata-second", "Second", "S1", 4_000_787_030_016, "sata", []);
+
+        Assert.Equal([first], DiskChoice.Taken([second, first], ["/dev/disk/by-id/ata-first"]));
+        Assert.Throws<InvalidOperationException>(() => DiskChoice.Taken([second], ["/dev/disk/by-id/ata-first", "/dev/disk/by-id/ata-second"]));
     }
 
     /// <summary>

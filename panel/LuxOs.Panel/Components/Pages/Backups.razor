@@ -305,7 +305,7 @@
         IReadOnlyList<Disk> disks = await this.DiskInventory.DisksAsync(CancellationToken.None);
         IReadOnlyList<Archive> archives = await this.ArchiveHost.ArchivesAsync(CancellationToken.None);
         this._archives = archives.Select(archive => archive.Name).ToList();
-        this._disks = DiskChoice.Free(disks, archives, this.Library.Locations).ToList();
+        this._disks = DiskChoice.Free(disks, archives, this.Library.Locations, null).ToList();
         await showing;
     }
 

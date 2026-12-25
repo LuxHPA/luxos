@@ -262,7 +262,7 @@
     /// <summary>
     /// The disks the new archive erases
     /// </summary>
-    private IEnumerable<Disk> ArchiveDisks => this._disks.Where(disk => this.Answers.ArchiveDisks.Contains(disk.Path));
+    private IEnumerable<Disk> ArchiveDisks => this._disks.Where(disk => this.Answers.ArchiveDisks.Contains(disk.StablePath));
 
     /// <summary>
     /// Whether the tasks run

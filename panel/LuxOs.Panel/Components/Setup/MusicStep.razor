@@ -69,10 +69,10 @@
             <div class="choice-list" role="group" aria-label="@L["setup.music.archive"]">
                 @foreach (Disk disk in _disks)
                 {
-                    <LuxCheckbox @key="disk.Path" Value="@Answers.ArchiveDisks.Contains(disk.Path)" ValueChanged="@(taken => ToggleArchiveDisk(disk.Path, taken))">
+                    <LuxCheckbox @key="disk.Path" Value="@Answers.ArchiveDisks.Contains(disk.StablePath)" ValueChanged="@(taken => ToggleArchiveDisk(disk.StablePath, taken))">
                         <span class="choice-text">
                             <span class="choice-title" data-marquee><span class="marquee-text">@disk.Model · @Quantities.Bytes(disk.SizeBytes)</span></span>
-                            <span class="choice-detail" data-marquee><span class="marquee-text">@string.Join(" · ", DiskDetails(disk))</span></span>
+                            <span class="choice-detail" data-marquee><span class="marquee-text">@string.Join(" · ", disk.Details)</span></span>
                         </span>
                     </LuxCheckbox>
                 }
@@ -233,25 +233,13 @@ else
     /// <summary>
     /// Takes a disk into the new archive or leaves it out, and suggests the mode for the disks taken
     /// </summary>
-    /// <param name="path">The device of the disk</param>
+    /// <param name="path">The stable path of the disk</param>
     /// <param name="taken">Whether it is taken</param>
     private void ToggleArchiveDisk(string path, bool taken)
     {
         Toggle(this.Answers.ArchiveDisks, path, taken);
         this.Answers.ArchiveMode = this.ArchiveDisks.Count > 0 ? ArchiveMode.Suggested(this.ArchiveDisks.Count) : null;
     }
-
-    /// <summary>
-    /// The details of a disk offered for the new archive: its serial number, its connection and what it holds now
-    /// </summary>
-    /// <param name="disk">The disk</param>
-    /// <returns>The details</returns>
-    private IEnumerable<string> DiskDetails(Disk disk) =>
-    [
-        .. disk.Serial is string serial ? [serial] : Array.Empty<string>(),
-        .. disk.Usb ? ["USB"] : Array.Empty<string>(),
-        .. disk.Volumes.Select(volume => $"{volume.Label ?? volume.Path} {volume.FileSystem}"),
-    ];
 
     /// <summary>
     /// Mounts the share for a moment
@@ -287,7 +275,7 @@ else
     /// <summary>
     /// The disks taken into the new archive
     /// </summary>
-    private IReadOnlyList<Disk> ArchiveDisks => this._disks?.Where(disk => this.Answers.ArchiveDisks.Contains(disk.Path)).ToList() ?? [];
+    private IReadOnlyList<Disk> ArchiveDisks => this._disks?.Where(disk => this.Answers.ArchiveDisks.Contains(disk.StablePath)).ToList() ?? [];
 
     /// <summary>
     /// Whether the name of the new archive is one ZFS takes

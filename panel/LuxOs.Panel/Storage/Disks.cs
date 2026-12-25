@@ -22,6 +22,23 @@ public sealed record Disk(string Path, string StablePath, string Model, string? 
     /// </summary>
     public bool Usb => this.Transport == "usb";
 
+    /// <summary>
+    /// What it holds that is not used as it is, as the member of a ZFS pool or an encrypted partition: the label and the
+    /// type of each
+    /// </summary>
+    public IReadOnlyList<string> OtherContents { get; init; } = [];
+
+    /// <summary>
+    /// What tells it apart when it is chosen: its serial number, its connection by USB and what it holds
+    /// </summary>
+    public IEnumerable<string> Details =>
+    [
+        .. this.Serial is string serial ? [serial] : Array.Empty<string>(),
+        .. this.Usb ? ["USB"] : Array.Empty<string>(),
+        .. this.Volumes.Select(volume => $"{volume.Label ?? volume.Path} {volume.FileSystem}"),
+        .. this.OtherContents,
+    ];
+
     #endregion
 }
 
@@ -99,7 +116,7 @@ public static class DiskListing
     /// <summary>
     /// The disks that can hold music, from the output of <c>lsblk -J -b -o <see cref="Columns"/></c>: whole disks with
     /// their usable filesystems; the system disk, the one with the data partition, is left out, as the disks in use as
-    /// the root of the host, the optical drives, the loop and RAM devices
+    /// the root of the host, the optical drives, the loop and RAM devices and the boot areas of an eMMC
     /// </summary>
     /// <param name="json">The output</param>
     /// <param name="withSystem">Whether the system disk is listed too, without its filesystems</param>
@@ -110,7 +127,8 @@ public static class DiskListing
         List<Disk> disks = [];
         foreach (JsonElement device in document.RootElement.GetProperty("blockdevices").EnumerateArray())
         {
-            if (Text(device, "type") != "disk" || Text(device, "name")!.StartsWith("zram", StringComparison.Ordinal))
+            string name = Text(device, "name")!;
+            if (Text(device, "type") != "disk" || name.StartsWith("zram", StringComparison.Ordinal) || IsBootArea(name))
                 continue;
             List<JsonElement> members = [device, .. Children(device)];
             bool system = members.Any(member => Text(member, "partlabel") == DataPartitionLabel || MountPoints(member).Contains("/"));
@@ -129,12 +147,18 @@ public static class DiskListing
             disks.Add(new Disk(
                 path,
                 Text(device, "id-link") is string link ? $"/dev/disk/by-id/{link}" : path,
-                model.Length > 0 ? model : Text(device, "name")!,
+                model.Length > 0 ? model : name,
                 Text(device, "serial"),
                 Size(device),
                 Text(device, "tran"),
                 volumes,
-                system));
+                system)
+            {
+                OtherContents = system ? [] : members
+                    .Where(member => Text(member, "fstype") is string type && !Volume.Usable(type))
+                    .Select(member => $"{Text(member, "label") ?? Text(member, "path")} {(Text(member, "fstype") == "zfs_member" ? "ZFS" : Text(member, "fstype"))}")
+                    .ToList(),
+            });
         }
         return disks;
     }
@@ -142,6 +166,14 @@ public static class DiskListing
     #endregion
 
     #region Private methods
+
+    /// <summary>
+    /// Whether a device is a boot area of an eMMC, which the kernel shows next to the disk it belongs to, as
+    /// <c>mmcblk0boot0</c>
+    /// </summary>
+    /// <param name="name">The kernel name of the device</param>
+    /// <returns>Whether it is one</returns>
+    private static bool IsBootArea(string name) => name.StartsWith("mmcblk", StringComparison.Ordinal) && name.Contains("boot", StringComparison.Ordinal);
 
     /// <summary>
     /// A text column of a device

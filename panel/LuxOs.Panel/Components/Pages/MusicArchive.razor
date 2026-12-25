@@ -1,10 +1,12 @@
 @page "/music/archive/{Name}"
+@using LuxOs.Panel.Backup
 @using LuxOs.Panel.Components.Disks
 @using LuxOs.Panel.Storage
 @implements IDisposable
 @inject StorageOverview Overview
 @inject IArchiveHost Archives
 @inject MusicLibrary Library
+@inject BackupService Backups
 @inject NavigationManager Navigation
 @inject Toasts Toasts
 
@@ -422,7 +424,7 @@ else
     /// <param name="member">The disk</param>
     /// <returns>The disks</returns>
     private IReadOnlyList<Disk> Replacements(ArchiveView archive, MemberView member) =>
-        DiskChoice.Replacements(archive.Archive, member.Member, this._snapshot!.AllDisks, this.AllArchives, this.Library.Locations);
+        DiskChoice.Replacements(archive.Archive, member.Member, this._snapshot!.AllDisks, this.AllArchives, this.Library.Locations, this.Backups.Settings.Destination?.VolumeUuid);
 
     /// <summary>
     /// The disks that can join a group
@@ -430,7 +432,7 @@ else
     /// <param name="group">The group</param>
     /// <returns>The disks</returns>
     private IReadOnlyList<Disk> Additions(ArchiveGroup group) =>
-        DiskChoice.Additions(group, this._snapshot!.AllDisks, this.AllArchives, this.Library.Locations);
+        DiskChoice.Additions(group, this._snapshot!.AllDisks, this.AllArchives, this.Library.Locations, this.Backups.Settings.Destination?.VolumeUuid);
 
     /// <summary>
     /// The tone of a disk of the archive: its state in the archive when it is not online or joins, otherwise its health

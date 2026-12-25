@@ -1,4 +1,5 @@
 @page "/music"
+@using LuxOs.Panel.Backup
 @using LuxOs.Panel.Components.Disks
 @using LuxOs.Panel.Setup
 @using LuxOs.Panel.Storage
@@ -8,6 +9,7 @@
 @inject MusicLibrary Library
 @inject IMusicStorage MusicStorage
 @inject MusicSpaces Spaces
+@inject BackupService Backups
 @inject ApplianceStore Appliance
 @inject NavigationManager Navigation
 @inject Toasts Toasts
@@ -149,10 +151,10 @@ else
                         <div class="choice-list" role="group" aria-label="@L["storage.adds.archive"]">
                             @foreach (Disk disk in FreeDisks(added))
                             {
-                                <LuxCheckbox @key="disk.Path" Value="@_archiveDisks.Contains(disk.Path)" ValueChanged="@(taken => ToggleArchiveDisk(disk.Path, taken))" Disabled="Busy">
+                                <LuxCheckbox @key="disk.Path" Value="@_archiveDisks.Contains(disk.StablePath)" ValueChanged="@(taken => ToggleArchiveDisk(disk.StablePath, taken))" Disabled="Busy">
                                     <span class="choice-text">
                                         <span class="choice-title" data-marquee><span class="marquee-text">@disk.Model · @Quantities.Bytes(disk.SizeBytes)</span></span>
-                                        <span class="choice-detail" data-marquee><span class="marquee-text">@disk.Serial · @disk.Path</span></span>
+                                        <span class="choice-detail" data-marquee><span class="marquee-text">@string.Join(" · ", disk.Details)</span></span>
                                     </span>
                                 </LuxCheckbox>
                             }
@@ -653,7 +655,7 @@ else
         this._adding = true;
         try
         {
-            List<Disk> disks = this._snapshot!.AllDisks.Where(disk => this._archiveDisks.Contains(disk.Path)).ToList();
+            IReadOnlyList<Disk> disks = DiskChoice.Taken(this._snapshot!.AllDisks, this._archiveDisks);
             await this.Library.CreateArchiveAsync(this._archiveName!, this._archiveMode!, disks, CancellationToken.None);
             await this._eraseDialog!.HideAsync();
             this._archiveDisks.Clear();
@@ -675,7 +677,7 @@ else
     /// <summary>
     /// Takes a disk in or out of the new archive, suggesting the mode for the number of disks taken, as the first setup does
     /// </summary>
-    /// <param name="path">The disk</param>
+    /// <param name="path">The stable path of the disk</param>
     /// <param name="taken">Whether it is taken</param>
     private void ToggleArchiveDisk(string path, bool taken)
     {
@@ -812,7 +814,7 @@ else
     /// <param name="snapshot">The storage</param>
     /// <returns>The disks</returns>
     private IReadOnlyList<Disk> FreeDisks(StorageSnapshot snapshot) =>
-        DiskChoice.Free(snapshot.AllDisks, this.AllArchives, this.Library.Locations).OrderBy(disk => disk.SizeBytes).ToList();
+        DiskChoice.Free(snapshot.AllDisks, this.AllArchives, this.Library.Locations, this.Backups.Settings.Destination?.VolumeUuid).OrderBy(disk => disk.SizeBytes).ToList();
 
     /// <summary>
     /// What the disks hold that can be used as it is and is not a source yet: their filesystems, then the archives found
@@ -864,7 +866,7 @@ else
     /// <summary>
     /// The disks the new archive erases
     /// </summary>
-    private IEnumerable<Disk> ArchiveDisks => this._snapshot?.AllDisks.Where(disk => this._archiveDisks.Contains(disk.Path)) ?? [];
+    private IEnumerable<Disk> ArchiveDisks => this._snapshot?.AllDisks.Where(disk => this._archiveDisks.Contains(disk.StablePath)) ?? [];
 
     /// <summary>
     /// Whether a change runs
