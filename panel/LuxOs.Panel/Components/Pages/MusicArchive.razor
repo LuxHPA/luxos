@@ -193,7 +193,7 @@ else
     private (ArchiveView Archive, ArchiveGroup Group)? _extended;
 
     /// <summary>
-    /// The stable path of the new disk chosen
+    /// The identity of the new disk chosen
     /// </summary>
     private string? _newDisk;
 
@@ -339,7 +339,7 @@ else
     private async Task ReplaceAsync()
     {
         (ArchiveView archive, MemberView member) = this._replacing!.Value;
-        await this.WorkAsync(this._replaceDialog!, () => this.Archives.ReplaceAsync(archive.Archive.Name, member.Member.Guid, this._newDisk!, CancellationToken.None));
+        await this.WorkAsync(this._replaceDialog!, async () => await this.Archives.ReplaceAsync(archive.Archive.Name, member.Member.Guid, await this.NewDiskPathAsync(), CancellationToken.None));
     }
 
     /// <summary>
@@ -363,7 +363,7 @@ else
     {
         (ArchiveView archive, ArchiveGroup group) = this._extended!.Value;
         string target = group.Type == "raidz" ? group.Name : group.Members.First(member => member.State == Archive.Online).Guid;
-        await this.WorkAsync(this._addDialog!, () => this.Archives.AttachAsync(archive.Archive.Name, target, this._newDisk!, CancellationToken.None));
+        await this.WorkAsync(this._addDialog!, async () => await this.Archives.AttachAsync(archive.Archive.Name, target, await this.NewDiskPathAsync(), CancellationToken.None));
     }
 
     /// <summary>
@@ -392,6 +392,13 @@ else
     }
 
     /// <summary>
+    /// The stable path of the new disk chosen, among the disks the host has now
+    /// </summary>
+    /// <returns>The path</returns>
+    private async Task<string> NewDiskPathAsync() =>
+        DiskChoice.Taken((await this.Overview.ReadAsync(true, CancellationToken.None)).AllDisks, [this._newDisk!]).Single().StablePath;
+
+    /// <summary>
     /// The choice of the new disk, by the serial number that tells equal disks apart, then the disk chosen as one that is
     /// erased
     /// </summary>
@@ -406,11 +413,11 @@ else
                            Label="@L["storage.newDisk"]"
                            Items="choices"
                            OptionText="@(disk => $"{disk.Serial ?? disk.Model} · {Quantities.Bytes(disk.SizeBytes)}")"
-                           OptionValue="@(disk => disk.StablePath)"
+                           OptionValue="@(disk => disk.Identity)"
                            @bind-Value="_newDisk"
                            Disabled="_working" />
             </div>
-            @if (choices.Where(disk => disk.StablePath == _newDisk).ToList() is { Count: > 0 } chosen)
+            @if (choices.Where(disk => disk.Identity == _newDisk).ToList() is { Count: > 0 } chosen)
             {
                 <h3 class="data-rows-title">@L["storage.erased"]</h3>
                 <ErasedDisks Disks="chosen" />

@@ -79,7 +79,7 @@ public sealed class SetupAnswers
     public HashSet<string> Archives { get; } = [];
 
     /// <summary>
-    /// The disks of the new archive, by stable path
+    /// The disks of the new archive, by identity
     /// </summary>
     public HashSet<string> ArchiveDisks { get; } = [];
 

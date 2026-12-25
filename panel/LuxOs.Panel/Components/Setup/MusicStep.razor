@@ -1,7 +1,9 @@
+@using LuxOs.Panel.Backup
 @using LuxOs.Panel.Storage
 @inject IDiskInventory DiskInventory
 @inject IMusicStorage Storage
 @inject IArchiveHost ArchiveHost
+@inject BackupService Backups
 
 @*
     Where the music comes from: the disks of the appliance, used as they are or formatted into a new archive whose mode
@@ -60,16 +62,16 @@
                 }
             </div>
         }
-        else if (_disks.Count == 0)
+        else if (FreeDisks.Count == 0)
         {
             <EmptyState Title="@L["setup.music.noDisks"]" />
         }
         else
         {
             <div class="choice-list" role="group" aria-label="@L["setup.music.archive"]">
-                @foreach (Disk disk in _disks)
+                @foreach (Disk disk in FreeDisks)
                 {
-                    <LuxCheckbox @key="disk.Path" Value="@Answers.ArchiveDisks.Contains(disk.StablePath)" ValueChanged="@(taken => ToggleArchiveDisk(disk.StablePath, taken))">
+                    <LuxCheckbox @key="disk.Path" Value="@Answers.ArchiveDisks.Contains(disk.Identity)" ValueChanged="@(taken => ToggleArchiveDisk(disk.Identity, taken))">
                         <span class="choice-text">
                             <span class="choice-title" data-marquee><span class="marquee-text">@disk.Model · @Quantities.Bytes(disk.SizeBytes)</span></span>
                             <span class="choice-detail" data-marquee><span class="marquee-text">@string.Join(" · ", disk.Details)</span></span>
@@ -233,11 +235,11 @@ else
     /// <summary>
     /// Takes a disk into the new archive or leaves it out, and suggests the mode for the disks taken
     /// </summary>
-    /// <param name="path">The stable path of the disk</param>
+    /// <param name="identity">The identity of the disk</param>
     /// <param name="taken">Whether it is taken</param>
-    private void ToggleArchiveDisk(string path, bool taken)
+    private void ToggleArchiveDisk(string identity, bool taken)
     {
-        Toggle(this.Answers.ArchiveDisks, path, taken);
+        Toggle(this.Answers.ArchiveDisks, identity, taken);
         this.Answers.ArchiveMode = this.ArchiveDisks.Count > 0 ? ArchiveMode.Suggested(this.ArchiveDisks.Count) : null;
     }
 
@@ -273,9 +275,14 @@ else
     private SetupAnswers Answers => this.Wizard.Answers;
 
     /// <summary>
+    /// The disks a new archive can take: all but the one of the backups a restore brought back
+    /// </summary>
+    private IReadOnlyList<Disk> FreeDisks => DiskChoice.Free(this._disks!, [], [], this.Backups.Settings.Destination?.VolumeUuid).ToList();
+
+    /// <summary>
     /// The disks taken into the new archive
     /// </summary>
-    private IReadOnlyList<Disk> ArchiveDisks => this._disks?.Where(disk => this.Answers.ArchiveDisks.Contains(disk.StablePath)).ToList() ?? [];
+    private IReadOnlyList<Disk> ArchiveDisks => this._disks?.Where(disk => this.Answers.ArchiveDisks.Contains(disk.Identity)).ToList() ?? [];
 
     /// <summary>
     /// Whether the name of the new archive is one ZFS takes

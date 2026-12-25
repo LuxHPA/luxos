@@ -387,7 +387,7 @@ public sealed class StorageTests
     }
 
     /// <summary>
-    /// The disks taken for an archive are found by their stable path after the kernel names them in another order, and a
+    /// The disks taken for an archive are found after the kernel names them in another order, and a
     /// disk that is gone stops the creation
     /// </summary>
     [Fact]
@@ -396,8 +396,8 @@ public sealed class StorageTests
         Disk first = new Disk("/dev/sdb", "/dev/disk/by-id/ata-first", "First", "F1", 4_000_787_030_016, "sata", []);
         Disk second = new Disk("/dev/sda", "/dev/disk/by-id/ata-second", "Second", "S1", 4_000_787_030_016, "sata", []);
 
-        Assert.Equal([first], DiskChoice.Taken([second, first], ["/dev/disk/by-id/ata-first"]));
-        Assert.Throws<InvalidOperationException>(() => DiskChoice.Taken([second], ["/dev/disk/by-id/ata-first", "/dev/disk/by-id/ata-second"]));
+        Assert.Equal([first], DiskChoice.Taken([second, first], [first.Identity]));
+        Assert.Throws<InvalidOperationException>(() => DiskChoice.Taken([second], [first.Identity, second.Identity]));
     }
 
     /// <summary>

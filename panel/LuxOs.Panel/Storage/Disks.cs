@@ -29,6 +29,12 @@ public sealed record Disk(string Path, string StablePath, string Model, string? 
     public IReadOnlyList<string> OtherContents { get; init; } = [];
 
     /// <summary>
+    /// The disk itself, whatever name the kernel gives it: a disk without a stable path of its own is told by its model,
+    /// serial number and size too
+    /// </summary>
+    public string Identity => string.Join(' ', this.StablePath, this.Model, this.Serial, this.SizeBytes);
+
+    /// <summary>
     /// What tells it apart when it is chosen: its serial number, its connection by USB and what it holds
     /// </summary>
     public IEnumerable<string> Details =>

@@ -25,15 +25,15 @@ public static class DiskChoice
     /// The disks taken for an archive, among the disks the host has now
     /// </summary>
     /// <param name="disks">The disks of the host</param>
-    /// <param name="stablePaths">The stable paths of the disks taken</param>
+    /// <param name="identities">The identities of the disks taken</param>
     /// <returns>The disks</returns>
     /// <exception cref="InvalidOperationException">A disk taken is gone</exception>
-    public static IReadOnlyList<Disk> Taken(IReadOnlyList<Disk> disks, IReadOnlyCollection<string> stablePaths)
+    public static IReadOnlyList<Disk> Taken(IReadOnlyList<Disk> disks, IReadOnlyCollection<string> identities)
     {
-        List<Disk> taken = disks.Where(disk => stablePaths.Contains(disk.StablePath)).ToList();
-        return taken.Count == stablePaths.Count
+        List<Disk> taken = disks.Where(disk => identities.Contains(disk.Identity)).ToList();
+        return taken.Count == identities.Count
             ? taken
-            : throw new InvalidOperationException($"{string.Join(", ", stablePaths.Except(taken.Select(disk => disk.StablePath)))} is no longer attached");
+            : throw new InvalidOperationException($"{string.Join(", ", identities.Except(taken.Select(disk => disk.Identity)))} is no longer attached");
     }
 
     /// <summary>
