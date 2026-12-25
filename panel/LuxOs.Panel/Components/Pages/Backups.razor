@@ -7,6 +7,7 @@
 @inject BackupService Service
 @inject IDiskInventory DiskInventory
 @inject IArchiveHost ArchiveHost
+@inject MusicLibrary Library
 @inject Toasts Toasts
 
 @*
@@ -184,7 +185,7 @@
     #region Fields
 
     /// <summary>
-    /// The disks, or <see langword="null"/> while they are read
+    /// The disks without music, or <see langword="null"/> while they are read
     /// </summary>
     private IReadOnlyList<Disk>? _disks;
 
@@ -301,8 +302,10 @@
         this._hour = settings.Schedule.Hour;
         this._keep = settings.Keep;
         Task showing = this._dialog!.ShowAsync();
-        this._disks = await this.DiskInventory.DisksAsync(CancellationToken.None);
-        this._archives = (await this.ArchiveHost.ArchivesAsync(CancellationToken.None)).Select(archive => archive.Name).ToList();
+        IReadOnlyList<Disk> disks = await this.DiskInventory.DisksAsync(CancellationToken.None);
+        IReadOnlyList<Archive> archives = await this.ArchiveHost.ArchivesAsync(CancellationToken.None);
+        this._archives = archives.Select(archive => archive.Name).ToList();
+        this._disks = DiskChoice.Free(disks, archives, this.Library.Locations).ToList();
         await showing;
     }
 
