@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using LuxOs.Panel.Setup;
 
 namespace LuxOs.Panel.Backup;
 
@@ -19,6 +20,11 @@ public static class BackupSelection
     /// </summary>
     public const string StoppedFile = "backup-stopped.json";
 
+    /// <summary>
+    /// The configuration of the appliance while a restore writes the rest of the data
+    /// </summary>
+    public const string RestoredConfiguration = ApplianceStore.FileName + ".restored";
+
     #endregion
 
     #region Static fields
@@ -35,6 +41,7 @@ public static class BackupSelection
         "roon/database/RoonGoer/Logs",
         "lms/config/cache",
         "lms/config/logs",
+        RestoredConfiguration,
         "luxos.download",
         "luxos.upload",
         "panel/share-test",

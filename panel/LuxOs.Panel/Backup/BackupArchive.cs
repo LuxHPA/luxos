@@ -109,7 +109,7 @@ public static class BackupArchive
         string root = Path.GetFullPath(dataRoot) + Path.DirectorySeparatorChar;
         bool owners = !OperatingSystem.IsWindows() && geteuid() == 0;
         string configuration = Path.Combine(root, ApplianceStore.FileName);
-        string restored = configuration + ".restored";
+        string restored = Path.Combine(root, BackupSelection.RestoredConfiguration);
         File.Delete(restored);
         List<(string Path, TarEntry Entry)> folders = [];
         while (await reader.GetNextEntryAsync(true, cancellation) is TarEntry entry)

@@ -121,6 +121,7 @@ public sealed class BackupTests : IDisposable
     {
         string source = Directory.CreateDirectory(Path.Combine(this._folder, "source")).FullName;
         Write(source, "appliance.json", "backup");
+        Write(source, "appliance.json.restored", "left by another restore");
         Write(source, "lms/database.db", Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(3_000_000)));
         await using MemoryStream archive = new MemoryStream();
         await BackupArchive.WriteAsync(archive, new BackupManifest("lux", "0.4.0", DateTimeOffset.UtcNow), source, CancellationToken.None);
