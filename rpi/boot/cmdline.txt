@@ -1,1 +1,1 @@
-root=PARTUUID=4c555850-05 rauc.slot=A rootfstype=squashfs ro rootwait panic=10 systemd.gpt_auto=no quiet
+root=PARTUUID=4c555850-05 rauc.slot=A rootfstype=squashfs ro rootwait panic=10 systemd.gpt_auto=no cgroup_enable=memory quiet
