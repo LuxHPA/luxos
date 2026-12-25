@@ -63,7 +63,7 @@
     }
     @if (Complete)
     {
-        <LuxButton Appearance="LuxButtonAppearance.Primary" OnClick="@(() => Navigation.NavigateTo(string.Empty))">@L["setup.open"]</LuxButton>
+        <LuxButton Appearance="LuxButtonAppearance.Primary" OnClick="OpenPanel">@L["setup.open"]</LuxButton>
     }
     else
     {
@@ -190,6 +190,16 @@
         MusicLocationKind.Share => location.Key,
         _ => location.Label ?? location.Key,
     };
+
+    /// <summary>
+    /// Opens the panel: at the new name when the page is open at a name, since the setup changed it, and at the same
+    /// address otherwise
+    /// </summary>
+    private void OpenPanel()
+    {
+        bool named = new Uri(this.Navigation.BaseUri).Host.EndsWith(".local", StringComparison.OrdinalIgnoreCase);
+        this.Navigation.NavigateTo(named ? this.Addresses[0].Address! : string.Empty);
+    }
 
     /// <summary>
     /// Draws the step again after the wizard changed
