@@ -47,7 +47,32 @@ public sealed class ProcHostMetrics : IHostMetrics
     #region Public methods
 
     /// <inheritdoc />
-    public HostReading Read() => new HostReading(this.ReadCpu(), ReadTemperature(), ReadMemory(), this._disks.Read());
+    public HostReading Read() => new HostReading(this.ReadCpu(), Temperature("/sys/class/hwmon"), ReadMemory(), this._disks.Read());
+
+    /// <summary>
+    /// The temperature of the processor, from the most precise hardware monitor that measures one: the first sensor, the
+    /// package on Intel and Tctl on AMD, or the hottest core of a processor without it, as an Atom. A sensor at zero or
+    /// below measures nothing
+    /// </summary>
+    /// <param name="folder">The folder of the hardware monitors, <c>/sys/class/hwmon</c></param>
+    /// <returns>The temperature, or <see langword="null"/> when no monitor measures it</returns>
+    public static double? Temperature(string folder)
+    {
+        if (!Directory.Exists(folder))
+            return null;
+        ILookup<string, string> monitors = Directory.EnumerateDirectories(folder)
+            .Where(monitor => File.Exists(Path.Combine(monitor, "name")))
+            .ToLookup(monitor => File.ReadAllText(Path.Combine(monitor, "name")).Trim());
+        foreach (string monitor in s_monitors.SelectMany(name => monitors[name]))
+        {
+            string package = Path.Combine(monitor, "temp1_input");
+            IEnumerable<string> sensors = File.Exists(package) ? [package] : Directory.EnumerateFiles(monitor, "temp*_input");
+            long hottest = sensors.Select(sensor => long.Parse(File.ReadAllText(sensor).Trim(), CultureInfo.InvariantCulture)).DefaultIfEmpty().Max();
+            if (hottest > 0)
+                return hottest / 1000.0;
+        }
+        return null;
+    }
 
     #endregion
 
@@ -85,24 +110,6 @@ public sealed class ProcHostMetrics : IHostMetrics
                 pair => pair[0],
                 pair => long.Parse(pair[1].Trim().Split(' ')[0], CultureInfo.InvariantCulture) * 1024);
         return new MemoryReading(fields["MemTotal"] - fields["MemAvailable"], fields["MemTotal"]);
-    }
-
-    /// <summary>
-    /// The temperature of the processor: the first sensor of its hardware monitor, the package on Intel and Tctl on AMD
-    /// </summary>
-    /// <returns>The temperature, or <see langword="null"/> when the host has no such monitor</returns>
-    private static double? ReadTemperature()
-    {
-        Dictionary<string, string> monitors = Directory.Exists("/sys/class/hwmon")
-            ? Directory.EnumerateDirectories("/sys/class/hwmon")
-                .Where(monitor => File.Exists(Path.Combine(monitor, "name")) && File.Exists(Path.Combine(monitor, "temp1_input")))
-                .GroupBy(monitor => File.ReadAllText(Path.Combine(monitor, "name")).Trim())
-                .ToDictionary(group => group.Key, group => group.First())
-            : [];
-        string? chosen = s_monitors.Where(monitors.ContainsKey).Select(name => monitors[name]).FirstOrDefault();
-        return chosen is null
-            ? null
-            : long.Parse(File.ReadAllText(Path.Combine(chosen, "temp1_input")).Trim(), CultureInfo.InvariantCulture) / 1000.0;
     }
 
     #endregion
