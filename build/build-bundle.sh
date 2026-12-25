@@ -9,9 +9,9 @@ slot=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
 bundle=$(mkdir -p "$(dirname "$2")" && cd "$(dirname "$2")" && pwd)/$(basename "$2")
 keys=$(cd "${LUXOS_KEYS:-$repo/keys}" && pwd)
 
-docker build -q --platform linux/arm64 -t luxos-build "$repo/build" >/dev/null
+docker build -q -t luxos-build "$repo/build" >/dev/null
 rm -f "$bundle"
-docker run --rm --platform linux/arm64 \
+docker run --rm \
   -v "$slot:/slot.raw:ro" \
   -v "$keys:/keys:ro" \
   -v "$(dirname "$bundle"):/output" \

@@ -33,10 +33,10 @@ docker run --rm -v "$repo:/src/luxos:ro" -v "$repo/../luxdesign:/src/luxdesign:r
   cp /usr/share/dotnet/LICENSE.txt /usr/share/dotnet/ThirdPartyNotices.txt "$licenses/dotnet/"
   chmod -R u=rwX,go=rX /out'
 
-docker build --platform linux/arm64 -t luxos-build "$repo/build"
+docker build -t luxos-build "$repo/build"
 docker volume create luxos-build-cache >/dev/null
 
-container=(docker run --rm --privileged --platform linux/arm64 -v "$repo:/src:ro" -v luxos-build-cache:/cache)
+container=(docker run --rm --privileged -v "$repo:/src:ro" -v luxos-build-cache:/cache)
 mkosi=(
   --workspace-directory="$cache/workspace"
   --package-cache-directory=/cache/packages

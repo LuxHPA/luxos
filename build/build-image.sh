@@ -36,10 +36,10 @@ docker build --platform linux/amd64 --build-arg VERSION="$panel_version" -f "$wo
 docker save --output "$work/panel/usr/lib/lux/panel/luxos-panel.tar" "$panel_image"
 echo "$panel_image" >"$work/panel/usr/lib/lux/panel/image"
 
-docker build --platform linux/arm64 -t luxos-build "$repo/build"
+docker build -t luxos-build "$repo/build"
 docker volume create luxos-build-cache >/dev/null
 
-container=(docker run --rm --privileged --platform linux/arm64 -v "$repo:/src:ro" -v luxos-build-cache:/cache)
+container=(docker run --rm --privileged -v "$repo:/src:ro" -v luxos-build-cache:/cache)
 mkosi=(
   --workspace-directory="$cache/workspace"
   --package-cache-directory=/cache/packages
