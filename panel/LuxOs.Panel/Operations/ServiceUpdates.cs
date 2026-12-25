@@ -12,8 +12,7 @@ public static class ServiceUpdates
 
     /// <summary>
     /// The version a service can move to, with the reason it is not known when its source did not answer: for LuxDSP
-    /// and LuxPlayer their latest release, for a service in an image its latest release tag, none for Roon Server,
-    /// which updates itself
+    /// and LuxPlayer their latest release, for a service in an image its latest release tag
     /// </summary>
     /// <param name="result">The last check, none before the first one ends</param>
     /// <param name="entry">The service</param>

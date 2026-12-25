@@ -154,8 +154,8 @@ public sealed class ServiceOperations
         else
         {
             ContainerBlueprint blueprint = entry.Container!;
-            string tag = blueprint.FixedTag ?? (await this.LatestTagAsync(blueprint.Repository, cancellation)).ToString();
-            await this._containers.InstallAsync(id, blueprint, tag, cancellation);
+            SemanticVersion tag = await this.LatestTagAsync(blueprint.Repository, cancellation);
+            await this._containers.InstallAsync(id, blueprint, tag.ToString(), cancellation);
         }
         if (entry.Removable)
             await this._appliance.UpdateAsync(settings => settings with { Services = [.. (settings.Services ?? []).Union([id])] });

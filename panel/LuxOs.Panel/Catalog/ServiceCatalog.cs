@@ -33,7 +33,7 @@ public sealed class ServiceCatalog
             new CatalogEntry(ServiceId.LuxDsp, "LuxDSP", true, false, 8790, UpdatePolicy.Lux, new LuxDspBlueprint(settings, appliance)),
             new CatalogEntry(ServiceId.LuxPlayer, "LuxPlayer", true, false, null, UpdatePolicy.Lux, null),
             new CatalogEntry(ServiceId.Lms, "LMS", true, true, 9000, UpdatePolicy.Image, new LmsBlueprint(settings)),
-            new CatalogEntry(ServiceId.Roon, "Roon Server", true, true, null, UpdatePolicy.Self, new RoonBlueprint(settings)),
+            new CatalogEntry(ServiceId.Roon, "Roon Server", true, true, null, UpdatePolicy.Image, new RoonBlueprint(settings)),
             new CatalogEntry(ServiceId.Caddy, "Webserver", false, false, null, UpdatePolicy.Image, new CaddyBlueprint(settings)),
             new CatalogEntry(ServiceId.Panel, "Admin", false, false, null, UpdatePolicy.Image, null),
         ];

@@ -7,7 +7,7 @@ namespace LuxOs.Panel.Operations;
 
 /// <summary>
 /// The versions available, checked on request: Lux OS from its releases, Lux from the releases of LuxDSP and LuxPlayer,
-/// the other services from the release tags of their images. Roon Server updates itself and is not checked
+/// the other services from the release tags of their images
 /// </summary>
 public sealed class UpdateCheck
 {

@@ -76,13 +76,13 @@ public sealed class ServiceCatalogTests
     public void RoonRunsTheImageOfRoonLabsOnTheHostNetwork()
     {
         ContainerBlueprint roon = this._catalog[ServiceId.Roon].Container!;
-        Docker.DotNet.Models.CreateContainerParameters parameters = roon.Parameters(ServiceId.Roon, roon.FixedTag!);
+        Docker.DotNet.Models.CreateContainerParameters parameters = roon.Parameters(ServiceId.Roon, "1.0.8");
 
-        Assert.Equal("ghcr.io/roonlabs/roonserver:latest", parameters.Image);
+        Assert.Equal("ghcr.io/roonlabs/roonserver:1.0.8", parameters.Image);
         Assert.Equal("host", parameters.HostConfig!.NetworkMode);
         Assert.Equal(["/var/lib/lux/roon:/Roon", "/srv/music:/Music:ro,rslave"], parameters.HostConfig!.Binds);
         Assert.Contains("TZ=Europe/Rome", parameters.Env!);
-        Assert.Equal(UpdatePolicy.Self, this._catalog[ServiceId.Roon].Update);
+        Assert.Equal(UpdatePolicy.Image, this._catalog[ServiceId.Roon].Update);
     }
 
     [Fact]

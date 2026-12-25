@@ -14,9 +14,4 @@ public enum UpdatePolicy
     /// By the release tags of its image
     /// </summary>
     Image,
-
-    /// <summary>
-    /// By itself, inside its container
-    /// </summary>
-    Self,
 }

@@ -61,13 +61,6 @@ public abstract class ContainerBlueprint
     }
 
     /// <summary>
-    /// The version a container of the image runs: its release tag, none for a service that updates itself
-    /// </summary>
-    /// <param name="tag">The tag of the image of the container</param>
-    /// <returns>The version, none when it is not known</returns>
-    public virtual string? VersionOf(string tag) => this.FixedTag is null ? tag : null;
-
-    /// <summary>
     /// Creates the folders and the files of the data of the service that the container expects
     /// </summary>
     public virtual void Prepare()
@@ -107,12 +100,6 @@ public abstract class ContainerBlueprint
     /// The image repository, as <c>caddy</c> or <c>ghcr.io/luxhpa/luxdsp</c>
     /// </summary>
     public abstract string Repository { get; }
-
-    /// <summary>
-    /// The tag the service always runs, for a service that updates itself; <see langword="null"/> when the panel
-    /// installs release tags
-    /// </summary>
-    public virtual string? FixedTag => null;
 
     /// <summary>
     /// The name of the container
