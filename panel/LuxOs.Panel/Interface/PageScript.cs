@@ -64,13 +64,6 @@ public sealed class PageScript : IAsyncDisposable
     public async Task ShowDialogAsync(ElementReference dialog) => await (await this.ModuleAsync()).InvokeVoidAsync("showDialog", dialog);
 
     /// <summary>
-    /// Closes a dialog, giving the focus back to what opened it
-    /// </summary>
-    /// <param name="dialog">The dialog element</param>
-    /// <returns>A task that completes when the dialog is closed</returns>
-    public async Task CloseDialogAsync(ElementReference dialog) => await (await this.ModuleAsync()).InvokeVoidAsync("closeDialog", dialog);
-
-    /// <summary>
     /// Starts the upload of the file chosen in a file input, in pieces over HTTP; the server reports its progress
     /// </summary>
     /// <param name="input">The file input</param>

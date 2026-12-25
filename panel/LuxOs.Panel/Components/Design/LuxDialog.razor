@@ -1,12 +1,13 @@
 @inject PageScript Script
 
-@* A modal dialog: title, content that scrolls under it and actions at the bottom right; Escape and a tap on the scrim cancel it; the focus goes to its first field, or to its first action that destroys nothing, and back to what opened it *@
+@* A modal dialog: title, content that scrolls under it and actions at the bottom right; Escape and a tap on the scrim cancel it; the focus goes to its first field, or to its first action that destroys nothing, and back to what opened it. The page closes it when it is drawn closed, which reaches a browser that lost the connection too *@
 <dialog @ref="_dialog"
         class="lux-dialog @Class"
         style="--dialog-width: @(Width)px"
         aria-labelledby="@(AriaLabel is null ? _titleId : null)"
         aria-label="@AriaLabel"
         data-close-on-scrim
+        data-closed="@(!_open)"
         @oncancel="CancelAsync"
         @oncancel:preventDefault
         @onclose="ClosedNativelyAsync"
@@ -71,7 +72,7 @@
     /// <summary>
     /// Closes the dialog
     /// </summary>
-    /// <returns>A task that completes when the dialog is closed</returns>
+    /// <returns>A task that completes when <see cref="Closed"/> has run</returns>
     public async Task HideAsync()
     {
         if (!this._open)
@@ -80,7 +81,6 @@
         this._open = false;
         this._showing?.TrySetResult();
         this._showing = null;
-        await this.Script.CloseDialogAsync(this._dialog);
         this.StateHasChanged();
         await this.Closed.InvokeAsync();
     }

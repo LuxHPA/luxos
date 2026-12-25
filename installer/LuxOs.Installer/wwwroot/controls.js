@@ -325,8 +325,8 @@ export function showDialog(dialog) {
 }
 
 /** Closes a dialog and gives the focus back to what opened it. */
-export function closeDialog(dialog) {
-  if (!dialog || !dialog.open) {
+function closeDialog(dialog) {
+  if (!dialog.open) {
     return;
   }
   dialog.querySelectorAll('.lux-snackbar-region[popover]:popover-open').forEach((region) => region.hidePopover());
@@ -337,6 +337,12 @@ export function closeDialog(dialog) {
     opener.focus();
   }
 }
+
+/** A dialog drawn closed closes, also when it was drawn while the connection was lost: the page receives it once back. */
+new MutationObserver((records) => records
+  .filter(({ target }) => target.dataset.closed !== undefined)
+  .forEach(({ target }) => closeDialog(target)))
+  .observe(document, { subtree: true, attributeFilter: ['data-closed'] });
 
 /** The dialog whose scrim the press now down started on, outside any popup open at that moment. */
 let pressedScrim = null;

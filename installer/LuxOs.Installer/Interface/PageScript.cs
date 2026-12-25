@@ -57,13 +57,6 @@ public sealed class PageScript : IAsyncDisposable
     /// <returns>A task that completes when the dialog is open</returns>
     public async Task ShowDialogAsync(ElementReference dialog) => await (await this.ModuleAsync()).InvokeVoidAsync("showDialog", dialog);
 
-    /// <summary>
-    /// Closes a dialog, giving the focus back to what opened it
-    /// </summary>
-    /// <param name="dialog">The dialog element</param>
-    /// <returns>A task that completes when the dialog is closed</returns>
-    public async Task CloseDialogAsync(ElementReference dialog) => await (await this.ModuleAsync()).InvokeVoidAsync("closeDialog", dialog);
-
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
