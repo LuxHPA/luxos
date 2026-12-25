@@ -1,0 +1,4 @@
+enable lux-sshd.service
+enable lux-lan-firewall.service
+disable getty@.service
+disable reboot.target

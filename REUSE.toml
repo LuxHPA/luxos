@@ -6,6 +6,7 @@ path = [
     ".gitignore",
     "*.md",
     "build/**",
+    "common/**",
     "console/**",
     "image/*",
     "image/initrd/**",
@@ -15,6 +16,12 @@ path = [
     "image/mkosi.sandbox/etc/apt/sources.list.d/**",
     "installer/**",
     "panel/**",
+    "rpi/*",
+    "rpi/boot/**",
+    "rpi/firmware/**",
+    "rpi/initrd/**",
+    "rpi/mkosi.extra/**",
+    "rpi/mkosi.sandbox/etc/apt/*.d/**",
     "stick/**",
     "test/**",
 ]
@@ -35,4 +42,9 @@ SPDX-License-Identifier = "LicenseRef-PublicKey"
 [[annotations]]
 path = "image/mkosi.sandbox/etc/apt/keyrings/nvidia-cuda.gpg"
 SPDX-FileCopyrightText = "NVIDIA Corporation (https://developer.download.nvidia.com/compute/cuda/repos)"
+SPDX-License-Identifier = "LicenseRef-PublicKey"
+
+[[annotations]]
+path = "rpi/mkosi.sandbox/etc/apt/keyrings/raspberrypi.gpg"
+SPDX-FileCopyrightText = "Raspberry Pi Ltd (https://archive.raspberrypi.com/debian/raspberrypi.gpg.key)"
 SPDX-License-Identifier = "LicenseRef-PublicKey"

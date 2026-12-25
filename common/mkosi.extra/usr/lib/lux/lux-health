@@ -1,0 +1,34 @@
+#!/bin/bash
+# Confirms the booted slot with RAUC once every check in /usr/lib/lux/health.d passes.
+#
+# A slot on trial, written by an update and not yet confirmed, that is not healthy LUX_HEALTH_TIMEOUT seconds after the
+# kernel started restarts the machine, and the bootloader goes back to the other slot after the last try. Once the booted
+# slot is confirmed, a trial slot that the bootloader gave up on is marked bad. lux-trial knows the bootloader of the
+# image.
+set -euo pipefail
+
+trial=/usr/lib/lux/lux-trial
+health=/usr/lib/lux/health.d
+
+slot=$(/usr/lib/lux/lux-slot)
+[[ $slot == A ]] && other=B || other=A
+# An update installed while the checks run puts the other slot on trial for the next boot
+trials=$("$trial" list)
+
+until run-parts --exit-on-error "$health"; do
+    read -r uptime _ </proc/uptime
+    if grep -qx "$slot" <<<"$trials" && (( ${uptime%.*} >= LUX_HEALTH_TIMEOUT )); then
+        echo "Slot $slot is not healthy ${LUX_HEALTH_TIMEOUT}s after boot: restarting"
+        "$trial" abandon
+        systemctl reboot
+        exit 1
+    fi
+    sleep 5
+done
+
+"$trial" confirm "$slot"
+if grep -qx "$other" <<<"$trials"; then
+    rauc status mark-bad other
+    "$trial" end "$other"
+fi
+echo "Slot $slot confirmed"

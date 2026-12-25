@@ -1,0 +1,17 @@
+#!/bin/bash
+# Runs a command in the folder of a boot partition of the card, mounted for the command alone.
+# Usage: lux-with-partition <name> ro|rw <command> [argument...]
+set -euo pipefail
+
+device=$(/usr/lib/lux/lux-partition "$1")
+mode=$2
+shift 2
+
+folder=/run/lux/partition
+mkdir -p "$folder"
+exec {lock}>"$folder.lock"
+flock "$lock"
+mount -t vfat -o "$mode,umask=0077" "$device" "$folder"
+trap 'cd / && umount "$folder"' EXIT
+cd "$folder"
+"$@"

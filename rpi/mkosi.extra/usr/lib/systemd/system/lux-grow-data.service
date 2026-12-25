@@ -1,0 +1,11 @@
+[Unit]
+Description=Grow the data partition to the end of the card
+RequiresMountsFor=/data
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/lux/lux-grow-data
+
+[Install]
+WantedBy=multi-user.target

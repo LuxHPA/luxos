@@ -1,0 +1,14 @@
+[Unit]
+Description=Read network.txt on the card
+RequiresMountsFor=/var/lib/lux
+Before=NetworkManager.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+RuntimeDirectory=lux-network-import
+RuntimeDirectoryMode=0700
+ExecStart=/usr/lib/lux/lux-network-import
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,7 @@
+# The data partition is mounted on /data and /etc is laid over it by the initrd.
+
+# Transient writes: /var is an overlay with its upper layer in RAM.
+overlay  /var  overlay  lowerdir=/var,upperdir=/run/lux/var/upper,workdir=/run/lux/var/work,x-systemd.requires=lux-storage.service  0  0
+
+# Persistent state on the data partition.
+/data/lux         /var/lib/lux         none  bind,x-systemd.requires=lux-storage.service  0  0

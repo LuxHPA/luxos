@@ -1,0 +1,19 @@
+#!/bin/sh
+# Writes the RAUC configuration: the settings of the image, in /usr/lib/lux/rauc, and the slots of the disk the system
+# booted from, by PARTUUID. On a Raspberry Pi every system slot has a boot partition.
+set -eu
+
+slot() {
+    device=$(/usr/lib/lux/lux-partition "$2")
+    [ -n "$device" ] || return 0
+    printf '\n[slot.%s]\ndevice=/dev/disk/by-partuuid/%s\ntype=%s\n%s\n' "$1" "$(lsblk -no PARTUUID "$device")" "$3" "$4"
+}
+
+mkdir -p /run/rauc
+{
+    cat /usr/lib/lux/rauc/system.conf /usr/lib/lux/rauc/bootloader.conf
+    slot system.0 luxsystem-a raw bootname=A
+    slot system.1 luxsystem-b raw bootname=B
+    slot boot.0 luxboot-a vfat parent=system.0
+    slot boot.1 luxboot-b vfat parent=system.1
+} >/run/rauc/system.conf

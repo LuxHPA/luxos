@@ -1,7 +1,7 @@
 using System.Net;
 using System.Runtime.Versioning;
 using System.Text.RegularExpressions;
-using LuxOs.Installer.Network;
+using LuxOs.Network;
 
 namespace LuxOs.Installer.Tests;
 

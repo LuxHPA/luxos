@@ -14,7 +14,7 @@ using LuxOs.Installer.Disks;
 using LuxOs.Installer.Installation;
 using LuxOs.Installer.Interface;
 using LuxOs.Installer.Machine;
-using LuxOs.Installer.Network;
+using LuxOs.Network;
 using LuxOs.Installer.Partitioning;
 using LuxOs.Installer.SystemImage;
 using Microsoft.AspNetCore.Localization;
@@ -24,8 +24,7 @@ if (args is ["network", string connections] && OperatingSystem.IsLinux())
 {
     try
     {
-        foreach (Keyfile keyfile in NetworkFile.Read(new InstallerOptions().NetworkFile).Keyfiles())
-            await keyfile.WriteAsync(connections, CancellationToken.None);
+        await NetworkFile.Read(new InstallerOptions().NetworkFile).WriteAsync(connections, CancellationToken.None);
         return 0;
     }
     catch (NetworkFileException error)

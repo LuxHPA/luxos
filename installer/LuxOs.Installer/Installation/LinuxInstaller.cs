@@ -4,7 +4,7 @@ using LuxOs.Installer.Boot;
 using LuxOs.Installer.Commands;
 using LuxOs.Installer.Configuration;
 using LuxOs.Installer.Disks;
-using LuxOs.Installer.Network;
+using LuxOs.Network;
 using LuxOs.Installer.Partitioning;
 using LuxOs.Installer.SystemImage;
 using Microsoft.Extensions.Options;
@@ -93,7 +93,7 @@ public sealed class LinuxInstaller : IInstaller
         progress.Report(InstallStep.Prepare, 0);
         PartitionPlan plan = this._layout.Plan(disk.Bytes, disk.SectorBytes);
         this._image.Check(plan.Bytes(PartitionRole.SystemA));
-        IReadOnlyList<Keyfile> connections = NetworkFile.Read(this._options.NetworkFile).Keyfiles();
+        NetworkSettings network = NetworkFile.Read(this._options.NetworkFile);
         // The kernel gives the name of a disk detached since the choice to the next one attached
         if (!(await this._inventory.ListAsync(cancellationToken)).Contains(disk))
             throw new InvalidOperationException($"{disk.DisplayName} is no longer {disk.Path}");
@@ -123,8 +123,7 @@ public sealed class LinuxInstaller : IInstaller
 
         await using (Mount data = await this.MountAsync(devices[PartitionRole.Data], "data", cancellationToken))
         {
-            foreach (Keyfile connection in connections)
-                await connection.WriteAsync(Path.Combine(data.Folder, ConnectionsFolder), cancellationToken);
+            await network.WriteAsync(Path.Combine(data.Folder, ConnectionsFolder), cancellationToken);
         }
         progress.Report(InstallStep.Network, 1);
     }

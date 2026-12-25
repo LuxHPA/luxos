@@ -1,8 +1,2 @@
 enable lux-console.service
 enable lux-console-menu.service
-enable lux-sshd.service
-enable lux-lan-firewall.service
-disable ssh.service
-disable ssh.socket
-disable getty@.service
-disable reboot.target

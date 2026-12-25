@@ -1,5 +1,5 @@
 using System.Net;
-using LuxOs.Installer.Network;
+using LuxOs.Network;
 
 namespace LuxOs.Installer.Tests;
 

@@ -1,0 +1,12 @@
+[Unit]
+Description=Confirm the booted system slot
+# After the panel of the slot replaced an older one, so the check is on the panel the slot brings
+After=lux-rauc-config.service lux-panel.service
+
+[Service]
+Type=exec
+Environment=LUX_HEALTH_TIMEOUT=900
+ExecStart=/usr/lib/lux/lux-health
+
+[Install]
+WantedBy=multi-user.target

@@ -1,8 +1,9 @@
 # Lux OS network file
 #
-# Copy this file as network.txt onto the FAT partition of the stick and fill
-# it in. The stick reads it at every start, and the installation copies the
-# network onto the installed system.
+# Copy this file as network.txt next to it, on the installation stick or on
+# the card of the Raspberry Pi, and fill it in. Both read it at every start.
+# The installation copies the network onto the installed system; on the
+# Raspberry Pi a changed file replaces the network set in Admin.
 #
 # The Ethernet port always works: with DHCP, unless [ethernet] gives it a
 # static address. Fill in [wifi] to join a Wi-Fi network as well.

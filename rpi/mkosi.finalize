@@ -1,0 +1,21 @@
+#!/bin/bash
+# Leaves in /boot the files of the boot partition next to the initrd: the firmware, the two kernels, the device trees and
+# the overlays, and the configuration of rpi/boot. The device tree of a board comes from the kernel that runs on it.
+set -euo pipefail
+
+boot=$BUILDROOT/boot
+modules=$BUILDROOT/usr/lib/modules
+firmware=$BUILDROOT/usr/lib/raspi-firmware
+v8=$(cd "$modules" && ls -d -- *-v8)
+pi5=$(cd "$modules" && ls -d -- *-2712)
+
+mv "$boot/vmlinuz-$v8" "$boot/kernel8.img"
+mv "$boot/vmlinuz-$pi5" "$boot/kernel_2712.img"
+
+cp "$modules/$v8"/dtb/broadcom/bcm271[01]-*.dtb "$modules/$pi5"/dtb/broadcom/bcm2712*.dtb "$boot/"
+cp -r "$modules/$pi5/dtb/overlays" "$boot/overlays"
+rm -r "${modules:?}"/*/dtb
+
+cp "$firmware"/start{,_cd,4,4cd}.elf "$firmware"/fixup{,_cd,4,4cd}.dat "$firmware"/{bootcode.bin,LICENCE.broadcom} "$boot/"
+rm -r "${firmware:?}"
+cp "$SRCDIR"/rpi/boot/* "$boot/"

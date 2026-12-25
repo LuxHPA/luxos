@@ -1,0 +1,34 @@
+#!/bin/bash
+# Prepares the slot: an initrd with the modules of the kernels of the image; an empty machine ID, which the initrd fills
+# on the data partition; resolv.conf managed by NetworkManager in /run; the users and groups of the image for
+# systemd-sysusers; the mount point of the data partition.
+set -euo pipefail
+
+kernels=$(ls "$BUILDROOT/usr/lib/modules")
+initrd_kernels=$(zstd -dc "$BUILDROOT/boot/initrd.img" | cpio -it --quiet | sed -n 's|^usr/lib/modules/\([^/]*\)/.*|\1|p' | sort -u)
+if [[ $initrd_kernels != "$kernels" ]]; then
+    echo "The initrd carries the modules of $initrd_kernels, the image the kernels $kernels" >&2
+    exit 1
+fi
+
+truncate -s 0 "$BUILDROOT/etc/machine-id"
+ln -sf /run/NetworkManager/resolv.conf "$BUILDROOT/etc/resolv.conf"
+
+{
+    while IFS=: read -r name _ gid _; do
+        echo "g $name $gid"
+    done <"$BUILDROOT/etc/group"
+    while IFS=: read -r name _ uid gid gecos home shell; do
+        echo "u $name $uid:$gid \"${gecos:--}\" $home $shell"
+    done <"$BUILDROOT/etc/passwd"
+    while IFS=: read -r group _ _ members; do
+        for member in ${members//,/ }; do
+            echo "m $member $group"
+        done
+    done <"$BUILDROOT/etc/group"
+} >"$BUILDROOT/usr/lib/sysusers.d/00-lux-image.conf"
+
+mkdir -p "$BUILDROOT/data"
+
+# NetworkManager reads only keyfiles that root alone can read
+chmod 0600 "$BUILDROOT"/usr/lib/NetworkManager/system-connections/*.nmconnection

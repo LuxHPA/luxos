@@ -1,0 +1,14 @@
+#!/bin/sh
+# Unpacks the LuxPlayer of the slot in its folder of the data partition, as Admin installs the later versions.
+set -eu
+
+slot=/usr/lib/lux/luxplayer
+
+rm -rf /var/lib/lux/luxplayer.install
+mkdir /var/lib/lux/luxplayer.install
+cd /var/lib/lux/luxplayer.install
+tar -xzf "$slot/luxplayer-linux-arm64.tar.gz" --no-same-owner
+cp "$slot/version" luxplayer/version
+sync -f .
+mv luxplayer ../luxplayer
+rmdir ../luxplayer.install

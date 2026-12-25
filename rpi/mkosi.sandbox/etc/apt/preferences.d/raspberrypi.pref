@@ -1,0 +1,8 @@
+# The kernel, the firmware of the board and the one of its Wi-Fi come from Raspberry Pi, everything else from Debian.
+Package: *
+Pin: origin archive.raspberrypi.com
+Pin-Priority: 100
+
+Package: src:linux raspi-firmware firmware-brcm80211
+Pin: origin archive.raspberrypi.com
+Pin-Priority: 990

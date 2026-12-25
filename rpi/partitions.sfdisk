@@ -1,0 +1,14 @@
+# The partitions of the card, for sfdisk: the MBR every model starts from, with the disk identifier that cmdline.txt names.
+# 1 the start of the firmware and network.txt, 2 and 3 the boot partitions A and B, 5 and 6 the system slots A and B,
+# 7 the data, which the first boot grows to the end of the card.
+label: dos
+label-id: 0x4c555850
+unit: sectors
+
+1 : start=8192, size=131072, type=c
+2 : size=262144, type=c
+3 : size=262144, type=c
+4 : start=663552, type=f
+5 : size=1572864, type=83
+6 : size=1572864, type=83
+7 : type=83

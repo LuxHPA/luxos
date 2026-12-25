@@ -1,0 +1,17 @@
+#!/bin/bash
+# Grows the data partition, and the extended one that holds it, to the end of the card, then its file system.
+set -euo pipefail
+
+data=$(/usr/lib/lux/lux-partition luxdata)
+disk=/dev/$(lsblk -no PKNAME "$data")
+number=$(lsblk -no PARTN "$data")
+sysfs=/sys/class/block
+
+end=$(($(<"$sysfs/${data#/dev/}/start") + $(<"$sysfs/${data#/dev/}/size")))
+if ((end + 2048 < $(<"$sysfs/${disk#/dev/}/size"))); then
+    for partition in 4 "$number"; do
+        echo ', +' | sfdisk --quiet --no-reread --force -N "$partition" "$disk"
+    done
+    partx --update --nr "$number" "$disk"
+fi
+resize2fs "$data"

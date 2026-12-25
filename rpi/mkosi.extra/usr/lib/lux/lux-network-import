@@ -1,0 +1,20 @@
+#!/bin/bash
+# Makes the network of network.txt, on the partition of the card that computers show, the network of the machine in place
+# of the one set in Admin, when the file is new or changed since the last time. A file with a mistake changes nothing.
+set -euo pipefail
+
+work=$RUNTIME_DIRECTORY
+imported=/var/lib/lux/network.sha256
+connections=/etc/NetworkManager/system-connections
+
+/usr/lib/lux/lux-with-partition luxfirmware ro sh -c '[ ! -e network.txt ] || cp network.txt "$1"' sh "$work/"
+[[ -e $work/network.txt ]] || exit 0
+digest=$(sha256sum <"$work/network.txt")
+[[ -e $imported && $(<"$imported") == "$digest" ]] && exit 0
+
+/usr/lib/luxos-network/luxos-network "$work/network.txt" "$work/connections"
+find "$connections" -name '*.nmconnection' -delete
+install -m 0600 -t "$connections" "$work"/connections/*
+sync -f "$connections"
+echo "$digest" >"$imported"
+echo "The network is the one of network.txt"

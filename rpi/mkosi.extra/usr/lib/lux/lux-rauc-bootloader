@@ -1,0 +1,56 @@
+#!/bin/bash
+# The bootloader backend of RAUC for the firmware of the Raspberry Pi, where slot A starts from partition 2 and slot B
+# from partition 3.
+#
+# autoboot.txt names the partition of the confirmed slot, which every start boots, and under [tryboot] the one of the
+# other slot, which boots once when the restart asks for it. Making the other slot the primary one asks for it in
+# reboot-param, which systemd hands to the kernel with the next restart. Confirming that slot swaps the two partitions.
+# /data/rauc/state.A and state.B hold the state of the slots: good, bad, or trial until a slot is confirmed or given up.
+set -euo pipefail
+
+reboot_param=/run/systemd/reboot-param
+state=/data/rauc/state
+
+confirmed() {
+    /usr/lib/lux/lux-with-partition luxfirmware ro \
+        sed -n '/^\[tryboot\]/q; s/^boot_partition=2$/A/p; s/^boot_partition=3$/B/p' autoboot.txt
+}
+
+# The new text is as long as the old one and goes over it: a power cut leaves the file with one or the other
+swap() {
+    /usr/lib/lux/lux-with-partition luxfirmware rw sh -c \
+        'text=$(sed "/^boot_partition=/y/23/32/" autoboot.txt) && echo "$text" | dd of=autoboot.txt bs=512 conv=notrunc,fsync status=none'
+}
+
+case $1 in
+get-primary)
+    slot=$(/usr/lib/lux/lux-slot)
+    if [[ -e $reboot_param ]]; then
+        [[ $slot == A ]] && slot=B || slot=A
+    fi
+    echo "$slot"
+    ;;
+set-primary)
+    if [[ $2 == "$(confirmed)" ]]; then
+        rm -f "$reboot_param"
+    else
+        echo trial >"$state.$2"
+        echo "0 tryboot" >"$reboot_param"
+    fi
+    ;;
+get-state)
+    case $(cat "$state.$2" 2>/dev/null) in
+    good | trial) echo good ;;
+    *) echo bad ;;
+    esac
+    ;;
+set-state)
+    if [[ $2 == "$(/usr/lib/lux/lux-slot)" ]]; then
+        if [[ $3 == good && $2 != "$(confirmed)" ]]; then swap; fi
+    else
+        # RAUC marks a slot bad before it writes it: a restart in the meantime must not try it
+        rm -f "$reboot_param"
+    fi
+    echo "$3" >"$state.$2"
+    ;;
+esac

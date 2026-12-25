@@ -1,0 +1,13 @@
+#!/bin/sh
+# The slots on trial, for lux-health, in the states that lux-rauc-bootloader keeps.
+#
+#   lux-trial list           Prints the slots on trial, one per line.
+#   lux-trial confirm SLOT   Confirms the booted slot.
+#   lux-trial end SLOT       Nothing: marking the slot bad ended its trial.
+#   lux-trial abandon        Nothing: the firmware goes back to the confirmed slot with any restart.
+set -eu
+
+case $1 in
+list) sed -s -n '/^trial$/F' /data/rauc/state.* 2>/dev/null | sed 's/.*\.//' ;;
+confirm) rauc status mark-good booted ;;
+esac

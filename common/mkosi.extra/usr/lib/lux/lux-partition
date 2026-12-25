@@ -1,0 +1,24 @@
+#!/bin/sh
+# Prints the device of a partition of the disk the system is on: luxboot, luxsystem-a, luxsystem-b or luxdata, as the GPT
+# of a PC names them. The MBR of a Raspberry Pi card has numbers alone, listed here; its boot partitions are luxfirmware,
+# luxboot-a and luxboot-b. Prints nothing for a partition the disk does not have.
+# Usage: lux-partition <name> [mount point of the system]
+set -eu
+
+disk=/dev/$(lsblk -no PKNAME "$(findmnt -no SOURCE "${2:-/}")")
+column=PARTLABEL
+wanted=$1
+if [ "$(lsblk -dno PTTYPE "$disk")" = dos ]; then
+    column=PARTN
+    case $1 in
+        luxfirmware) wanted=1 ;;
+        luxboot-a) wanted=2 ;;
+        luxboot-b) wanted=3 ;;
+        luxsystem-a) wanted=5 ;;
+        luxsystem-b) wanted=6 ;;
+        luxdata) wanted=7 ;;
+    esac
+fi
+lsblk -lnpo "NAME,$column" "$disk" | while read -r device value; do
+    if [ "$value" = "$wanted" ]; then echo "$device"; fi
+done

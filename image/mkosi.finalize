@@ -1,38 +1,12 @@
 #!/bin/bash
-# Prepares the slot: the kernel and the initrd under fixed names in /boot, where GRUB reads them with the kernel command
-# line of kernel.cfg; an empty machine ID, which the initrd fills on the data partition; resolv.conf managed by
-# NetworkManager in /run; the users and groups of the image for systemd-sysusers; the mount points of the data
-# partition and of the music.
+# Prepares the slot of a PC: the kernel under a fixed name in /boot, where GRUB reads it with the kernel command line of
+# kernel.cfg; the mounts of the containers, of the file shares and of the music.
 set -euo pipefail
 
 kver=$(ls "$BUILDROOT/usr/lib/modules")
 mv "$BUILDROOT/boot/vmlinuz-$kver" "$BUILDROOT/boot/vmlinuz"
-initrd_kver=$(zstd -dc "$BUILDROOT/boot/initrd.img" | cpio -it --quiet | sed -n 's|^usr/lib/modules/\([^/]*\)/.*|\1|p' | sort -u)
-if [[ $initrd_kver != "$kver" ]]; then
-    echo "The initrd carries the modules of $initrd_kver, the image the kernel $kver" >&2
-    exit 1
-fi
 cmdline=$(python3 -c 'import json, os; print(" ".join(json.load(open(os.environ["MKOSI_CONFIG"]))["KernelCommandLine"]))')
 echo "set lux_cmdline=\"$cmdline\"" >"$BUILDROOT/boot/kernel.cfg"
 
-truncate -s 0 "$BUILDROOT/etc/machine-id"
-ln -sf /run/NetworkManager/resolv.conf "$BUILDROOT/etc/resolv.conf"
-
-{
-    while IFS=: read -r name _ gid _; do
-        echo "g $name $gid"
-    done <"$BUILDROOT/etc/group"
-    while IFS=: read -r name _ uid gid gecos home shell; do
-        echo "u $name $uid:$gid \"${gecos:--}\" $home $shell"
-    done <"$BUILDROOT/etc/passwd"
-    while IFS=: read -r group _ _ members; do
-        for member in ${members//,/ }; do
-            echo "m $member $group"
-        done
-    done <"$BUILDROOT/etc/group"
-} >"$BUILDROOT/usr/lib/sysusers.d/00-lux-image.conf"
-
-mkdir -p "$BUILDROOT/data" "$BUILDROOT/srv/music" "$BUILDROOT/usr/lib/lux/health.d"
-
-# NetworkManager reads only keyfiles that root alone can read
-chmod 0600 "$BUILDROOT"/usr/lib/NetworkManager/system-connections/*.nmconnection
+cat "$SRCDIR/fstab" >>"$BUILDROOT/etc/fstab"
+mkdir -p "$BUILDROOT/srv/music"

@@ -1,0 +1,37 @@
+#!/bin/bash
+# The sound card on the pins of the Raspberry Pi: its lines of config.txt, between two markers. The data partition keeps
+# them, and every update writes them into the slot it installs.
+#
+#   lux-sound-card get            Prints the lines in use, none without a sound card.
+#   lux-sound-card set            Reads the new lines from standard input, for the next restart; none removes the card.
+#   lux-sound-card apply CONFIG   Writes the lines kept into a config.txt.
+set -euo pipefail
+
+readonly LINES_FILE=/var/lib/lux/sound-card
+readonly BEGIN='# lux-sound-card begin'
+readonly END='# lux-sound-card end'
+
+boot() {
+    local slot
+    slot=$(/usr/lib/lux/lux-slot)
+    /usr/lib/lux/lux-with-partition "luxboot-${slot,,}" "$@"
+}
+
+apply() {
+    touch "$LINES_FILE"
+    sed -e "/^$BEGIN\$/,/^$END\$/{//!d}" -e "/^$BEGIN\$/r $LINES_FILE" "$1" >"$1.new"
+    sync "$1.new"
+    mv "$1.new" "$1"
+    sync -f "$1"
+}
+
+case $1 in
+get) boot ro sed -n "/^$BEGIN\$/,/^$END\$/{//!p}" config.txt ;;
+set)
+    # The marker after the lines needs the last one to end
+    sed '$a\' >"$LINES_FILE.new"
+    mv "$LINES_FILE.new" "$LINES_FILE"
+    boot rw "$0" apply config.txt
+    ;;
+apply) apply "$2" ;;
+esac

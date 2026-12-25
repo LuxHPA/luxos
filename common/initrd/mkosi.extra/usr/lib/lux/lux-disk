@@ -1,0 +1,18 @@
+#!/bin/sh
+# Mounts the data partition of the disk that holds the system slot, and the boot partition of a PC, lays /etc over the
+# data partition so that the changes to it persist while the files nobody changed follow the slot, and gives the machine
+# its persistent ID.
+set -eu
+
+data=$(/usr/lib/lux/lux-partition luxdata /sysroot)
+boot=$(/usr/lib/lux/lux-partition luxboot /sysroot)
+
+for partition in "$data" $boot; do
+    e2fsck -p "$partition" || [ $? -le 1 ]
+done
+mount -o noatime "$data" /sysroot/data
+[ -z "$boot" ] || mount -o noatime "$boot" /sysroot/boot
+
+mkdir -p /sysroot/data/etc /sysroot/data/.etc-work
+mount -t overlay overlay -o lowerdir=/sysroot/etc,upperdir=/sysroot/data/etc,workdir=/sysroot/data/.etc-work /sysroot/etc
+systemd-machine-id-setup --root=/sysroot

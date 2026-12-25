@@ -38,7 +38,7 @@ firmware_dir="$BUILDDIR/firmware-nonfree-$firmware_version"
 if [[ ! -d "$firmware_dir" ]]; then
     aptdir=$(mktemp -d)
     mkdir -p "$aptdir/lists/partial" "$aptdir/archives/partial" "$aptdir/sources.list.d"
-    snapshot=$(grep -m1 -o 'https://snapshot.debian.org/archive/debian/[0-9TZ]*' "$SRCDIR/mkosi.sandbox/etc/apt/sources.list.d/mkosi.sources")
+    snapshot=$(grep -m1 -o 'https://snapshot.debian.org/archive/debian/[0-9TZ]*' "$SRCDIR/common/mkosi.sandbox/etc/apt/sources.list.d/mkosi.sources")
     echo "deb-src [signed-by=/usr/share/keyrings/debian-archive-keyring.gpg] $snapshot trixie non-free-firmware" \
         >"$aptdir/sources.list.d/firmware.list"
     apt_options=(

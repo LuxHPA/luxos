@@ -1,0 +1,3 @@
+#!/bin/sh
+# Prints the slot the system started from, A or B.
+exec sed -n 's/.*\brauc\.slot=\([AB]\).*/\1/p' /proc/cmdline

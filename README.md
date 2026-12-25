@@ -1,7 +1,8 @@
 # Lux OS
 
 The appliance operating system of [Lux High Precision Audio](https://luxhpa.github.io): a Debian 13 system for
-64-bit PCs that runs LuxDSP, LuxPlayer and a media server, managed from a browser.
+64-bit PCs that runs LuxDSP, LuxPlayer and a media server, managed from a browser, and for the 64-bit Raspberry Pi
+(3, 4, 5 and Zero 2 W) that runs LuxPlayer.
 
 To download, install and use Lux OS, see the [user guide](https://luxhpa.github.io/luxos/overview/).
 
@@ -9,7 +10,9 @@ To download, install and use Lux OS, see the [user guide](https://luxhpa.github.
 
 | Path | Content |
 |---|---|
-| `image/` | The system image, built with [mkosi](https://github.com/systemd/mkosi) |
+| `common/` | What the two system images share |
+| `image/` | The system image for PCs, built with [mkosi](https://github.com/systemd/mkosi) |
+| `rpi/` | The system image for the Raspberry Pi |
 | `panel/` | Admin, the web interface of the appliance |
 | `console/` | The screen of the PC, the recovery menu, SSH and the LAN firewall ([README](console/README.md)) |
 | `stick/` | The live system of the installation stick |
@@ -24,6 +27,17 @@ To download, install and use Lux OS, see the [user guide](https://luxhpa.github.
 - Settings and containers are on a separate data partition, which updates leave alone.
 - Admin, LuxDSP, LMS, Roon Server and the web server run in Docker containers, LuxPlayer as a systemd service.
 
+## Raspberry Pi
+
+- The card holds a partition with `autoboot.txt` and `network.txt`, a boot partition and a system partition for each
+  slot, and the data partition, which grows to the end of the card at the first start.
+- An update starts the other slot once, with the `tryboot` of the firmware. When its checks pass, `autoboot.txt` names it
+  as the slot to start; with any other restart the firmware goes back to the confirmed one.
+- Admin and LuxPlayer run as systemd services, without Docker.
+- `network.txt`, made from `network.txt.example` on the same partition, sets the network. The system reads it at every
+  start and applies it when it changed.
+- The sound card chosen in Admin is kept in `config.txt`, and the updates carry it over.
+
 ## Build
 
 The build needs Docker with `linux/amd64` support, and `luxdesign` and `luxapi` cloned next to this repository.
@@ -34,6 +48,13 @@ cd luxos
 build/make-dev-keys.sh                 # once: development keys for the updates, in keys/
 build/build-release.sh 0.1.0 out       # out/luxos.iso and out/luxos-slot.raw
 build/build-bundle.sh out/luxos-slot.raw out/luxos-0.1.0.raucb 0.1.0
+```
+
+For the Raspberry Pi, with the LuxPlayer of its latest release:
+
+```sh
+build/build-rpi.sh 0.1.0 out           # out/luxos-rpi.img.xz, for the card
+build/build-bundle.sh out/luxos-rpi-system.img out/luxos-rpi-0.1.0.raucb 0.1.0 out/luxos-rpi-boot.img
 ```
 
 ## Test

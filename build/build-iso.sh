@@ -2,53 +2,24 @@
 # Builds the installation stick of Lux OS, a hybrid ISO image that boots with BIOS and UEFI from a USB stick or an
 # optical drive. It carries the system slot of a build-image.sh output, which the stick installs, and its live system,
 # which serves the installation page; its FAT partition LUXOS-NET holds the example of network.txt. The library
-# repository luxdesign is cloned next to this one. $LUXOS_CACHE names the folder of the luxos-build-cache volume of
-# this build, as for build-image.sh.
+# repositories luxdesign and luxapi are cloned next to this one. $LUXOS_CACHE is explained in common.sh.
 # Usage: build/build-iso.sh <build-image.sh output dir> <iso file> [extra mkosi arguments of the live system...]
 set -euo pipefail
 
-repo=$(cd "$(dirname "$0")/.." && pwd)
+. "$(dirname "$0")/common.sh"
 slot=$(cd "$1" && pwd)
 iso=$(mkdir -p "$(dirname "$2")" && cd "$(dirname "$2")" && pwd)/$(basename "$2")
 shift 2
-cache=/cache${LUXOS_CACHE:+/$LUXOS_CACHE}
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-# The installation page, self-contained, with the licenses of the .NET runtime inside it, of the Geist fonts and of the
-# Lucide icons
-mkdir -p "$work/installer"
-docker run --rm -v "$repo:/src/luxos:ro" -v "$repo/../luxdesign:/src/luxdesign:ro" -v "$work/installer:/out" \
-  -v luxos-install-nuget:/root/.nuget mcr.microsoft.com/dotnet/sdk:10.0 bash -c '
-  set -euo pipefail
-  mkdir /build
-  tar -C /src --exclude=bin --exclude=obj -cf - luxos/installer luxdesign | tar -C /build -xf -
-  dotnet publish /build/luxos/installer/LuxOs.Installer/LuxOs.Installer.csproj -c Release -r linux-x64 --self-contained \
-    -p:DebugType=embedded -o /out/usr/lib/luxos-installer -v quiet
-  licenses=/out/usr/share/doc/luxos-installer/licenses
-  mkdir -p "$licenses/dotnet" "$licenses/geist" "$licenses/lucide"
-  cp /build/luxdesign/LuxHPA.Design/Fonts/OFL.txt "$licenses/geist/"
-  cp /build/luxdesign/LuxHPA.Design/Icons/lucide/LICENSE "$licenses/lucide/"
-  cp /usr/share/dotnet/LICENSE.txt /usr/share/dotnet/ThirdPartyNotices.txt "$licenses/dotnet/"
-  chmod -R u=rwX,go=rX /out'
+publish installer/LuxOs.Installer/LuxOs.Installer.csproj linux-x64 "$work/installer" usr/lib/luxos-installer luxos-installer
 
-docker build -t luxos-build "$repo/build"
-docker volume create luxos-build-cache >/dev/null
-
-container=(docker run --rm --privileged -v "$repo:/src:ro" -v luxos-build-cache:/cache)
-mkosi=(
-  --workspace-directory="$cache/workspace"
-  --package-cache-directory=/cache/packages
-  --incremental=yes
-  --force
-)
-
-"${container[@]}" --entrypoint mkdir luxos-build -p "$cache/stick-initrd" "$cache/stick" "$cache/workspace"
-"${container[@]}" luxos-build --directory=/src/stick/initrd --output-directory="$cache/stick-initrd" \
-  --cache-directory="$cache/incremental-stick-initrd" "${mkosi[@]}" build
-"${container[@]}" -v "$work/installer:/installer:ro" luxos-build --directory=/src/stick --output-directory="$cache/stick" \
-  --cache-directory="$cache/incremental-stick" --extra-tree=/installer:/ "${mkosi[@]}" "$@" build
+prepare_container stick-initrd stick
+mkosi_build stick/initrd "$cache/stick-initrd" incremental-stick-initrd
+container+=(-v "$work/installer:/installer:ro")
+mkosi_build stick "$cache/stick" incremental-stick --extra-tree=/installer:/ "$@"
 
 rm -f "$iso"
 "${container[@]}" -v "$slot:/slot:ro" -v "$(dirname "$iso"):/output" -e STICK="$cache/stick/stick" \

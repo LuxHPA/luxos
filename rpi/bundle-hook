@@ -1,0 +1,9 @@
+#!/bin/sh
+# Runs after RAUC wrote the boot partition of a slot: points cmdline.txt, made for slot A, to the system of the slot, and
+# carries the sound card over.
+set -eu
+
+if [ "$RAUC_SLOT_NAME" = boot.1 ]; then
+    sed -i 's/4c555850-05 rauc.slot=A/4c555850-06 rauc.slot=B/' "$RAUC_SLOT_MOUNT_POINT/cmdline.txt"
+fi
+/usr/lib/lux/lux-sound-card apply "$RAUC_SLOT_MOUNT_POINT/config.txt"
