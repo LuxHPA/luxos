@@ -2,6 +2,8 @@ using Docker.DotNet.Models;
 using LuxOs.Panel.Catalog;
 using LuxOs.Panel.Configuration;
 using LuxOs.Panel.Graphics;
+using LuxOs.Panel.Operations;
+using LuxOs.Panel.Releases;
 using LuxOs.Panel.Setup;
 using Microsoft.Extensions.Options;
 
@@ -35,8 +37,8 @@ public sealed class ServiceCatalogTests
     public void ConsoleServices()
     {
         Assert.Equal("""{"services":["luxdsp","lms"]}""",
-            LuxOs.Panel.Operations.ConsoleServiceList.Content([ServiceId.LuxDsp, ServiceId.LuxPlayer, ServiceId.Lms, ServiceId.Caddy, ServiceId.Panel]));
-        Assert.Equal("""{"services":[]}""", LuxOs.Panel.Operations.ConsoleServiceList.Content([ServiceId.Panel]));
+            ConsoleServiceList.Content([ServiceId.LuxDsp, ServiceId.LuxPlayer, ServiceId.Lms, ServiceId.Caddy, ServiceId.Panel]));
+        Assert.Equal("""{"services":[]}""", ConsoleServiceList.Content([ServiceId.Panel]));
     }
 
     [Theory]
@@ -83,6 +85,24 @@ public sealed class ServiceCatalogTests
         Assert.Equal(["/var/lib/lux/roon:/Roon", "/srv/music:/Music:ro,rslave"], parameters.HostConfig!.Binds);
         Assert.Contains("TZ=Europe/Rome", parameters.Env!);
         Assert.Equal(UpdatePolicy.Image, this._catalog[ServiceId.Roon].Update);
+    }
+
+    [Fact]
+    public void AdminOfThePlayerImageComesWithLuxOs()
+    {
+        ServiceCatalog catalog = Catalog(new PanelOptions { PlayerOnly = true });
+        SemanticVersion version = new SemanticVersion(0, 2, 0);
+        Uri download = new Uri("http://localhost/");
+        UpdateResult result = new UpdateResult(
+            DateTimeOffset.UnixEpoch,
+            new Available<SystemRelease?>(new SystemRelease(version, "luxos-rpi-0.2.0.raucb", download, download), null),
+            new Available<LuxRelease?>(null, null),
+            new Dictionary<ServiceId, Available<SemanticVersion?>>());
+        CatalogEntry admin = catalog[ServiceId.Panel];
+
+        Assert.Equal([ServiceId.Panel, ServiceId.LuxPlayer], catalog.Shown);
+        Assert.Equal(version, ServiceUpdates.Available(result, admin).Version);
+        Assert.Null(ServiceUpdates.Update(result, new LuxOs.Panel.Operations.ServiceStatus(admin, ServiceState.Running, "0.1.0", null)));
     }
 
     [Fact]

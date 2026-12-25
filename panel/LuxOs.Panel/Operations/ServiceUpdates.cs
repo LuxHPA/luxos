@@ -12,7 +12,8 @@ public static class ServiceUpdates
 
     /// <summary>
     /// The version a service can move to, with the reason it is not known when its source did not answer: for LuxDSP
-    /// and LuxPlayer their latest release, for a service in an image its latest release tag
+    /// and LuxPlayer their latest release, for a service in an image its latest release tag, for one that comes with
+    /// Lux OS the latest release of Lux OS
     /// </summary>
     /// <param name="result">The last check, none before the first one ends</param>
     /// <param name="entry">The service</param>
@@ -22,6 +23,7 @@ public static class ServiceUpdates
         (null, _) => (null, null),
         (_, UpdatePolicy.Lux) => (result.Lux.Value?.VersionOf(entry.Id), result.Lux.Error),
         (_, UpdatePolicy.Image) when result.Images.GetValueOrDefault(entry.Id) is Available<SemanticVersion?> image => (image.Value, image.Error),
+        (_, UpdatePolicy.System) => (result.System.Value?.Version, result.System.Error),
         _ => (null, null),
     };
 

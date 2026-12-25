@@ -5,7 +5,8 @@ using Microsoft.Extensions.Options;
 namespace LuxOs.Panel.Catalog;
 
 /// <summary>
-/// The fixed catalog of the services of the appliance and its rules; an appliance that runs LuxPlayer alone keeps it
+/// The fixed catalog of the services of the appliance and its rules; an appliance that runs LuxPlayer alone has it with
+/// Admin, which there comes with Lux OS
 /// </summary>
 public sealed class ServiceCatalog
 {
@@ -30,7 +31,11 @@ public sealed class ServiceCatalog
         PanelOptions settings = options.Value;
         if (settings.PlayerOnly)
         {
-            this.Entries = [new CatalogEntry(ServiceId.LuxPlayer, "LuxPlayer", false, false, null, UpdatePolicy.Lux, null)];
+            this.Entries =
+            [
+                new CatalogEntry(ServiceId.LuxPlayer, "LuxPlayer", false, false, null, UpdatePolicy.Lux, null),
+                new CatalogEntry(ServiceId.Panel, "Admin", false, false, null, UpdatePolicy.System, null),
+            ];
             return;
         }
 

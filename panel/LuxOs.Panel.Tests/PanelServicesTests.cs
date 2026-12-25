@@ -58,7 +58,7 @@ public sealed class PanelServicesTests : IDisposable
         Assert.Null(host.Services.GetService<IArchiveHost>());
         Assert.Null(host.Services.GetService<MusicSpaces>());
         Assert.Null(board.DockerProblem);
-        Assert.Equal("LuxPlayer", Assert.Single(board.Statuses).Entry.Name);
+        Assert.Equal(["LuxPlayer", "Admin"], board.Statuses.Select(status => status.Entry.Name));
     }
 
     /// <summary>
