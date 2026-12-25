@@ -8,7 +8,7 @@ enable zfs-import.target
 enable zfs-mount.service
 enable zfs.target
 enable zfs-zed.service
-enable smartmontools.service
+disable smartmontools.service
 enable zfs-import-cache.service
 disable zfs-share.service
 disable iwd.service
