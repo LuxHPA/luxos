@@ -31,6 +31,11 @@ public sealed class LinuxInstaller : IInstaller
     #region Fields
 
     /// <summary>
+    /// The disks of the machine
+    /// </summary>
+    private readonly DiskInventory _inventory;
+
+    /// <summary>
     /// The layout of the system disk
     /// </summary>
     private readonly PartitionLayout _layout;
@@ -62,13 +67,15 @@ public sealed class LinuxInstaller : IInstaller
     /// <summary>
     /// Creates the installer
     /// </summary>
+    /// <param name="inventory">The disks of the machine</param>
     /// <param name="layout">The layout of the system disk</param>
     /// <param name="image">The system the stick installs</param>
     /// <param name="bootloader">GRUB</param>
     /// <param name="commands">The runner of the commands</param>
     /// <param name="options">The settings of the installer</param>
-    public LinuxInstaller(PartitionLayout layout, ISystemImage image, GrubBootloader bootloader, ICommandRunner commands, IOptions<InstallerOptions> options)
+    public LinuxInstaller(DiskInventory inventory, PartitionLayout layout, ISystemImage image, GrubBootloader bootloader, ICommandRunner commands, IOptions<InstallerOptions> options)
     {
+        this._inventory = inventory;
         this._layout = layout;
         this._image = image;
         this._bootloader = bootloader;
@@ -87,6 +94,9 @@ public sealed class LinuxInstaller : IInstaller
         PartitionPlan plan = this._layout.Plan(disk.Bytes, disk.SectorBytes);
         this._image.Check(plan.Bytes(PartitionRole.SystemA));
         IReadOnlyList<Keyfile> connections = NetworkFile.Read(this._options.NetworkFile).Keyfiles();
+        // The kernel gives the name of a disk detached since the choice to the next one attached
+        if (!(await this._inventory.ListAsync(cancellationToken)).Contains(disk))
+            throw new InvalidOperationException($"{disk.DisplayName} is no longer {disk.Path}");
         progress.Report(InstallStep.Prepare, 1);
 
         await this._commands.RunAsync("wipefs", ["--all", "--force", disk.Path], cancellationToken);
