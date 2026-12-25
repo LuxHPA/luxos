@@ -241,39 +241,53 @@ public sealed class ServiceOperations
     /// </summary>
     /// <param name="id">The service, one in a container</param>
     /// <returns>A task that completes when the new container runs</returns>
-    public Task ReconfigureAsync(ServiceId id) => this.RunAsync(id, OperationKind.Update, async cancellation =>
-    {
-        ContainerBlueprint blueprint = this._catalog[id].Container!;
-        string tag = await this._containers.InstalledTagAsync(blueprint, cancellation)
-            ?? throw new InvalidOperationException($"{this._catalog[id].Name} is not installed");
-        await this._containers.UpdateAsync(id, blueprint, tag, cancellation);
-    });
+    public Task ReconfigureAsync(ServiceId id) => this.RunAsync(id, OperationKind.Update, cancellation =>
+        this._containers.ReconfigureAsync(id, this._catalog[id].Container!, cancellation));
+
+    /// <summary>
+    /// Runs a work that stops or changes the services with no operation next to it, as a backup
+    /// </summary>
+    /// <param name="work">The work</param>
+    /// <returns>A task that completes when the work ends</returns>
+    /// <exception cref="InvalidOperationException">An operation runs</exception>
+    public Task ExclusiveAsync(Func<Task> work) => this.RunAsync(null, _ => work());
 
     #endregion
 
     #region Private methods
 
     /// <summary>
-    /// Runs an operation when none runs, then reads the state of the services again
+    /// Runs an operation on a service
     /// </summary>
     /// <param name="service">The service it acts on</param>
     /// <param name="kind">What it does</param>
     /// <param name="operation">The operation</param>
     /// <returns>A task that completes when the operation ends</returns>
-    private async Task RunAsync(ServiceId service, OperationKind kind, Func<CancellationToken, Task> operation)
+    private Task RunAsync(ServiceId service, OperationKind kind, Func<CancellationToken, Task> operation) =>
+        this.RunAsync(new RunningOperation(service, kind), operation);
+
+    /// <summary>
+    /// Runs a work when none runs, then reads the state of the services again
+    /// </summary>
+    /// <param name="running">The operation on a service it is, if it is one</param>
+    /// <param name="work">The work</param>
+    /// <returns>A task that completes when the work ends</returns>
+    private async Task RunAsync(RunningOperation? running, Func<CancellationToken, Task> work)
     {
         if (!await this._running.WaitAsync(0))
             throw new InvalidOperationException("another operation is running");
 
         try
         {
-            this.Running = new RunningOperation(service, kind);
+            this.Running = running;
+            this.Busy = true;
             this.Changed?.Invoke();
-            await operation(this._stopping);
+            await work(this._stopping);
         }
         finally
         {
             this.Running = null;
+            this.Busy = false;
             this._running.Release();
             await this._board.RefreshAsync(CancellationToken.None);
             this.Changed?.Invoke();
@@ -298,6 +312,11 @@ public sealed class ServiceOperations
     /// The operation running, or <see langword="null"/> when none runs
     /// </summary>
     public RunningOperation? Running { get; private set; }
+
+    /// <summary>
+    /// Whether an operation or another exclusive work runs, and no operation can start
+    /// </summary>
+    public bool Busy { get; private set; }
 
     #endregion
 

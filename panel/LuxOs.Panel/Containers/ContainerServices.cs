@@ -85,6 +85,22 @@ public sealed class ContainerServices
     }
 
     /// <summary>
+    /// Creates the container of a service again from the image it runs, already on the host, with the settings its
+    /// blueprint gives now
+    /// </summary>
+    /// <param name="service">The service</param>
+    /// <param name="blueprint">Its container</param>
+    /// <param name="cancellation">Cancels the requests</param>
+    /// <returns>A task that completes when the new container runs</returns>
+    public async Task ReconfigureAsync(ServiceId service, ContainerBlueprint blueprint, CancellationToken cancellation)
+    {
+        string tag = await this.InstalledTagAsync(blueprint, cancellation)
+            ?? throw new InvalidOperationException($"no container {blueprint.ContainerName}");
+        blueprint.Prepare();
+        await this.ReplaceAsync(blueprint.ContainerName, blueprint.Parameters(service, tag), cancellation);
+    }
+
+    /// <summary>
     /// Replaces a container by a new one with the same name: the old one stops and steps aside, and comes back if the
     /// new one does not start; once the new one runs, the old one goes with its image
     /// </summary>
@@ -94,24 +110,47 @@ public sealed class ContainerServices
     /// <returns>A task that completes when the new container runs</returns>
     public async Task ReplaceAsync(string name, CreateContainerParameters next, CancellationToken cancellation)
     {
+        await this.RecoverAsync(name, cancellation);
         ContainerInspectResponse old = await this._docker.InspectAsync(name, cancellation)
             ?? throw new InvalidOperationException($"no container {name}");
-        await this._docker.StopAsync(old.ID, cancellation);
-        await this._docker.RenameAsync(old.ID, name + PreviousSuffix, cancellation);
         try
         {
+            await this._docker.StopAsync(old.ID, cancellation);
+            await this._docker.RenameAsync(old.ID, name + PreviousSuffix, cancellation);
             await this._docker.RunAsync(next, cancellation);
         }
         catch
         {
-            if (await this._docker.InspectAsync(name, CancellationToken.None) is ContainerInspectResponse failed)
-                await this._docker.RemoveAsync(failed.ID, CancellationToken.None);
-            await this._docker.RenameAsync(old.ID, name, CancellationToken.None);
+            await this.RecoverAsync(name, CancellationToken.None);
+            // The old container keeps its name when the stop or the renaming failed
             await this._docker.StartAsync(old.ID, CancellationToken.None);
             throw;
         }
-        await this._docker.RemoveAsync(old.ID, cancellation);
-        await this._docker.RemoveImageAsync(old.Image, cancellation);
+        await this.RemoveWithImageAsync(old, cancellation);
+    }
+
+    /// <summary>
+    /// Ends a replacement that was interrupted: the old container goes when the new one started, otherwise it takes its
+    /// name back and starts
+    /// </summary>
+    /// <param name="name">The name of the container</param>
+    /// <param name="cancellation">Cancels the requests</param>
+    /// <returns>A task that completes when one container is left</returns>
+    public async Task RecoverAsync(string name, CancellationToken cancellation)
+    {
+        if (await this._docker.InspectAsync(name + PreviousSuffix, cancellation) is not ContainerInspectResponse previous)
+            return;
+
+        ContainerInspectResponse? current = await this._docker.InspectAsync(name, cancellation);
+        if (current is not null && current.State!.Status != "created")
+        {
+            await this.RemoveWithImageAsync(previous, cancellation);
+            return;
+        }
+        if (current is not null)
+            await this._docker.RemoveAsync(current.ID, cancellation);
+        await this._docker.RenameAsync(previous.ID, name, cancellation);
+        await this._docker.StartAsync(previous.ID, cancellation);
     }
 
     /// <summary>
@@ -125,8 +164,7 @@ public sealed class ContainerServices
     {
         ContainerInspectResponse container = await this._docker.InspectAsync(blueprint.ContainerName, cancellation)
             ?? throw new InvalidOperationException($"no container {blueprint.ContainerName}");
-        await this._docker.RemoveAsync(container.ID, cancellation);
-        await this._docker.RemoveImageAsync(container.Image, cancellation);
+        await this.RemoveWithImageAsync(container, cancellation);
         if (deleteData && Directory.Exists(blueprint.DataFolder))
             Directory.Delete(blueprint.DataFolder, true);
     }
@@ -140,6 +178,22 @@ public sealed class ContainerServices
     {
         int colon = image.LastIndexOf(':');
         return colon > image.LastIndexOf('/') ? image[(colon + 1)..] : "latest";
+    }
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// Removes a container and its image
+    /// </summary>
+    /// <param name="container">The container</param>
+    /// <param name="cancellation">Cancels the requests</param>
+    /// <returns>A task that completes when the container is gone</returns>
+    private async Task RemoveWithImageAsync(ContainerInspectResponse container, CancellationToken cancellation)
+    {
+        await this._docker.RemoveAsync(container.ID, cancellation);
+        await this._docker.RemoveImageAsync(container.Image, cancellation);
     }
 
     #endregion

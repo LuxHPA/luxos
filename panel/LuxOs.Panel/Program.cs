@@ -112,6 +112,7 @@ builder.Services.AddSingleton(services => new LuxSuite(
 builder.Services.AddSingleton<ServiceBoard>();
 builder.Services.AddHostedService<ConsoleServiceList>();
 builder.Services.AddSingleton<ServiceOperations>();
+builder.Services.AddHostedService<InterruptedUpdates>();
 builder.Services.AddSingleton<UpdateCheck>();
 builder.Services.AddSingleton(services => ActivatorUtilities.CreateInstance<SystemUpdate>(services, clients.Web));
 builder.Services.AddSingleton<BundleUpload>();

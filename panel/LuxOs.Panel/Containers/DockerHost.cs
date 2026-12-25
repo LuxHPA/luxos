@@ -104,7 +104,7 @@ public sealed class DockerHost : IDisposable
     }
 
     /// <summary>
-    /// Creates a container and starts it
+    /// Creates a container and starts it; one that does not start is removed
     /// </summary>
     /// <param name="parameters">The settings of the container</param>
     /// <param name="cancellation">Cancels the requests</param>
@@ -112,7 +112,15 @@ public sealed class DockerHost : IDisposable
     public async Task<string> RunAsync(CreateContainerParameters parameters, CancellationToken cancellation)
     {
         CreateContainerResponse created = await this._client.Containers.CreateContainerAsync(parameters, cancellation);
-        await this.StartAsync(created.ID, cancellation);
+        try
+        {
+            await this.StartAsync(created.ID, cancellation);
+        }
+        catch
+        {
+            await this.RemoveAsync(created.ID, CancellationToken.None);
+            throw;
+        }
         return created.ID;
     }
 
