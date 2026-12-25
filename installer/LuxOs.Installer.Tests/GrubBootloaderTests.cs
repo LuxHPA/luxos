@@ -1,5 +1,4 @@
 using LuxOs.Installer.Boot;
-using LuxOs.Installer.Commands;
 
 namespace LuxOs.Installer.Tests;
 
@@ -10,14 +9,9 @@ public sealed class GrubBootloaderTests : IDisposable
     [Fact]
     public async Task InstallsBothFirmwaresThenStartsTheEnvironmentWithSlotABootable()
     {
-        string efi = Directory.CreateDirectory(Path.Combine(this._folder, "efi")).FullName;
-        string boot = Directory.CreateDirectory(Path.Combine(this._folder, "boot")).FullName;
-        Directory.CreateDirectory(Path.Combine(boot, "grub"));
-        string config = Path.Combine(this._folder, "grub.cfg");
-        await File.WriteAllTextAsync(config, "boot\n");
         RecordingCommands commands = new RecordingCommands();
 
-        await new GrubBootloader(commands).InstallAsync("/dev/sda", efi, boot, config, new Progress<double>(), CancellationToken.None);
+        string boot = await this.InstallAsync(commands);
 
         string environment = Path.Combine(boot, "grub", "grubenv");
         Assert.Equal(["grub-install", "grub-install", "grub-install", "grub-editenv", "grub-editenv"], commands.Calls.Select(call => call.Program));
@@ -26,16 +20,28 @@ public sealed class GrubBootloaderTests : IDisposable
         Assert.Equal("boot\n", await File.ReadAllTextAsync(Path.Combine(boot, "grub", "grub.cfg")));
     }
 
+    [Fact]
+    public async Task FirmwareThatTakesNoEntryStartsFromTheRemovablePath()
+    {
+        RecordingCommands commands = new RecordingCommands { Failing = 2 };
+
+        await this.InstallAsync(commands);
+
+        Assert.Equal(["grub-install", "grub-install", "grub-install", "grub-install", "grub-editenv", "grub-editenv"], commands.Calls.Select(call => call.Program));
+        Assert.Contains("--no-nvram", commands.Calls[3].Arguments);
+    }
+
     public void Dispose() => Directory.Delete(this._folder, recursive: true);
 
-    private sealed class RecordingCommands : ICommandRunner
+    private async Task<string> InstallAsync(RecordingCommands commands)
     {
-        public List<(string Program, IReadOnlyList<string> Arguments)> Calls { get; } = [];
+        string efi = Directory.CreateDirectory(Path.Combine(this._folder, "efi")).FullName;
+        string boot = Directory.CreateDirectory(Path.Combine(this._folder, "boot")).FullName;
+        Directory.CreateDirectory(Path.Combine(boot, "grub"));
+        string config = Path.Combine(this._folder, "grub.cfg");
+        await File.WriteAllTextAsync(config, "boot\n");
 
-        public Task<string> RunAsync(string program, IReadOnlyList<string> arguments, CancellationToken cancellationToken, string? input = null)
-        {
-            this.Calls.Add((program, arguments));
-            return Task.FromResult(string.Empty);
-        }
+        await new GrubBootloader(commands).InstallAsync("/dev/sda", efi, boot, config, new Progress<double>(), CancellationToken.None);
+        return boot;
     }
 }

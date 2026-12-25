@@ -61,10 +61,17 @@ public sealed class GrubBootloader
         progress.Report(0.4);
         await this._commands.RunAsync("grub-install", ["--target=x86_64-efi", efi, boot, "--removable", "--no-nvram"], cancellationToken);
         progress.Report(0.7);
-        await this._commands.RunAsync(
-            "grub-install",
-            ["--target=x86_64-efi", efi, boot, "--bootloader-id=luxos", .. Directory.Exists("/sys/firmware/efi") ? Array.Empty<string>() : ["--no-nvram"]],
-            cancellationToken);
+        string[] named = ["--target=x86_64-efi", efi, boot, "--bootloader-id=luxos"];
+        string[] unlisted = [.. named, "--no-nvram"];
+        try
+        {
+            await this._commands.RunAsync("grub-install", Directory.Exists("/sys/firmware/efi") ? named : unlisted, cancellationToken);
+        }
+        catch (CommandException)
+        {
+            // A firmware with a full or read-only NVRAM starts the disk from the removable path above
+            await this._commands.RunAsync("grub-install", unlisted, cancellationToken);
+        }
         File.Copy(config, Path.Combine(bootMount, "grub", "grub.cfg"), overwrite: true);
         string environment = Path.Combine(bootMount, "grub", "grubenv");
         await this._commands.RunAsync("grub-editenv", [environment, "create"], cancellationToken);
