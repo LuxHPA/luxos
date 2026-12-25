@@ -114,6 +114,30 @@ public sealed class BackupTests : IDisposable
     }
 
     /// <summary>
+    /// A restore cut short leaves the configuration of the appliance as it was, so its setup is still to complete
+    /// </summary>
+    [Fact]
+    public async Task InterruptedRestoreKeepsTheConfiguration()
+    {
+        string source = Directory.CreateDirectory(Path.Combine(this._folder, "source")).FullName;
+        Write(source, "appliance.json", "backup");
+        Write(source, "lms/database.db", Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(3_000_000)));
+        await using MemoryStream archive = new MemoryStream();
+        await BackupArchive.WriteAsync(archive, new BackupManifest("lux", "0.4.0", DateTimeOffset.UtcNow), source, CancellationToken.None);
+        string target = Directory.CreateDirectory(Path.Combine(this._folder, "target")).FullName;
+        Write(target, "appliance.json", "setup");
+
+        await using MemoryStream half = new MemoryStream(archive.ToArray()[..(int)(archive.Length / 2)]);
+        await Assert.ThrowsAnyAsync<Exception>(() => BackupArchive.ExtractAsync(half, target, CancellationToken.None));
+        Assert.Equal("setup", await File.ReadAllTextAsync(Path.Combine(target, "appliance.json")));
+
+        archive.Position = 0;
+        await BackupArchive.ExtractAsync(archive, target, CancellationToken.None);
+        Assert.Equal("backup", await File.ReadAllTextAsync(Path.Combine(target, "appliance.json")));
+        Assert.Equal(["appliance.json", "lms"], Directory.EnumerateFileSystemEntries(target).Select(Path.GetFileName).Order());
+    }
+
+    /// <summary>
     /// An archive without the manifest first, or with an entry that leads outside the data, directly or through a link,
     /// is refused before anything is written outside
     /// </summary>

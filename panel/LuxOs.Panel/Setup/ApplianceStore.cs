@@ -9,6 +9,15 @@ namespace LuxOs.Panel.Setup;
 /// </summary>
 public sealed class ApplianceStore
 {
+    #region Constants
+
+    /// <summary>
+    /// The name of the file in the data root
+    /// </summary>
+    public const string FileName = "appliance.json";
+
+    #endregion
+
     #region Fields
 
     /// <summary>
@@ -31,7 +40,7 @@ public sealed class ApplianceStore
     /// <param name="options">The settings of the panel, with the data root</param>
     public ApplianceStore(IOptions<PanelOptions> options)
     {
-        this._file = Path.Combine(options.Value.DataRoot, "appliance.json");
+        this._file = Path.Combine(options.Value.DataRoot, FileName);
         this.Current = this.Read();
     }
 

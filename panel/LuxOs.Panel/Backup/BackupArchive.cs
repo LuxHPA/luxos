@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using LuxOs.Panel.Releases;
+using LuxOs.Panel.Setup;
 using ZstdSharp;
 
 namespace LuxOs.Panel.Backup;
@@ -91,7 +92,8 @@ public static class BackupArchive
 
     /// <summary>
     /// Restores the data of an archive into the folder of the data, over what is there, with their owners when the panel
-    /// runs as root
+    /// runs as root. The configuration of the appliance, which tells whether its setup is complete, takes its place last,
+    /// once the rest is on the disk: after a restore cut short the first setup is still to do
     /// </summary>
     /// <param name="input">The archive</param>
     /// <param name="dataRoot">The folder of the data</param>
@@ -106,6 +108,9 @@ public static class BackupArchive
 
         string root = Path.GetFullPath(dataRoot) + Path.DirectorySeparatorChar;
         bool owners = !OperatingSystem.IsWindows() && geteuid() == 0;
+        string configuration = Path.Combine(root, ApplianceStore.FileName);
+        string restored = configuration + ".restored";
+        File.Delete(restored);
         List<(string Path, TarEntry Entry)> folders = [];
         while (await reader.GetNextEntryAsync(true, cancellation) is TarEntry entry)
         {
@@ -114,6 +119,9 @@ public static class BackupArchive
             string target = Path.GetFullPath(Path.Combine(root, entry.Name[DataFolder.Length..].TrimEnd('/')));
             if (!target.StartsWith(root, StringComparison.Ordinal) || ThroughLink(root, Path.GetDirectoryName(target)!))
                 throw new InvalidDataException($"{entry.Name} leads outside the data");
+
+            if (target == configuration)
+                target = restored;
 
             switch (entry.EntryType)
             {
@@ -148,6 +156,11 @@ public static class BackupArchive
                 File.SetUnixFileMode(path, entry.Mode);
             Directory.SetLastWriteTimeUtc(path, entry.ModificationTime.UtcDateTime);
         }
+
+        if (!OperatingSystem.IsWindows())
+            sync();
+        if (File.Exists(restored))
+            File.Move(restored, configuration, true);
         return manifest;
     }
 
@@ -221,6 +234,12 @@ public static class BackupArchive
     /// <returns>The user identifier</returns>
     [DllImport("libc")]
     private static extern uint geteuid();
+
+    /// <summary>
+    /// Writes to the disks what the kernel still holds in memory
+    /// </summary>
+    [DllImport("libc")]
+    private static extern void sync();
 
     /// <summary>
     /// Gives a file, or a link itself, an owner and a group
