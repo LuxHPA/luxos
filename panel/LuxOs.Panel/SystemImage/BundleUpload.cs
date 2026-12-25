@@ -249,7 +249,7 @@ public sealed class BundleUpload : BackgroundService
     internal static UploadRefusal? Refusal(long size, long free) =>
         size <= 0 ? new UploadRefusal(UploadRefusalReason.Unverified)
         : size > MaxSize ? new UploadRefusal(UploadRefusalReason.TooLarge)
-        : size > free - FileDownload.SpareSpace ? new UploadRefusal(UploadRefusalReason.NoSpace, null, free)
+        : !FileDownload.Fits(size, free) ? new UploadRefusal(UploadRefusalReason.NoSpace, null, free)
         : null;
 
     /// <summary>

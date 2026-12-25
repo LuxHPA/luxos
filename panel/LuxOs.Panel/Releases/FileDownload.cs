@@ -64,6 +64,14 @@ public sealed class FileDownload
     #region Public methods
 
     /// <summary>
+    /// Whether a file fits on the data partition with <see cref="SpareSpace"/> left over
+    /// </summary>
+    /// <param name="size">The bytes to write</param>
+    /// <param name="free">The bytes free</param>
+    /// <returns>Whether it fits</returns>
+    public static bool Fits(long size, long free) => size <= free - SpareSpace;
+
+    /// <summary>
     /// Downloads a file, or the part of it not yet on disk
     /// </summary>
     /// <param name="source">The published address</param>
@@ -123,7 +131,7 @@ public sealed class FileDownload
         if (!resumed)
             have = 0;
         long free = new DriveInfo(Path.GetDirectoryName(path)!).AvailableFreeSpace;
-        if (length is long size && size - have > free - SpareSpace)
+        if (length is long size && !Fits(size - have, free))
             throw new InvalidOperationException($"no space for the download: it takes {Quantities.Bytes(size - have)}, {Quantities.Bytes(free)} are free");
 
         await using Stream body = await response.Content.ReadAsStreamAsync(cancellation);
