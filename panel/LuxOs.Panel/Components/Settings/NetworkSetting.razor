@@ -5,7 +5,7 @@
 @inject NetworkChanges Changes
 @inject Toasts Toasts
 
-@* The network interfaces, one card each, changed in a dialog; one Wi-Fi card at a time is in use, and the Wi-Fi is turned off while Ethernet is connected *@
+@* The network interfaces, one card each, changed in a dialog; a Wi-Fi card is turned off while another card is connected *@
 @if (_interfaces is null)
 {
     <LoadingThread />
@@ -19,9 +19,9 @@ else
                 <InterfaceTitle Section Id="@TitleId(entry)" Interface="entry" />
                 <InterfaceData Interface="entry" />
                 <div class="actions widget-actions">
-                    @if (entry.Wifi is not null && _interfaces.Any(other => other.Kind == NetworkKind.Ethernet && other.Connected))
+                    @if (entry.Wifi is not null && _interfaces.Any(other => other != entry && other.Connected))
                     {
-                        <LuxButton Appearance="LuxButtonAppearance.GhostDanger" Disabled="@Changes.Running" OnClick="@(() => _turnOff!.ShowAsync())">@L["network.turnOff"]</LuxButton>
+                        <LuxButton Appearance="LuxButtonAppearance.GhostDanger" Disabled="@Changes.Running" OnClick="@(() => AskTurnOffAsync(entry))">@L["network.turnOff"]</LuxButton>
                     }
                     <LuxButton Disabled="@Changes.Running" OnClick="@(() => AskChangeAsync(entry))">@L[entry is { Kind: NetworkKind.WiFi, Connected: false } ? "network.use" : "common.manage"]</LuxButton>
                 </div>
@@ -34,7 +34,7 @@ else
     <ChildContent>
         @if (_edited is HostInterface edited)
         {
-            <NetworkForm Interface="edited" Saved="@_interfaces?.FirstOrDefault(entry => entry.Wifi is not null)?.Wifi" ChangeChanged="@(change => _change = change)" />
+            <NetworkForm Interface="edited" InUse="@(_interfaces!.Select(entry => entry.Wifi).OfType<WifiNetwork>().ToList())" ChangeChanged="@(change => _change = change)" />
         }
     </ChildContent>
     <Actions>
@@ -44,7 +44,7 @@ else
 </LuxDialog>
 
 <ConfirmDialog @ref="_turnOff"
-               Title="@L["network.turnOffTitle"]"
+               Title="@L["network.turnOffTitle", _edited?.Interface ?? string.Empty]"
                CancelLabel="@L["common.cancel"]"
                ConfirmLabel="@L["network.turnOff"]"
                Danger
@@ -61,7 +61,7 @@ else
     private IReadOnlyList<HostInterface>? _interfaces;
 
     /// <summary>
-    /// The interface of the dialog
+    /// The interface of the dialog, or of the confirmation
     /// </summary>
     private HostInterface? _edited;
 
@@ -136,7 +136,18 @@ else
     }
 
     /// <summary>
-    /// Gives the interface its new settings; when the page loses the appliance, the dialog shows the new addresses as links
+    /// Asks whether to turn a Wi-Fi card off
+    /// </summary>
+    /// <param name="entry">The card</param>
+    /// <returns>A task that completes when the confirmation is open</returns>
+    private async Task AskTurnOffAsync(HostInterface entry)
+    {
+        this._edited = entry;
+        await this._turnOff!.ShowAsync();
+    }
+
+    /// <summary>
+    /// Gives the interface its new settings; when the page loses the appliance, the dialog shows its new addresses as links
     /// </summary>
     /// <returns>A task that completes when the interface is connected or the change failed</returns>
     private async Task ApplyAsync()
@@ -148,12 +159,12 @@ else
     }
 
     /// <summary>
-    /// Turns the Wi-Fi off
+    /// Turns the Wi-Fi card of the confirmation off
     /// </summary>
     /// <returns>A task that completes when the Wi-Fi is off or the failure shown</returns>
     private async Task TurnOffAsync()
     {
-        await this.RunAsync(this.Changes.ForgetWifiAsync, L["network.turnedOff"], L["network.turnOffFailed"]);
+        await this.RunAsync(() => this.Changes.ForgetWifiAsync(this._edited!.Interface), L["network.turnedOff"], L["network.turnOffFailed"]);
         await this._turnOff!.HideAsync();
     }
 

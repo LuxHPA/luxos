@@ -1,14 +1,16 @@
 @using System.Globalization
+@using System.Net
 @using LuxOs.Panel.Setup
 @implements IDisposable
 @inject INetworkSettings Network
 @inject NetworkChanges Changes
 @inject ApplianceStore Store
+@inject NavigationManager Navigation
 @inject Toasts Toasts
 
 @*
     The new settings of an interface: for Wi-Fi the network in use, one found or a hidden one by its name and security, DHCP
-    or a static address, and the address of the appliance after the change, as links while the change is on its way
+    or a static address and, when the address the page was opened with goes away with the change, the ones to open next
 *@
 <div class="form-grid">
     @ChildContent
@@ -59,15 +61,12 @@
         <LuxTextInput Label="@L["setup.network.dns"]" Mono Immediate Disabled="@Changes.Running" @bind-Value="_dns" @bind-Value:after="TellAsync" />
     </div>
 }
-<dl class="data-rows">
-    <KeyValue Key="@L["setup.network.addressAfter"]" Mono>@string.Join(" · ", AddressesAfter)</KeyValue>
-</dl>
-@if (Changes.Running)
+@if (AddressGoes)
 {
     <dl class="data-rows">
         @foreach (string link in AddressesAfter)
         {
-            <KeyValue @key="link" Key="@L["setup.network.newAddress"]" Mono><a href="@link" data-next-address>@link</a></KeyValue>
+            <KeyValue @key="link" Key="@L["setup.network.newAddress"]" Mono><a href="@link" data-next-address="@Changes.Running">@link</a></KeyValue>
         }
     </dl>
 }
@@ -186,7 +185,7 @@
         this._networks = [];
         this._password = null;
         this._addressing = Addressing.Automatic;
-        this._ssid = this.Interface.Kind == NetworkKind.WiFi ? this.Saved?.Ssid : null;
+        this._ssid = (this.Interface.Wifi ?? this.InUse.FirstOrDefault())?.Ssid;
         if (this.Interface.Addressing == Addressing.Static)
         {
             InterfaceAddress address = this.Interface.Addresses[0];
@@ -255,10 +254,10 @@
     public RenderFragment? ChildContent { get; set; }
 
     /// <summary>
-    /// The Wi-Fi network in use, on any interface, whose password is saved
+    /// The Wi-Fi networks in use, on any interface, whose passwords are saved
     /// </summary>
     [Parameter]
-    public WifiNetwork? Saved { get; set; }
+    public IReadOnlyList<WifiNetwork> InUse { get; set; } = [];
 
     /// <summary>
     /// Receives the change the fields give, or <see langword="null"/> while they are not complete
@@ -292,11 +291,11 @@
     }
 
     /// <summary>
-    /// The Wi-Fi networks to choose from: the one in use, those found, then a hidden one
+    /// The Wi-Fi networks to choose from: the ones in use, those found, then a hidden one
     /// </summary>
     private IReadOnlyList<WifiNetwork> Networks =>
     [
-        .. this.Saved is WifiNetwork saved && this._networks.All(network => network.Ssid != saved.Ssid) ? [saved] : Array.Empty<WifiNetwork>(),
+        .. this.InUse.Where(used => this._networks.All(network => network.Ssid != used.Ssid)).DistinctBy(used => used.Ssid),
         .. this._networks,
         s_hidden,
     ];
@@ -331,13 +330,18 @@
         : null;
 
     /// <summary>
-    /// Whether the network to join is the one in use, whose password is saved
+    /// Whether the network to join is one in use, whose password is saved
     /// </summary>
-    private bool SavedChosen => this.Saved is WifiNetwork saved && this._ssid == saved.Ssid;
+    private bool SavedChosen => this.InUse.Any(used => used.Ssid == this._ssid);
 
     /// <summary>
-    /// The addresses the appliance answers on after the change: its name, and the static address when there is one. While
-    /// the change is on its way they are links, since the page may lose the appliance before it ends
+    /// Whether the page was opened with an address of the interface, which the change may take away
+    /// </summary>
+    private bool AddressGoes =>
+        IPAddress.TryParse(new Uri(this.Navigation.Uri).Host, out IPAddress? opened) && this.Interface.Addresses.Any(own => own.Address.Equals(opened));
+
+    /// <summary>
+    /// The addresses the appliance answers on after the change: its name, and the static address when there is one
     /// </summary>
     private IEnumerable<string> AddressesAfter =>
     [

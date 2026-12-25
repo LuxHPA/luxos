@@ -62,21 +62,16 @@ public static class HostStandIns
         private static readonly WifiNetwork[] s_networks = [new WifiNetwork("Casa", 82, WifiSecurity.Wpa), new WifiNetwork("Casa-5G", 64, WifiSecurity.Wpa3), new WifiNetwork("Ospiti", 41, WifiSecurity.Open)];
 
         /// <summary>
-        /// The Wi-Fi interface connected, or <see langword="null"/> with the Wi-Fi off
+        /// The Wi-Fi network each connected interface joined
         /// </summary>
-        private string? _wifi = "wlp2s0";
-
-        /// <summary>
-        /// The Wi-Fi network joined
-        /// </summary>
-        private WifiNetwork _joined = s_networks[0];
+        private readonly Dictionary<string, WifiNetwork> _joined = new Dictionary<string, WifiNetwork> { ["wlp2s0"] = s_networks[0] };
 
         /// <inheritdoc />
         public Task<IReadOnlyList<HostInterface>> InterfacesAsync(CancellationToken cancellation) => Task.FromResult<IReadOnlyList<HostInterface>>(
         [
             new HostInterface("enp3s0", NetworkKind.Ethernet, true, Addressing.Automatic, [new InterfaceAddress(IPAddress.Parse("192.168.1.50"), 24)], IPAddress.Parse("192.168.1.1"), [IPAddress.Parse("192.168.1.1")], null, "Realtek Semiconductor Co., Ltd. RTL8111/8168/8411 PCI Express Gigabit Ethernet Controller"),
-            this.Wifi("wlp2s0", null),
-            this.Wifi("wlx00c0caa1b2c3", "Realtek Semiconductor Corp. RTL8812AU 802.11a/b/g/n/ac 2T2R DB WLAN Adapter"),
+            this.Wifi("wlp2s0", "192.168.1.57", null),
+            this.Wifi("wlx00c0caa1b2c3", "192.168.1.58", "Realtek Semiconductor Corp. RTL8812AU 802.11a/b/g/n/ac 2T2R DB WLAN Adapter"),
         ]);
 
         /// <inheritdoc />
@@ -93,28 +88,26 @@ public static class HostStandIns
             if (change.Password == "wrong-password")
                 throw new InvalidOperationException("the connection did not come up");
             if (change.Kind == NetworkKind.WiFi)
-            {
-                this._wifi = change.Interface;
-                this._joined = s_networks.FirstOrDefault(network => network.Ssid == change.Ssid) ?? new WifiNetwork(change.Ssid!, 70, change.Security);
-            }
+                this._joined[change.Interface] = s_networks.FirstOrDefault(network => network.Ssid == change.Ssid) ?? new WifiNetwork(change.Ssid!, 70, change.Security);
             return change.Static?.Address.Address ?? IPAddress.Parse("192.168.1.57");
         }
 
         /// <inheritdoc />
-        public Task ForgetWifiAsync()
+        public Task ForgetWifiAsync(string interfaceName)
         {
-            this._wifi = null;
+            this._joined.Remove(interfaceName);
             return Task.Delay(500);
         }
 
         /// <summary>
-        /// A Wi-Fi interface, connected when it is the one in use
+        /// A Wi-Fi interface, connected when it joined a network
         /// </summary>
         /// <param name="name">The interface</param>
+        /// <param name="address">Its address when connected</param>
         /// <param name="model">Its maker and model</param>
         /// <returns>The interface</returns>
-        private HostInterface Wifi(string name, string? model) => name == this._wifi
-            ? new HostInterface(name, NetworkKind.WiFi, true, Addressing.Automatic, [new InterfaceAddress(IPAddress.Parse("192.168.1.57"), 24)], IPAddress.Parse("192.168.1.1"), [IPAddress.Parse("192.168.1.1")], this._joined, model)
+        private HostInterface Wifi(string name, string address, string? model) => this._joined.TryGetValue(name, out WifiNetwork? joined)
+            ? new HostInterface(name, NetworkKind.WiFi, true, Addressing.Automatic, [new InterfaceAddress(IPAddress.Parse(address), 24)], IPAddress.Parse("192.168.1.1"), [IPAddress.Parse("192.168.1.1")], joined, model)
             : new HostInterface(name, NetworkKind.WiFi, false, null, [], null, [], null, model);
     }
 

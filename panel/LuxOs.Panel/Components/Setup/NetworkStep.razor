@@ -25,7 +25,7 @@ else
     <form class="stack" @onsubmit="ApplyAsync">
         @if (Chosen is HostInterface chosen)
         {
-            <NetworkForm Interface="chosen" Saved="@_interfaces.FirstOrDefault(entry => entry.Wifi is not null)?.Wifi" ChangeChanged="@(change => _change = change)">
+            <NetworkForm Interface="chosen" InUse="@(_interfaces.Select(entry => entry.Wifi).OfType<WifiNetwork>().ToList())" ChangeChanged="@(change => _change = change)">
                 <LuxSelect TOption="HostInterface"
                            TValue="string"
                            Label="@L["setup.network.interface"]"

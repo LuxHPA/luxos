@@ -107,7 +107,7 @@ public enum WifiSecurity
 /// <param name="Interface">The interface</param>
 /// <param name="Kind">Its kind</param>
 /// <param name="Ssid">The Wi-Fi network to join, for Wi-Fi</param>
-/// <param name="Password">The password of the Wi-Fi network, for a secured one; <see langword="null"/> keeps the one saved for the network in use</param>
+/// <param name="Password">The password of the Wi-Fi network, for a secured one; <see langword="null"/> keeps the one saved for the network, in use on any interface</param>
 /// <param name="Security">How the Wi-Fi network is secured</param>
 /// <param name="Hidden">Whether the Wi-Fi network hides its name, so the interface looks for it by name</param>
 /// <param name="Static">The static address, or <see langword="null"/> to take it from DHCP</param>

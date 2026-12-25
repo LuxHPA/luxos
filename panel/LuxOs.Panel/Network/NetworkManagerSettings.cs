@@ -9,9 +9,9 @@ namespace LuxOs.Panel.Network;
 
 /// <summary>
 /// The network of the host through NetworkManager on the system bus. A change of an Ethernet interface rewrites the
-/// connection it runs, or creates one. The Wi-Fi network has two connections, kept by NetworkManager with its password:
-/// one for the card chosen, by its hardware address, and a spare one for any other card, which the dispatcher script of
-/// the image keeps down while the first is up. A checkpoint of NetworkManager takes a change that fails back
+/// connection it runs, or creates one. Each Wi-Fi card has a connection of its own, by its hardware address, which
+/// NetworkManager keeps with the password of its network, so any number of cards is connected at once. A checkpoint of
+/// NetworkManager takes a change that fails back
 /// </summary>
 /// <param name="bus">The system bus of the host</param>
 /// <param name="shell">The programs of the host</param>
@@ -68,16 +68,6 @@ public sealed class NetworkManagerSettings(SystemBus bus, HostShell shell) : INe
     /// The interface of the object of the saved connections
     /// </summary>
     private const string SettingsInterface = Service + ".Settings";
-
-    /// <summary>
-    /// The connection of the Wi-Fi card chosen; the dispatcher script <c>80-lux-wifi</c> knows it by this id
-    /// </summary>
-    internal const string ChosenWifi = "0d9b6c1e-52a7-4f43-8a4e-7c1b5e2f9a10";
-
-    /// <summary>
-    /// The connection of the other Wi-Fi cards, for when the one chosen is missing; the dispatcher script knows it too
-    /// </summary>
-    internal const string SpareWifi = "0d9b6c1e-52a7-4f43-8a4e-7c1b5e2f9a11";
 
     /// <summary>
     /// The group of the Wi-Fi settings of a connection, which is also its type
@@ -264,17 +254,17 @@ public sealed class NetworkManagerSettings(SystemBus bus, HostShell shell) : INe
         await this.CallAsync(ManagerPath, Service, "CheckpointDestroy", checkpoint);
 
         if (change.Kind == NetworkKind.WiFi)
-            await this.SaveSpareWifiAsync();
+            await this.BindWifiAsync();
         string config = (await bus.PropertyAsync(Service, device, DeviceInterface, "Ip4Config")).GetObjectPathAsString();
         VariantValue addresses = await bus.PropertyAsync(Service, config, Ip4ConfigInterface, "AddressData");
         return IPAddress.Parse(Entries(addresses).First()["address"].GetString());
     }
 
     /// <inheritdoc />
-    public async Task ForgetWifiAsync()
+    public async Task ForgetWifiAsync(string interfaceName)
     {
-        // The spare connection goes first, or it would come up when the one of the card chosen goes down
-        foreach (SavedConnection connection in (await this.WifiConnectionsAsync()).OrderBy(connection => connection.Id == ChosenWifi))
+        await this.BindWifiAsync();
+        if (await this.WifiConnectionAsync(await this.DeviceAsync(interfaceName)) is SavedConnection connection)
             await this.DeleteAsync(connection);
     }
 
@@ -283,28 +273,22 @@ public sealed class NetworkManagerSettings(SystemBus bus, HostShell shell) : INe
     #region Private methods
 
     /// <summary>
-    /// Takes a checkpoint of an interface and of the Wi-Fi interfaces, to which NetworkManager goes back when it is told
-    /// to or when nothing destroys the checkpoint in time
+    /// Takes a checkpoint of an interface, to which NetworkManager goes back when it is told to or when nothing destroys
+    /// the checkpoint in time
     /// </summary>
     /// <param name="device">The interface to change</param>
     /// <returns>The object path of the checkpoint</returns>
-    private async Task<string> CheckpointAsync(string device)
-    {
-        ObjectPath[] devices = (await this.DevicesAsync())
-            .Where(entry => entry.Path == device || entry.Properties["DeviceType"].GetUInt32() == WifiType)
-            .Select(entry => new ObjectPath(entry.Path))
-            .ToArray();
-        return await bus.CallAsync(
+    private Task<string> CheckpointAsync(string device) =>
+        bus.CallAsync(
             new BusCall(Service, ManagerPath, Service, "CheckpointCreate"),
             "aouu",
             (ref MessageWriter writer) =>
             {
-                writer.WriteArray(devices);
+                writer.WriteArray(new ObjectPath[] { device });
                 writer.WriteUInt32((uint)s_checkpoint.TotalSeconds);
                 writer.WriteUInt32(CheckpointFlags);
             },
             static (Message reply, object? _) => reply.GetBodyReader().ReadObjectPathAsString());
-    }
 
     /// <summary>
     /// Gives an Ethernet interface the settings of a change and starts it
@@ -328,8 +312,7 @@ public sealed class NetworkManagerSettings(SystemBus bus, HostShell shell) : INe
     }
 
     /// <summary>
-    /// Gives the connection of the Wi-Fi card chosen the settings of a change, and starts it on the card, which stops it
-    /// on the previous one
+    /// Gives the connection of a Wi-Fi card, a new one if it has none, the settings of a change and starts it
     /// </summary>
     /// <param name="device">The card</param>
     /// <param name="change">The change; without a password it keeps the network in use</param>
@@ -339,21 +322,16 @@ public sealed class NetworkManagerSettings(SystemBus bus, HostShell shell) : INe
         Dictionary<string, Dictionary<string, VariantValue>> settings = NewConnection(change);
         if (change.Security != WifiSecurity.Open && change.Password is null)
             await this.KeepNetworkAsync(settings);
-        string address = (await bus.PropertyAsync(Service, device, WirelessInterface, "PermHwAddress")).GetString();
         settings["connection"].Remove("interface-name");
-        settings["connection"]["uuid"] = ChosenWifi;
-        settings["connection"]["autoconnect-priority"] = 10;
         // The card goes on trying: an access point that restarts is found again
         settings["connection"]["autoconnect-retries"] = 0;
-        settings[WifiGroup]["mac-address"] = VariantValue.Array(Convert.FromHexString(address.Replace(":", string.Empty, StringComparison.Ordinal)));
+        settings[WifiGroup]["mac-address"] = VariantValue.Array(await this.HardwareAddressAsync(device));
 
-        IReadOnlyList<SavedConnection> saved = await this.WifiConnectionsAsync();
-        if (saved.FirstOrDefault(connection => connection.Id == SpareWifi) is SavedConnection spare)
-            await this.StopAsync(spare);
-        if (saved.FirstOrDefault(connection => connection.Id == ChosenWifi) is not SavedConnection chosen)
+        if (await this.WifiConnectionAsync(device) is not SavedConnection saved)
             return await this.AddAndActivateAsync(settings, device);
-        await this.UpdateAsync(chosen.Path, settings);
-        return await this.ActivateAsync(chosen.Path, device);
+        settings["connection"]["uuid"] = saved.Id;
+        await this.UpdateAsync(saved.Path, settings);
+        return await this.ActivateAsync(saved.Path, device);
     }
 
     /// <summary>
@@ -381,47 +359,68 @@ public sealed class NetworkManagerSettings(SystemBus bus, HostShell shell) : INe
     }
 
     /// <summary>
-    /// Saves the spare connection, the one of the card chosen without its card, and deletes the other Wi-Fi connections.
-    /// The two share a static address, so from here on neither looks for another machine that has it: the card chosen
-    /// takes it back from the other
+    /// Gives the Wi-Fi connections that name no card, as those of <c>network.txt</c>, to the card that runs them, and
+    /// deletes the others: a card without a network of its own stays free
     /// </summary>
-    /// <returns>A task that completes when the two connections are the only ones of the Wi-Fi</returns>
-    private async Task SaveSpareWifiAsync()
+    /// <returns>A task that completes when every Wi-Fi connection names its card</returns>
+    private async Task BindWifiAsync()
     {
-        IReadOnlyList<SavedConnection> saved = await this.WifiConnectionsAsync();
-        string chosen = saved.First(connection => connection.Id == ChosenWifi).Path;
-        Dictionary<string, Dictionary<string, VariantValue>> settings = await this.SettingsAsync(chosen, withSecrets: true);
-        settings["ipv4"]["dad-timeout"] = 0;
-        await this.UpdateAsync(chosen, settings);
-        settings["connection"]["uuid"] = SpareWifi;
-        settings["connection"]["autoconnect-priority"] = -10;
-        settings[WifiGroup].Remove("mac-address");
-        if (saved.FirstOrDefault(connection => connection.Id == SpareWifi) is SavedConnection spare)
+        IReadOnlyList<(string Path, Dictionary<string, VariantValue> Properties)> devices = await this.DevicesAsync();
+        foreach (SavedConnection connection in (await this.WifiConnectionsAsync()).Where(connection => connection.HardwareAddress is null))
         {
-            await this.UpdateAsync(spare.Path, settings);
+            string? device = null;
+            foreach ((string path, Dictionary<string, VariantValue> properties) in devices)
+            {
+                if (await this.RunsAsync(properties, connection))
+                    device = path;
+            }
+            if (device is null)
+            {
+                await this.DeleteAsync(connection);
+                continue;
+            }
+            Dictionary<string, Dictionary<string, VariantValue>> settings = await this.SettingsAsync(connection.Path, withSecrets: true);
+            settings[WifiGroup]["mac-address"] = VariantValue.Array(await this.HardwareAddressAsync(device));
+            await this.UpdateAsync(connection.Path, settings);
         }
-        else
-        {
-            await bus.CallAsync(new BusCall(Service, SettingsPath, SettingsInterface, "AddConnection"), "a{sa{sv}}", (ref MessageWriter writer) => WriteSettings(ref writer, settings));
-        }
-        foreach (SavedConnection other in saved.Where(connection => connection.Id is not (ChosenWifi or SpareWifi)))
-            await this.DeleteAsync(other);
     }
 
     /// <summary>
-    /// Stops a saved connection on the interface that runs it, if any does
+    /// The saved connection of a Wi-Fi card: the one that names it or, without one, the one it runs
     /// </summary>
-    /// <param name="connection">The saved connection</param>
-    /// <returns>A task that completes when no interface runs it</returns>
-    private async Task StopAsync(SavedConnection connection)
+    /// <param name="device">The card</param>
+    /// <returns>The connection, or <see langword="null"/> when the card has none</returns>
+    private async Task<SavedConnection?> WifiConnectionAsync(string device)
     {
-        foreach ((_, Dictionary<string, VariantValue> device) in await this.DevicesAsync())
+        byte[] address = await this.HardwareAddressAsync(device);
+        IReadOnlyList<SavedConnection> saved = await this.WifiConnectionsAsync();
+        if (saved.FirstOrDefault(connection => connection.HardwareAddress?.SequenceEqual(address) == true) is SavedConnection own)
+            return own;
+        Dictionary<string, VariantValue> properties = await bus.PropertiesAsync(Service, device, DeviceInterface);
+        foreach (SavedConnection connection in saved)
         {
-            string active = device["ActiveConnection"].GetObjectPathAsString();
-            if (active != NoObject && await this.ConnectionOfAsync(active) == connection.Path)
-                await this.CallAsync(ManagerPath, Service, "DeactivateConnection", active);
+            if (await this.RunsAsync(properties, connection))
+                return connection;
         }
+        return null;
     }
+
+    /// <summary>
+    /// Whether an interface runs a saved connection
+    /// </summary>
+    /// <param name="device">The properties of the interface</param>
+    /// <param name="connection">The saved connection</param>
+    /// <returns>Whether it does</returns>
+    private async Task<bool> RunsAsync(Dictionary<string, VariantValue> device, SavedConnection connection) =>
+        device["ActiveConnection"].GetObjectPathAsString() is string active && active != NoObject && await this.ConnectionOfAsync(active) == connection.Path;
+
+    /// <summary>
+    /// The hardware address a Wi-Fi card was made with
+    /// </summary>
+    /// <param name="device">The card</param>
+    /// <returns>Its bytes</returns>
+    private async Task<byte[]> HardwareAddressAsync(string device) => Convert.FromHexString(
+        (await bus.PropertyAsync(Service, device, WirelessInterface, "PermHwAddress")).GetString().Replace(":", string.Empty, StringComparison.Ordinal));
 
     /// <summary>
     /// The saved Wi-Fi connections
@@ -437,9 +436,11 @@ public sealed class NetworkManagerSettings(SystemBus bus, HostShell shell) : INe
         List<SavedConnection> connections = [];
         foreach (ObjectPath path in paths)
         {
-            Dictionary<string, VariantValue> connection = (await this.SettingsAsync(path.ToString()))["connection"];
-            if (connection["type"].GetString() == WifiGroup)
-                connections.Add(new SavedConnection(path.ToString(), connection["uuid"].GetString()));
+            Dictionary<string, Dictionary<string, VariantValue>> settings = await this.SettingsAsync(path.ToString());
+            if (settings["connection"]["type"].GetString() != WifiGroup)
+                continue;
+            byte[]? address = settings[WifiGroup].TryGetValue("mac-address", out VariantValue bytes) ? bytes.GetArray<byte>() : null;
+            connections.Add(new SavedConnection(path.ToString(), settings["connection"]["uuid"].GetString(), address));
         }
         return connections;
     }
@@ -829,11 +830,12 @@ public sealed class NetworkManagerSettings(SystemBus bus, HostShell shell) : INe
     #region Nested types
 
     /// <summary>
-    /// A saved connection
+    /// A saved Wi-Fi connection
     /// </summary>
     /// <param name="Path">Its object path</param>
     /// <param name="Id">Its UUID</param>
-    private sealed record SavedConnection(string Path, string Id);
+    /// <param name="HardwareAddress">The hardware address of its card, or <see langword="null"/> when it names none</param>
+    private sealed record SavedConnection(string Path, string Id, byte[]? HardwareAddress);
 
     #endregion
 }

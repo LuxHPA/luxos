@@ -25,8 +25,8 @@ public interface INetworkSettings
     Task<IReadOnlyList<WifiNetwork>> ScanAsync(string interfaceName, CancellationToken cancellation);
 
     /// <summary>
-    /// Gives an interface new settings and connects it with them; when it does not connect, the network goes back to what
-    /// it was. A Wi-Fi interface takes the place of the one in use, since one Wi-Fi interface at a time is connected
+    /// Gives an interface new settings and connects it with them; when it does not connect, it goes back to what it was.
+    /// The other interfaces stay as they are
     /// </summary>
     /// <param name="change">The settings</param>
     /// <param name="cancellation">Cancels the wait for the connection</param>
@@ -34,10 +34,11 @@ public interface INetworkSettings
     Task<IPAddress> ApplyAsync(NetworkChange change, CancellationToken cancellation);
 
     /// <summary>
-    /// Disconnects the Wi-Fi and forgets its network
+    /// Disconnects a Wi-Fi interface and forgets its network
     /// </summary>
-    /// <returns>A task that completes when no Wi-Fi network is saved</returns>
-    Task ForgetWifiAsync();
+    /// <param name="interfaceName">The Wi-Fi interface</param>
+    /// <returns>A task that completes when the interface has no network</returns>
+    Task ForgetWifiAsync(string interfaceName);
 
     #endregion
 }

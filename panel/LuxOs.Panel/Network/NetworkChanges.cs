@@ -33,12 +33,13 @@ public sealed class NetworkChanges(INetworkSettings network)
     });
 
     /// <summary>
-    /// Disconnects the Wi-Fi and forgets its network
+    /// Disconnects a Wi-Fi interface and forgets its network
     /// </summary>
-    /// <returns>A task that completes when the Wi-Fi is off</returns>
-    public Task ForgetWifiAsync() => this.RunAsync(async () =>
+    /// <param name="interfaceName">The Wi-Fi interface</param>
+    /// <returns>A task that completes when the interface is off</returns>
+    public Task ForgetWifiAsync(string interfaceName) => this.RunAsync(async () =>
     {
-        await network.ForgetWifiAsync();
+        await network.ForgetWifiAsync(interfaceName);
         return null;
     });
 

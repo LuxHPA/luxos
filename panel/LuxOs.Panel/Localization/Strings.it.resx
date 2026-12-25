@@ -462,9 +462,6 @@
   <data name="setup.network.securities.wpa3" xml:space="preserve">
     <value>WPA3</value>
   </data>
-  <data name="setup.network.addressAfter" xml:space="preserve">
-    <value>Indirizzo dopo la modifica</value>
-  </data>
   <data name="setup.network.apply" xml:space="preserve">
     <value>Applica</value>
   </data>
@@ -1318,7 +1315,7 @@
     <value>Spegni il Wi-Fi</value>
   </data>
   <data name="network.turnOffTitle" xml:space="preserve">
-    <value>Spegnere il Wi-Fi e dimenticare la rete?</value>
+    <value>Spegnere {0} e dimenticare la sua rete?</value>
   </data>
   <data name="network.turnedOff" xml:space="preserve">
     <value>Wi-Fi spento</value>
