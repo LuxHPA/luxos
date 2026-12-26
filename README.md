@@ -23,7 +23,7 @@ To download, install and use Lux OS, see the [user guide](https://luxhpa.github.
 ## How it works
 
 - The system is a read-only image in one of two slots, A and B. [RAUC](https://rauc.io) writes a signed update into
-  the other slot, and GRUB goes back to the previous one when the new one fails to start three times.
+  the other slot; on a PC, GRUB goes back to the previous one when the new one fails to start three times.
 - Settings and containers are on a separate data partition, which updates leave alone.
 - Admin, LuxDSP, LMS, Roon Server (on PCs) and the web server run in Docker containers, LuxPlayer as a systemd service.
 
