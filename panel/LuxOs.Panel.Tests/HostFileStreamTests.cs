@@ -1,4 +1,4 @@
-using System.Diagnostics;
+using LuxOs.Commands;
 using LuxOs.Panel.HostSystem;
 
 namespace LuxOs.Panel.Tests;
@@ -16,14 +16,7 @@ public sealed class HostFileStreamTests
     [Fact]
     public void ClosesOnThePageThatWaits()
     {
-        ProcessStartInfo start = new ProcessStartInfo("sh", ["-c", "exec >&-; sleep 0.3"])
-        {
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-        };
-
-        Assert.True(FrozenPage.Run(() => new HostFileStream(Process.Start(start)!, false).Dispose()));
+        Assert.True(FrozenPage.Run(() => new HostFileStream(Programs.Start("sh", ["-c", "exec >&-; sleep 0.3"]), false).Dispose()));
     }
 
     #endregion

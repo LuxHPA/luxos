@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using LuxOs.Commands;
 
 namespace LuxOs.Installer.Commands;
 
@@ -34,26 +35,14 @@ public sealed class CommandRunner : ICommandRunner
     /// <inheritdoc />
     public async Task<string> RunAsync(string program, IReadOnlyList<string> arguments, CancellationToken cancellationToken, string? input = null)
     {
-        ProcessStartInfo start = new ProcessStartInfo(program, arguments)
-        {
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-        };
         string command = string.Join(' ', [program, .. arguments]);
         this._logger.LogInformation("Running {Command}", command);
 
-        using Process process = Process.Start(start)!;
-        Task<string> output = process.StandardOutput.ReadToEndAsync(cancellationToken);
-        Task<string> error = process.StandardError.ReadToEndAsync(cancellationToken);
-        if (input is not null)
-            await process.StandardInput.WriteAsync(input.AsMemory(), cancellationToken);
-        process.StandardInput.Close();
-        await process.WaitForExitAsync(cancellationToken);
-
-        if (process.ExitCode != 0)
-            throw new CommandException(command, process.ExitCode, await error);
-        return await output;
+        using Process process = Programs.Start(program, arguments);
+        ProgramOutcome outcome = await Programs.CompleteAsync(process, input, cancellationToken);
+        if (outcome.ExitCode != 0)
+            throw new CommandException(command, outcome.ExitCode, outcome.Error);
+        return outcome.Output;
     }
 
     #endregion

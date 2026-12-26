@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using LuxOs.Commands;
 using LuxOs.Panel.HostSystem;
 
 namespace LuxOs.Panel.Graphics;
@@ -54,13 +55,8 @@ public sealed class SysfsGraphicsCards(HostShell shell) : IGraphicsCards
     /// <returns>The name, or <see langword="null"/> when lspci does not know the model</returns>
     private static async Task<string?> NameAsync(string slot, CancellationToken cancellation)
     {
-        ProcessStartInfo start = new ProcessStartInfo("lspci") { RedirectStandardOutput = true };
-        foreach (string argument in (string[])["-mm", "-s", slot])
-            start.ArgumentList.Add(argument);
-        using Process process = Process.Start(start)!;
-        string line = await process.StandardOutput.ReadToEndAsync(cancellation);
-        await process.WaitForExitAsync(cancellation);
-        return GraphicsCard.NameFromLspci(line);
+        using Process process = Programs.Start("lspci", ["-mm", "-s", slot]);
+        return GraphicsCard.NameFromLspci((await Programs.CompleteAsync(process, null, cancellation)).Output);
     }
 
     #endregion

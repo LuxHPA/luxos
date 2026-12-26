@@ -1,7 +1,7 @@
 namespace LuxOs.Installer.Disks;
 
 /// <summary>
-/// The block devices of the machine, as the JSON of <c>lsblk --json --bytes</c> with the columns of <see cref="BlockDevice"/>
+/// The block devices of the machine, as the JSON of <c>lsblk --json --bytes</c> with the columns of <see cref="BlockDeviceReport"/>
 /// </summary>
 public interface IBlockDeviceSource
 {

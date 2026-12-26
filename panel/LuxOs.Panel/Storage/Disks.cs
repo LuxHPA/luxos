@@ -1,4 +1,4 @@
-using System.Text.Json;
+using LuxOs.Commands;
 
 namespace LuxOs.Panel.Storage;
 
@@ -84,7 +84,7 @@ public sealed record Volume(string Path, string FileSystem, string? Label, strin
     /// </summary>
     /// <param name="fileSystem">The type, as lsblk names it</param>
     /// <returns>Whether the kernel of the host mounts it</returns>
-    public static bool Usable(string? fileSystem) => fileSystem is not null && s_mountTypes.ContainsKey(fileSystem);
+    public static bool Usable(string fileSystem) => s_mountTypes.ContainsKey(fileSystem);
 
     #endregion
 
@@ -120,7 +120,7 @@ public static class DiskListing
     #region Public methods
 
     /// <summary>
-    /// The disks that can hold music, from the output of <c>lsblk -J -b -o <see cref="Columns"/></c>: whole disks with
+    /// The disks that can hold music, from the output of <c>lsblk</c> with the <see cref="Columns"/>: whole disks with
     /// their usable filesystems; the system disk, the one with the data partition, is left out, as the disks in use as
     /// the root of the host, the optical drives, the loop and RAM devices and the boot areas of an eMMC
     /// </summary>
@@ -129,41 +129,39 @@ public static class DiskListing
     /// <returns>The disks, in the order of lsblk</returns>
     public static IReadOnlyList<Disk> Parse(string json, bool withSystem = false)
     {
-        using JsonDocument document = JsonDocument.Parse(json);
         List<Disk> disks = [];
-        foreach (JsonElement device in document.RootElement.GetProperty("blockdevices").EnumerateArray())
+        foreach (BlockDevice device in BlockDevice.Read(json))
         {
-            string name = Text(device, "name")!;
-            if (Text(device, "type") != "disk" || name.StartsWith("zram", StringComparison.Ordinal) || IsBootArea(name))
+            if (device.Type != "disk" || device.Name.StartsWith("zram", StringComparison.Ordinal) || IsBootArea(device.Name))
                 continue;
-            List<JsonElement> members = [device, .. Children(device)];
-            bool system = members.Any(member => Text(member, "partlabel") == DataPartitionLabel || MountPoints(member).Contains("/"));
+            bool system = device.Holds("/") || device.Tree.Any(member => BlockDevice.Text(member.PartitionLabel) == DataPartitionLabel);
             if (system && !withSystem)
                 continue;
 
-            List<Volume> volumes = system ? [] : members
-                .Where(member => Volume.Usable(Text(member, "fstype")) && Text(member, "uuid") is not null)
-                .Select(member => new Volume(Text(member, "path")!, Text(member, "fstype")!, Text(member, "label"), Text(member, "uuid")!, Size(member)))
-                .ToList();
-            string path = Text(device, "path")!;
-            // virtio disks report the PCI vendor id ("0x1af4") as vendor, which names nothing to a person
-            string model = string.Join(' ', new[] { Text(device, "vendor"), Text(device, "model") }
-                .Where(part => !string.IsNullOrWhiteSpace(part) && !part.Trim().StartsWith("0x", StringComparison.OrdinalIgnoreCase))
-                .Select(part => part!.Trim()));
+            List<Volume> volumes = [];
+            List<string> others = [];
+            foreach (BlockDevice member in system ? [] : device.Tree)
+            {
+                string? label = BlockDevice.Text(member.Label);
+                if (BlockDevice.Text(member.FileSystem) is not string type)
+                    continue;
+                if (!Volume.Usable(type))
+                    others.Add($"{label ?? member.Path} {(type == "zfs_member" ? "ZFS" : type)}");
+                else if (BlockDevice.Text(member.Uuid) is string uuid)
+                    volumes.Add(new Volume(member.Path, type, label, uuid, member.Size));
+            }
+            string model = string.Join(' ', new[] { device.Maker, BlockDevice.Text(device.Model) }.OfType<string>());
             disks.Add(new Disk(
-                path,
-                Text(device, "id-link") is string link ? $"/dev/disk/by-id/{link}" : path,
-                model.Length > 0 ? model : name,
-                Text(device, "serial"),
-                Size(device),
-                Text(device, "tran"),
+                device.Path,
+                BlockDevice.Text(device.Link) is string link ? $"/dev/disk/by-id/{link}" : device.Path,
+                model.Length > 0 ? model : device.Name,
+                BlockDevice.Text(device.Serial),
+                device.Size,
+                BlockDevice.Text(device.Transport),
                 volumes,
                 system)
             {
-                OtherContents = system ? [] : members
-                    .Where(member => Text(member, "fstype") is string type && !Volume.Usable(type))
-                    .Select(member => $"{Text(member, "label") ?? Text(member, "path")} {(Text(member, "fstype") == "zfs_member" ? "ZFS" : Text(member, "fstype"))}")
-                    .ToList(),
+                OtherContents = others,
             });
         }
         return disks;
@@ -180,44 +178,6 @@ public static class DiskListing
     /// <param name="name">The kernel name of the device</param>
     /// <returns>Whether it is one</returns>
     private static bool IsBootArea(string name) => name.StartsWith("mmcblk", StringComparison.Ordinal) && name.Contains("boot", StringComparison.Ordinal);
-
-    /// <summary>
-    /// A text column of a device
-    /// </summary>
-    /// <param name="device">The device</param>
-    /// <param name="column">The column, in lower case</param>
-    /// <returns>The text, or <see langword="null"/> when empty</returns>
-    private static string? Text(JsonElement device, string column) =>
-        device.TryGetProperty(column, out JsonElement value) && value.ValueKind == JsonValueKind.String && value.GetString()!.Trim().Length > 0
-            ? value.GetString()!.Trim()
-            : null;
-
-    /// <summary>
-    /// The size of a device in bytes
-    /// </summary>
-    /// <param name="device">The device</param>
-    /// <returns>The size</returns>
-    private static long Size(JsonElement device) => device.GetProperty("size").GetInt64();
-
-    /// <summary>
-    /// The partitions and other devices on a device, at every depth
-    /// </summary>
-    /// <param name="device">The device</param>
-    /// <returns>The devices under it</returns>
-    private static IEnumerable<JsonElement> Children(JsonElement device) =>
-        device.TryGetProperty("children", out JsonElement children)
-            ? children.EnumerateArray().SelectMany(child => (JsonElement[])[child, .. Children(child)])
-            : [];
-
-    /// <summary>
-    /// Where a device is mounted
-    /// </summary>
-    /// <param name="device">The device</param>
-    /// <returns>The mount points</returns>
-    private static IEnumerable<string> MountPoints(JsonElement device) =>
-        device.TryGetProperty("mountpoints", out JsonElement points) && points.ValueKind == JsonValueKind.Array
-            ? points.EnumerateArray().Where(point => point.ValueKind == JsonValueKind.String).Select(point => point.GetString()!)
-            : [];
 
     #endregion
 }

@@ -1,5 +1,5 @@
 using System.Diagnostics;
-using System.Text;
+using LuxOs.Commands;
 
 namespace LuxOs.Panel.HostSystem;
 
@@ -23,23 +23,20 @@ public sealed class HostShell
     /// <exception cref="HostCommandException">The program ended with an error</exception>
     public async Task<string> RunAsync(string program, IReadOnlyList<string> arguments, string? input, CancellationToken cancellation)
     {
-        using Process process = this.Start(program, arguments);
-        await process.StandardInput.WriteAsync(input);
-        process.StandardInput.Close();
-        Task<string> output = process.StandardOutput.ReadToEndAsync(cancellation);
-        Task<string> error = process.StandardError.ReadToEndAsync(cancellation);
+        using Process process = Start(program, arguments);
+        ProgramOutcome outcome;
         try
         {
-            await process.WaitForExitAsync(cancellation);
+            outcome = await Programs.CompleteAsync(process, input, cancellation);
         }
         catch (OperationCanceledException)
         {
             process.Kill(true);
             throw;
         }
-        if (process.ExitCode != 0)
-            throw new HostCommandException(program, process.ExitCode, (await error).Trim());
-        return await output;
+        if (outcome.ExitCode != 0)
+            throw new HostCommandException(program, outcome.ExitCode, outcome.Error.Trim());
+        return outcome.Output;
     }
 
     /// <summary>
@@ -53,7 +50,7 @@ public sealed class HostShell
     /// <exception cref="HostCommandException">The program ended with an error</exception>
     public async Task RunLinesAsync(string program, IReadOnlyList<string> arguments, Action<string> line, CancellationToken cancellation)
     {
-        using Process process = this.Start(program, arguments);
+        using Process process = Start(program, arguments);
         process.StandardInput.Close();
         Task<string> error = process.StandardError.ReadToEndAsync(cancellation);
         try
@@ -87,7 +84,7 @@ public sealed class HostShell
     /// </summary>
     /// <param name="path">The path on the host</param>
     /// <returns>The content, a stream that reports at its end a file that could not be read</returns>
-    public Stream OpenRead(string path) => new HostFileStream(this.Start("cat", [path]), false);
+    public Stream OpenRead(string path) => new HostFileStream(Start("cat", [path]), false);
 
     /// <summary>
     /// Creates or replaces a file of the host, readable by root only, through a program of the host that writes what it
@@ -95,7 +92,7 @@ public sealed class HostShell
     /// </summary>
     /// <param name="path">The path on the host</param>
     /// <returns>The content, a stream that reports when it is closed a file that could not be written</returns>
-    public Stream OpenWrite(string path) => new HostFileStream(this.Start("sh", ["-c", "umask 077 && cat > \"$1\" && sync \"$1\"", "sh", path]), true);
+    public Stream OpenWrite(string path) => new HostFileStream(Start("sh", ["-c", "umask 077 && cat > \"$1\" && sync \"$1\"", "sh", path]), true);
 
     /// <summary>
     /// The arguments of <c>nsenter</c> that run a program in the namespaces of the first process of the host
@@ -116,20 +113,7 @@ public sealed class HostShell
     /// <param name="program">The program</param>
     /// <param name="arguments">Its arguments</param>
     /// <returns>The process</returns>
-    private Process Start(string program, IReadOnlyList<string> arguments)
-    {
-        ProcessStartInfo start = new ProcessStartInfo("nsenter")
-        {
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            StandardOutputEncoding = Encoding.UTF8,
-            StandardErrorEncoding = Encoding.UTF8,
-        };
-        foreach (string argument in HostArguments(program, arguments))
-            start.ArgumentList.Add(argument);
-        return Process.Start(start)!;
-    }
+    private static Process Start(string program, IReadOnlyList<string> arguments) => Programs.Start("nsenter", HostArguments(program, arguments));
 
     #endregion
 }

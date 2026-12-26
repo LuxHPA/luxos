@@ -20,9 +20,9 @@ panel_image=ghcr.io/luxhpa/luxos-panel:$panel_version
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/context/luxos" "$work/panel/usr/lib/lux/panel"
-for source in "$repo/panel" "$repo/../luxapi" "$repo/../luxdesign"; do
+for source in "$repo/panel" "$repo/installer" "$repo/../luxapi" "$repo/../luxdesign"; do
   target=$work/context/$(basename "$source")
-  [[ $source == "$repo/panel" ]] && target=$work/context/luxos/panel
+  [[ $source == "$repo/../"* ]] || target=$work/context/luxos/$(basename "$source")
   rsync -a --exclude bin --exclude obj --exclude .git --exclude .dev --exclude .DS_Store "$source/" "$target/"
 done
 docker build --platform linux/amd64 --build-arg VERSION="$panel_version" -f "$work/context/luxos/panel/Dockerfile" \

@@ -1,3 +1,4 @@
+using LuxOs.Commands;
 using LuxOs.Panel.HostSystem;
 
 namespace LuxOs.Panel.Storage;
@@ -12,11 +13,11 @@ public sealed class LsblkDiskInventory(HostShell shell) : IDiskInventory
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<Disk>> DisksAsync(CancellationToken cancellation) =>
-        DiskListing.Parse(await shell.RunAsync("lsblk", ["-J", "-b", "-o", DiskListing.Columns], null, cancellation));
+        DiskListing.Parse(await shell.RunAsync("lsblk", BlockDevice.Arguments(DiskListing.Columns), null, cancellation));
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<Disk>> AllDisksAsync(CancellationToken cancellation) =>
-        DiskListing.Parse(await shell.RunAsync("lsblk", ["-J", "-b", "-o", DiskListing.Columns], null, cancellation), true);
+        DiskListing.Parse(await shell.RunAsync("lsblk", BlockDevice.Arguments(DiskListing.Columns), null, cancellation), true);
 
     #endregion
 }

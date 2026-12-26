@@ -1,3 +1,4 @@
+using LuxOs.Commands;
 using LuxOs.Installer.Commands;
 
 namespace LuxOs.Installer.Disks;
@@ -33,7 +34,7 @@ public sealed class LsblkBlockDevices : IBlockDeviceSource
 
     /// <inheritdoc />
     public Task<string> ReadAsync(CancellationToken cancellationToken) =>
-        this._commands.RunAsync("lsblk", ["--json", "--bytes", "--output", BlockDevice.Columns], cancellationToken);
+        this._commands.RunAsync("lsblk", BlockDevice.Arguments(BlockDeviceReport.Columns), cancellationToken);
 
     #endregion
 }

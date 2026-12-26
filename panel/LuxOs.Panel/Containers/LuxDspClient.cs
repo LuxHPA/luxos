@@ -1,7 +1,7 @@
 using System.Net;
-using System.Net.Http.Json;
 using System.Net.Sockets;
 using LuxHPA.Api;
+using LuxHPA.Api.Client;
 using LuxHPA.Api.Json;
 using LuxOs.Panel.Catalog;
 using LuxOs.Panel.Configuration;
@@ -82,8 +82,9 @@ public sealed class LuxDspClient
     /// <returns>The outcome of the check</returns>
     public async Task<VulkanReport> VulkanAsync(CancellationToken cancellation)
     {
-        using HttpClient client = await OpenAsync(await this.AddressAsync(cancellation), cancellation);
-        SystemInfo system = (await client.GetFromJsonAsync("api/system", ApiJsonContext.Relaxed.SystemInfo, cancellation))!;
+        using LocalSession session = new LocalSession(await this.AddressAsync(cancellation));
+        await session.OpenAsync(cancellation);
+        SystemInfo system = await session.GetAsync("api/system", ApiJsonContext.Relaxed.SystemInfo, cancellation);
         return system.Vulkan;
     }
 
@@ -95,15 +96,15 @@ public sealed class LuxDspClient
     /// <returns>A task that completes when LuxDSP saved the source</returns>
     public async Task UseLocalSourceAsync(ServiceId mediaServer, CancellationToken cancellation)
     {
-        using HttpClient client = await OpenAsync(await this.AddressAsync(cancellation), cancellation);
-        RuntimeSettings current = (await client.GetFromJsonAsync("api/settings", ApiJsonContext.Relaxed.RuntimeSettings, cancellation))!;
+        using LocalSession session = new LocalSession(await this.AddressAsync(cancellation));
+        await session.OpenAsync(cancellation);
+        RuntimeSettings current = await session.GetAsync("api/settings", ApiJsonContext.Relaxed.RuntimeSettings, cancellation);
         TransportSettings stream = new TransportSettings.SlimProto(SlimProtoPort);
         SourceUpdate source = mediaServer == ServiceId.Lms
             ? new SourceUpdate.Lms(LocalHost, stream, new LmsControlUpdate(LmsWebPort))
             : new SourceUpdate.Roon(LocalHost, stream, null);
         SettingsUpdate update = new SettingsUpdate(current.Revision, source, current.MaxPipelines, current.Engine);
-        using HttpResponseMessage response = await client.PutAsJsonAsync("api/settings", update, ApiJsonContext.Relaxed.SettingsUpdate, cancellation);
-        response.EnsureSuccessStatusCode();
+        await session.SendAsync(HttpMethod.Put, "api/settings", session.Json(update), cancellation);
     }
 
     #endregion
@@ -122,37 +123,59 @@ public sealed class LuxDspClient
         return new Uri($"http://{address}:{this._options.LuxDspPort}/");
     }
 
+    #endregion
+
+    #region Nested classes
+
     /// <summary>
-    /// Waits for LuxDSP to answer and opens a session of the home network, whose cookie and token the client carries
+    /// A session of the home network, for one operation
     /// </summary>
     /// <param name="address">The address of LuxDSP</param>
-    /// <param name="cancellation">Cancels the requests</param>
-    /// <returns>The client of the session</returns>
-    private static async Task<HttpClient> OpenAsync(Uri address, CancellationToken cancellation)
+    private sealed class LocalSession(Uri address)
+        : ApiClient(
+            new HttpClient(new SocketsHttpHandler { CookieContainer = new CookieContainer() }) { BaseAddress = address, Timeout = TimeSpan.FromSeconds(30) },
+            ApiJsonContext.Relaxed.Options), IDisposable
     {
-        HttpClient client = new HttpClient(new SocketsHttpHandler { CookieContainer = new CookieContainer() }) { BaseAddress = address, Timeout = TimeSpan.FromSeconds(30) };
-        using CancellationTokenSource limit = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
-        limit.CancelAfter(s_startup);
-        while (true)
+        /// <summary>
+        /// Waits for LuxDSP to answer and opens the session
+        /// </summary>
+        /// <param name="cancellation">Cancels the requests</param>
+        /// <returns>A task that completes when the session is open</returns>
+        public async Task OpenAsync(CancellationToken cancellation)
         {
-            try
+            using CancellationTokenSource limit = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+            limit.CancelAfter(s_startup);
+            while (true)
             {
-                using HttpResponseMessage health = await client.GetAsync("api/health", limit.Token);
-                if (health.IsSuccessStatusCode)
-                    break;
+                try
+                {
+                    using HttpResponseMessage health = await this.Http.GetAsync("api/health", limit.Token);
+                    if (health.IsSuccessStatusCode)
+                        break;
+                }
+                catch (HttpRequestException)
+                {
+                    // LuxDSP is still starting
+                }
+                await Task.Delay(1000, limit.Token);
             }
-            catch (HttpRequestException)
-            {
-                // LuxDSP is still starting
-            }
-            await Task.Delay(1000, limit.Token);
+            this.Session = await this.RequestSessionAsync("api/auth/login", new LoginRequest(string.Empty, null, "Lux OS"), cancellation);
         }
 
-        using HttpResponseMessage login = await client.PostAsJsonAsync("api/auth/login", new LoginRequest(string.Empty, null, "Lux OS"), ApiJsonContext.Relaxed.LoginRequest, cancellation);
-        login.EnsureSuccessStatusCode();
-        AuthSession session = (await login.Content.ReadFromJsonAsync(ApiJsonContext.Relaxed.AuthSession, cancellation))!;
-        client.DefaultRequestHeaders.Add("X-CSRF-Token", session.CsrfToken);
-        return client;
+        /// <inheritdoc />
+        public void Dispose() => this.Http.Dispose();
+
+        /// <summary>
+        /// Fails with the HTTP status, which the pages show
+        /// </summary>
+        /// <param name="response">The answer</param>
+        /// <param name="cancellationToken">Unused: the error body is not read</param>
+        /// <returns>A task that completes when the status is a success</returns>
+        protected override Task EnsureSuccessAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+        {
+            response.EnsureSuccessStatusCode();
+            return Task.CompletedTask;
+        }
     }
 
     #endregion

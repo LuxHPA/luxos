@@ -1,5 +1,4 @@
-using System.Text.Json;
-using System.Text.Json.Serialization;
+using LuxOs.Commands;
 
 namespace LuxOs.Installer.Disks;
 
@@ -8,6 +7,15 @@ namespace LuxOs.Installer.Disks;
 /// </summary>
 public sealed class BlockDeviceReport
 {
+    #region Constants
+
+    /// <summary>
+    /// The columns of <c>lsblk</c> the report needs
+    /// </summary>
+    public const string Columns = "NAME,PATH,TYPE,SIZE,RO,TRAN,SUBSYSTEMS,VENDOR,MODEL,SERIAL,LOG-SEC,MOUNTPOINTS";
+
+    #endregion
+
     #region Fields
 
     /// <summary>
@@ -22,10 +30,10 @@ public sealed class BlockDeviceReport
     /// <summary>
     /// Reads the output of <c>lsblk --json --bytes</c>
     /// </summary>
-    /// <param name="json">The output, with the columns of <see cref="BlockDevice.Columns"/></param>
+    /// <param name="json">The output, with the columns of <see cref="Columns"/></param>
     public BlockDeviceReport(string json)
     {
-        this._devices = JsonSerializer.Deserialize<Output>(json)!.BlockDevices;
+        this._devices = BlockDevice.Read(json);
     }
 
     #endregion
@@ -43,9 +51,10 @@ public sealed class BlockDeviceReport
             .Where(device => device is { Type: "disk", ReadOnly: false, Size: > 0 } && device.Subsystems != "block" && !device.Holds(stickMount))
             .Select(device => new Disk(
                 device.Path,
-                Make(device.Vendor),
-                Text(device.Model),
-                Text(device.Serial),
+                // SATA disks report the bus as their vendor, which leaves the maker to the model
+                device.Maker == "ATA" ? null : device.Maker,
+                BlockDevice.Text(device.Model),
+                BlockDevice.Text(device.Serial),
                 device.Size,
                 device.SectorBytes,
                 Transport(device.Transport)))
@@ -54,22 +63,6 @@ public sealed class BlockDeviceReport
     #endregion
 
     #region Private methods
-
-    /// <summary>
-    /// A text lsblk reports, without the padding of the device
-    /// </summary>
-    /// <param name="value">The text</param>
-    /// <returns>The text, or <see langword="null"/> when it is empty</returns>
-    private static string? Text(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-
-    /// <summary>
-    /// The maker of a disk from its vendor: SATA disks report the bus, <c>ATA</c>, and virtual disks the PCI id of
-    /// the vendor, as <c>0x1af4</c>; both leave the maker to the model
-    /// </summary>
-    /// <param name="vendor">The vendor lsblk reports</param>
-    /// <returns>The maker, or <see langword="null"/></returns>
-    private static string? Make(string? vendor) =>
-        Text(vendor) is { } make && make != "ATA" && !make.StartsWith("0x", StringComparison.Ordinal) ? make : null;
 
     /// <summary>
     /// The bus of a disk
@@ -84,16 +77,6 @@ public sealed class BlockDeviceReport
         "virtio" => DiskTransport.Virtio,
         _ => DiskTransport.Other,
     };
-
-    #endregion
-
-    #region Nested types
-
-    /// <summary>
-    /// The document of lsblk
-    /// </summary>
-    /// <param name="BlockDevices">The devices at the top of the tree</param>
-    private sealed record Output([property: JsonPropertyName("blockdevices")] IReadOnlyList<BlockDevice> BlockDevices);
 
     #endregion
 }

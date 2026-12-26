@@ -20,6 +20,7 @@ ARG VERSION=0.1.0
 
 WORKDIR /src
 COPY luxos/panel luxos/panel
+COPY luxos/installer luxos/installer
 COPY luxapi luxapi
 COPY luxdesign luxdesign
 

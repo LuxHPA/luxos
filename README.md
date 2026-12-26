@@ -16,7 +16,7 @@ To download, install and use Lux OS, see the [user guide](https://luxhpa.github.
 | `panel/` | Admin, the web interface of the appliance |
 | `console/` | The screen of the PC and of the Raspberry Pi, the recovery menu, SSH and the firewall ([README](console/README.md)) |
 | `stick/` | The live system of the installation stick |
-| `installer/` | The installation page of the stick |
+| `installer/` | The installation page of the stick, with the libraries Admin and the image for the Raspberry Pi share with it |
 | `build/` | The build scripts |
 | `test/` | The installation, boot and update tests in QEMU |
 
