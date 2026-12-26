@@ -1,7 +1,7 @@
 @page "/"
-@using System.Globalization
 @using LuxOs.Installer.Configuration
 @using Microsoft.Extensions.Options
+@inherits BrowserComponent
 @implements IDisposable
 @inject DiskInventory Inventory
 @inject InstallationBoard Board
@@ -161,11 +161,6 @@
     /// </summary>
     private Disk? _chosen;
 
-    /// <summary>
-    /// The culture of the page, which the changes of the installation, raised from the circuit that started it, do not carry
-    /// </summary>
-    private readonly CultureInfo _culture = CultureInfo.CurrentUICulture;
-
     #endregion
 
     #region Public methods
@@ -262,12 +257,7 @@
     /// </summary>
     private void Refresh()
     {
-        _ = this.InvokeAsync(() =>
-        {
-            CultureInfo.CurrentCulture = this._culture;
-            CultureInfo.CurrentUICulture = this._culture;
-            this.StateHasChanged();
-        });
+        _ = this.InvokeAsync(this.StateHasChanged);
     }
 
     #endregion

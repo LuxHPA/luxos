@@ -1341,9 +1341,6 @@
   <data name="services.luxDsp" xml:space="preserve">
     <value>LuxDSP server</value>
   </data>
-  <data name="services.port" xml:space="preserve">
-    <value>Port</value>
-  </data>
   <data name="services.luxDspChanged" xml:space="preserve">
     <value>LuxDSP server changed</value>
   </data>
