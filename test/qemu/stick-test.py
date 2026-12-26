@@ -1,4 +1,5 @@
-"""Boot test of the Lux OS installation stick under SeaBIOS or OVMF, as a USB disk with an empty disk next to it.
+"""Boot test of the Lux OS installation stick under SeaBIOS or OVMF, as a USB disk with an empty disk next to it
+and two disks, before and after it, with a FAT volume of its same label, as the card of a Raspberry Pi has.
 
 The FAT partition of the stick gets a network.txt with a static Ethernet address before the boot. The test checks the
 medium and the live system, the network of network.txt, the screen with the address, and the installation page from
@@ -7,11 +8,10 @@ the LAN, which offers the empty disk and not the stick.
 Usage: stick-test.py <stick.iso> <bios|uefi> <workdir>
 """
 
-import json
 import subprocess
 import sys
 
-from vm import VM, page_from_lan
+from vm import VM, page_from_lan, partition
 
 BOOT_TIMEOUT = 1800
 NETWORK = """[ethernet]
@@ -47,13 +47,16 @@ def main():
     disk = f"{workdir}/stick-{firmware}.qcow2"
     target = f"{workdir}/target-{firmware}.qcow2"
     subprocess.run(["cp", iso, stick], check=True)
-    table = json.loads(subprocess.run(["sfdisk", "--json", stick], check=True, capture_output=True, text=True).stdout)
-    fat = table["partitiontable"]["partitions"][2]["start"] * 512
-    subprocess.run(["mcopy", "-o", "-i", f"{stick}@@{fat}", "-", "::/network.txt"], input=NETWORK.encode(), check=True)
+    subprocess.run(["mcopy", "-o", "-i", partition(stick, 3), "-", "::/network.txt"], input=NETWORK.encode(), check=True)
     subprocess.run(["qemu-img", "create", "-q", "-f", "qcow2", "-F", "raw", "-b", stick, disk], check=True)
     subprocess.run(["qemu-img", "create", "-q", "-f", "qcow2", target, "40G"], check=True)
 
-    vm = VM(disk, firmware, workdir, extra_disks=[target])
+    cards = [f"{workdir}/card-{place}-{firmware}.qcow2" for place in ("before", "after")]
+    for card in cards:
+        subprocess.run(["mformat", "-C", "-i", f"{card}.raw", "-T", "131072", "-v", "LUXOS", "::"], check=True)
+        subprocess.run(["qemu-img", "convert", "-O", "qcow2", f"{card}.raw", card], check=True)
+
+    vm = VM(disk, firmware, workdir, disks_before=cards[:1], extra_disks=[cards[1], target])
     vm.start()
     vm.wait_for_shell(BOOT_TIMEOUT)
 
@@ -73,9 +76,9 @@ def main():
     # The live system has no HTTP client: a connection to port 80 tells that the page is up
     check(vm, "installation page", "until (exec 3<>/dev/tcp/127.0.0.1/80) 2>/dev/null; do sleep 2; done; "
           "systemctl is-active luxos-installer.service", timeout=600)
-    page = page_from_lan("/dev/vdb")
+    page = page_from_lan("/dev/vdd")
     outcome("installation page in a browser on the LAN offers the empty disk and not the stick",
-            "/dev/vdb" in page and "/dev/vda" not in page, page.replace("\n", " | ")[:600])
+            "/dev/vdd" in page and "/dev/vdb" not in page, page.replace("\n", " | ")[:600])
 
     vm.stop()
     print(f"{sum(results)}/{len(results)} checks passed")

@@ -17,7 +17,13 @@ public sealed class InstallerOptions
     #region Properties
 
     /// <summary>
-    /// Where the FAT partition of the stick, with the network file, is mounted; the disk that holds it is the stick
+    /// Where the medium of the stick, the ISO 9660 file system the live system started from, is mounted; the disk that
+    /// holds it is the stick
+    /// </summary>
+    public string MediumMount { get; set; } = "/run/luxos/medium";
+
+    /// <summary>
+    /// Where the FAT partition of the stick, with the network file, is mounted
     /// </summary>
     public string StickMount { get; set; } = "/run/luxos/stick";
 
@@ -34,12 +40,12 @@ public sealed class InstallerOptions
     /// <summary>
     /// The raw image of a system slot; its SHA-256 is in the file of the same name with <c>.sha256</c> added
     /// </summary>
-    public string SlotImage { get; set; } = "/run/luxos/medium/luxos-slot.raw";
+    public string SlotImage => Path.Combine(this.MediumMount, "luxos-slot.raw");
 
     /// <summary>
     /// The GRUB configuration that goes on the boot partition
     /// </summary>
-    public string GrubConfig { get; set; } = "/run/luxos/medium/grub.cfg";
+    public string GrubConfig => Path.Combine(this.MediumMount, "grub.cfg");
 
     /// <summary>
     /// Where the partitions of the disk being installed are mounted

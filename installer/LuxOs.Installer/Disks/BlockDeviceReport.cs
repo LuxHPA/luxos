@@ -42,13 +42,13 @@ public sealed class BlockDeviceReport
 
     /// <summary>
     /// The disks Lux OS can be installed on: the physical, writable disks with a medium, apart from the stick, which
-    /// holds <paramref name="stickMount"/>
+    /// holds <paramref name="mediumMount"/>
     /// </summary>
-    /// <param name="stickMount">Where the FAT partition of the stick is mounted</param>
+    /// <param name="mediumMount">Where the medium of the stick is mounted</param>
     /// <returns>The disks, in the order of lsblk</returns>
-    public IReadOnlyList<Disk> Disks(string stickMount) =>
+    public IReadOnlyList<Disk> Disks(string mediumMount) =>
         this._devices
-            .Where(device => device is { Type: "disk", ReadOnly: false, Size: > 0 } && device.Subsystems != "block" && !device.Holds(stickMount))
+            .Where(device => device is { Type: "disk", ReadOnly: false, Size: > 0 } && device.Subsystems != "block" && !device.Holds(mediumMount))
             .Select(device => new Disk(
                 device.Path,
                 device.Maker,

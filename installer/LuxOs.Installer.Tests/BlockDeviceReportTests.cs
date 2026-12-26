@@ -4,14 +4,14 @@ namespace LuxOs.Installer.Tests;
 
 public sealed class BlockDeviceReportTests
 {
-    private const string StickMount = "/run/luxos/stick";
+    private const string MediumMount = "/run/luxos/medium";
 
     private static BlockDeviceReport Sample(string name) => new BlockDeviceReport(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Samples", name)));
 
     [Fact]
     public void ListsThePhysicalDisksWithoutTheStickTheOpticalDriveAndZram()
     {
-        IReadOnlyList<Disk> disks = Sample("lsblk-desktop.json").Disks(StickMount);
+        IReadOnlyList<Disk> disks = Sample("lsblk-desktop.json").Disks(MediumMount);
 
         Assert.Equal(["/dev/sda", "/dev/sdb", "/dev/sdd", "/dev/nvme0n1"], disks.Select(disk => disk.Path));
     }
@@ -19,7 +19,7 @@ public sealed class BlockDeviceReportTests
     [Fact]
     public void ReadsMakeModelSerialSizeSectorAndTransport()
     {
-        IReadOnlyList<Disk> disks = Sample("lsblk-desktop.json").Disks(StickMount);
+        IReadOnlyList<Disk> disks = Sample("lsblk-desktop.json").Disks(MediumMount);
 
         Assert.Equal(new Disk("/dev/sda", null, "Samsung SSD 870 EVO 500GB", "S6PXNM0T412345K", 500107862016, 512, DiskTransport.Sata), disks[0]);
         Assert.Equal(new Disk("/dev/sdd", "Kingston", "DataTraveler 3.0", "E0D55EA574C1F380A9930B2C", 15502147584, 512, DiskTransport.Usb), disks[2]);
@@ -28,7 +28,7 @@ public sealed class BlockDeviceReportTests
     }
 
     [Fact]
-    public void TheStickIsTheDiskWithTheStickMount()
+    public void TheStickIsTheDiskWithTheMedium()
     {
         IReadOnlyList<Disk> disks = Sample("lsblk-desktop.json").Disks("/media/elsewhere");
 
@@ -38,7 +38,7 @@ public sealed class BlockDeviceReportTests
     [Fact]
     public void LeavesOutReadOnlyEmptyAndVirtualDevices()
     {
-        IReadOnlyList<Disk> disks = Sample("lsblk-vm.json").Disks(StickMount);
+        IReadOnlyList<Disk> disks = Sample("lsblk-vm.json").Disks(MediumMount);
 
         Assert.Equal(["/dev/vda", "/dev/vdc"], disks.Select(disk => disk.Path));
         Assert.Equal(new Disk("/dev/vdc", null, null, "luxos-test-data", 2000398934016, 4096, DiskTransport.Virtio), disks[1]);

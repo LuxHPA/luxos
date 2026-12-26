@@ -45,7 +45,7 @@ public sealed class DiskInventory
     /// <param name="cancellationToken">Stops the reading</param>
     /// <returns>The disks, without the stick</returns>
     public async Task<IReadOnlyList<Disk>> ListAsync(CancellationToken cancellationToken) =>
-        new BlockDeviceReport(await this._source.ReadAsync(cancellationToken)).Disks(this._options.StickMount);
+        new BlockDeviceReport(await this._source.ReadAsync(cancellationToken)).Disks(this._options.MediumMount);
 
     #endregion
 }

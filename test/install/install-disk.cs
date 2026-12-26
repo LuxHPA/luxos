@@ -1,5 +1,5 @@
 // Installs Lux OS on a disk with the installer of the stick, as its page does once the disk is confirmed.
-// Usage: install-disk <disk> <slot image> <grub.cfg> <stick folder> <work folder>
+// Usage: install-disk <disk> <medium folder> <stick folder> <work folder>
 
 #:sdk Microsoft.NET.Sdk.Web
 #:property PublishAot=false
@@ -23,10 +23,9 @@ string disk = args[0];
 long bytes = long.Parse(File.ReadAllText($"/sys/class/block/{Path.GetFileName(disk)}/size"), CultureInfo.InvariantCulture) * 512;
 InstallerOptions options = new InstallerOptions
 {
-    SlotImage = args[1],
-    GrubConfig = args[2],
-    StickMount = args[3],
-    WorkDirectory = args[4],
+    MediumMount = args[1],
+    StickMount = args[2],
+    WorkDirectory = args[3],
     MinimumDiskBytes = PartitionLayout.SmallestDiskBytes,
 };
 

@@ -5,11 +5,11 @@
 set -eu
 
 modprobe -a loop isofs squashfs overlay
-medium=/dev/disk/by-label/LUXOS
 waited=0
-until [ -e "$medium" ]; do
+# The card of a Raspberry Pi has the same label, on a FAT file system
+while medium=$(lsblk -nrpo NAME --filter 'FSTYPE == "iso9660" && LABEL == "LUXOS"' | head -n 1) && [ -z "$medium" ]; do
     if [ "$waited" -ge 120 ]; then
-        echo "No medium with the label LUXOS" >&2
+        echo "No ISO 9660 medium with the label LUXOS" >&2
         exit 1
     fi
     sleep 0.5

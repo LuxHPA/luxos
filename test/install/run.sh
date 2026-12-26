@@ -30,4 +30,4 @@ docker run --rm --privileged \
     mkdir -p /stick /work
     loop=\$(losetup --find --show --partscan /disks/$(basename "$disk"))
     trap 'losetup -d \$loop' EXIT
-    /installer/install-disk \$loop /medium/luxos-slot.raw /medium/grub.cfg /stick /work"
+    /installer/install-disk \$loop /medium /stick /work"
