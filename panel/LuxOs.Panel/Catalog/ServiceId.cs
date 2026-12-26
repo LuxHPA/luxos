@@ -16,6 +16,11 @@ public enum ServiceId
     LuxPlayer,
 
     /// <summary>
+    /// LuxController, in a container
+    /// </summary>
+    LuxController,
+
+    /// <summary>
     /// Lyrion Music Server, in a container
     /// </summary>
     Lms,

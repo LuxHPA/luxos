@@ -50,7 +50,8 @@ public sealed class SetupAnswers
     public IReadOnlyList<ServiceId> UnavailableServices { get; set; } = [];
 
     /// <summary>
-    /// The services to install, in the order they are installed: LuxDSP first, so that the media server finds it
+    /// The services to install, in the order they are installed: LuxDSP first, so that LuxController and the media
+    /// server find it
     /// </summary>
     public SortedSet<ServiceId> Services { get; } = [];
 

@@ -8,7 +8,7 @@
         <LuxCheckbox @key="entry.Id" Value="@Chosen.Contains(entry.Id)" ValueChanged="@(taken => ToggleAsync(entry.Id, taken))">
             <span class="choice-text">
                 <span class="choice-title" data-marquee><span class="marquee-text">@entry.Name</span></span>
-                <span class="choice-detail" data-marquee><span class="marquee-text">@L["setup.services." + (entry.MediaServer ? "mediaServer" : entry.Id == ServiceId.LuxDsp ? "dsp" : "player")]</span></span>
+                <span class="choice-detail" data-marquee><span class="marquee-text">@L["setup.services." + (entry.MediaServer ? "mediaServer" : entry.Id switch { ServiceId.LuxDsp => "dsp", ServiceId.LuxController => "controller", _ => "player" })]</span></span>
             </span>
         </LuxCheckbox>
     }

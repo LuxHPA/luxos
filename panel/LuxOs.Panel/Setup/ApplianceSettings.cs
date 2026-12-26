@@ -17,6 +17,7 @@ namespace LuxOs.Panel.Setup;
 /// <param name="Name">Its name, as typed, as <c>Living room</c></param>
 /// <param name="TemperatureSensor">The sensor of the temperature of the processor, by its id, none for the automatic choice</param>
 /// <param name="SoundCard">The sound card chosen, by its title in the catalog, none without one</param>
+/// <param name="LuxDspAddress">The address of its LuxDSP on the home network, as <c>192.168.1.50:8790</c>, which LuxController is given; none without LuxDSP</param>
 public sealed record ApplianceSettings(
     bool SetupComplete,
     string? HostName,
@@ -27,7 +28,8 @@ public sealed record ApplianceSettings(
     string? MusicShareUser = null,
     string? Name = null,
     string? TemperatureSensor = null,
-    string? SoundCard = null)
+    string? SoundCard = null,
+    string? LuxDspAddress = null)
 {
     #region Properties
 

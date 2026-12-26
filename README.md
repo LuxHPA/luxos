@@ -1,8 +1,8 @@
 # Lux OS
 
 The appliance operating system of [Lux High Precision Audio](https://luxhpa.github.io): a Debian 13 system for
-64-bit PCs and for the 64-bit Raspberry Pi (3, 4, 5 and Zero 2 W) that runs LuxDSP, LuxPlayer and a media server,
-managed from a browser.
+64-bit PCs and for the 64-bit Raspberry Pi (3, 4, 5 and Zero 2 W) that runs LuxDSP, LuxPlayer, LuxController and a
+media server, managed from a browser.
 
 To download, install and use Lux OS, see the [user guide](https://luxhpa.github.io/luxos/overview/).
 
@@ -25,7 +25,8 @@ To download, install and use Lux OS, see the [user guide](https://luxhpa.github.
 - The system is a read-only image in one of two slots, A and B. [RAUC](https://rauc.io) writes a signed update into
   the other slot; on a PC, GRUB goes back to the previous one when the new one fails to start three times.
 - Settings and containers are on a separate data partition, which updates leave alone.
-- Admin, LuxDSP, LMS, Roon Server (on PCs) and the web server run in Docker containers, LuxPlayer as a systemd service.
+- Admin, LuxDSP, LuxController, LMS, Roon Server (on PCs) and the web server run in Docker containers, LuxPlayer as a
+  systemd service.
 
 ## Raspberry Pi
 

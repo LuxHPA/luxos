@@ -90,6 +90,11 @@ public sealed class PanelOptions
     public int LuxDspPort { get; set; } = 8790;
 
     /// <summary>
+    /// The port of LuxController on the host
+    /// </summary>
+    public int LuxControllerPort { get; set; } = 8791;
+
+    /// <summary>
     /// The seconds between two readings of the statistics
     /// </summary>
     public int StatsIntervalSeconds { get; set; } = 1;

@@ -1,7 +1,6 @@
 using LuxHPA.Web.Hosting;
 using LuxOs.Panel.Backup;
 using LuxOs.Panel.Catalog;
-using LuxOs.Panel.Configuration;
 using LuxOs.Panel.Graphics;
 using LuxOs.Panel.Operations;
 using LuxOs.Panel.Player;
@@ -191,16 +190,7 @@ public sealed class SetupWizardTests : IDisposable
     /// <returns>The setup</returns>
     private async Task<SetupWizard> WizardAsync(bool raspberryPi)
     {
-        HostApplicationBuilder builder = Host.CreateApplicationBuilder();
-        builder.Services.Configure<PanelOptions>(options =>
-        {
-            options.DataRoot = Directory.CreateDirectory(Path.Combine(this._folder, "data")).FullName;
-            options.DockerEndpoint = this._engine.Endpoint;
-            options.SampleRaspberryPi = raspberryPi;
-        });
-        PanelServices.Add(builder.Services, true);
-        builder.Services.AddSingleton<IUnitManager, UnmanagedUnits>();
-        this._host = builder.Build();
+        this._host = Machines.Sample(Path.Combine(this._folder, "data"), this._engine, raspberryPi);
         SetupWizard wizard = this._host.Services.GetRequiredService<SetupWizard>();
         await wizard.ReadGraphicsAsync();
         return wizard;

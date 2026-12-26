@@ -94,9 +94,11 @@ public static class PanelServices
         services.AddSingleton<DockerHost>();
         services.AddSingleton<ContainerServices>();
         services.AddSingleton<PanelUpdate>();
-        services.AddSingleton<ILuxComponent, LuxDspComponent>();
+        foreach (ServiceId id in new[] { ServiceId.LuxDsp, ServiceId.LuxController })
+            services.AddSingleton<ILuxComponent>(provider => new LuxContainerComponent(provider.GetRequiredService<ContainerServices>(), provider.GetRequiredService<ServiceCatalog>()[id]));
         services.AddHostedService<ConsoleServiceList>();
         services.AddHostedService<InterruptedUpdates>();
+        services.AddHostedService<LuxDspFollower>();
         services.AddSingleton<LuxDspClient>();
         services.AddSingleton<LmsClient>();
         services.AddSingleton<MusicSpaces>();

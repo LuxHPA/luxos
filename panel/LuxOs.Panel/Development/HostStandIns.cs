@@ -1,6 +1,7 @@
 using System.Net;
 using System.Runtime.InteropServices;
 using System.Text;
+using LuxOs.Panel.Catalog;
 using LuxOs.Panel.Configuration;
 using LuxOs.Panel.Graphics;
 using LuxOs.Panel.HostSystem;
@@ -311,7 +312,7 @@ public static class HostStandIns
     {
         /// <inheritdoc />
         public async Task<SystemRelease?> LatestAsync(CancellationToken cancellation) =>
-            await lux.LatestAsync(cancellation) is { PlayerVersion: SemanticVersion version, PlayerArchive: Uri archive, PlayerChecksums: Uri checksums }
+            await lux.LatestAsync(cancellation) is { PlayerArchive: Uri archive, PlayerChecksums: Uri checksums } release && release.VersionOf(ServiceId.LuxPlayer) is SemanticVersion version
                 ? new SystemRelease(version, platform.LuxPlayerArchive, archive, checksums)
                 : null;
     }

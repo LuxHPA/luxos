@@ -468,6 +468,9 @@
   <data name="setup.services.player" xml:space="preserve">
     <value>Player</value>
   </data>
+  <data name="setup.services.controller" xml:space="preserve">
+    <value>Controller</value>
+  </data>
   <data name="setup.services.mediaServer" xml:space="preserve">
     <value>Media server</value>
   </data>

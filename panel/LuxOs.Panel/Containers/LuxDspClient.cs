@@ -82,10 +82,22 @@ public sealed class LuxDspClient
     /// <returns>The outcome of the check</returns>
     public async Task<VulkanReport> VulkanAsync(CancellationToken cancellation)
     {
-        using LocalSession session = new LocalSession(await this.AddressAsync(cancellation));
-        await session.OpenAsync(cancellation);
+        using LocalSession session = await this.OpenAsync(cancellation);
         SystemInfo system = await session.GetAsync("api/system", ApiJsonContext.Relaxed.SystemInfo, cancellation);
         return system.Vulkan;
+    }
+
+    /// <summary>
+    /// The address of LuxDSP on the home network: the first IPv4 address of a connected interface of the host. LuxDSP
+    /// takes the loopback as the proxy of the remote access, whose clients need a password
+    /// </summary>
+    /// <param name="cancellation">Cancels the reading of the network</param>
+    /// <returns>The address, or <see langword="null"/> while no interface is connected</returns>
+    public async Task<Uri?> AddressAsync(CancellationToken cancellation)
+    {
+        IReadOnlyList<HostInterface> interfaces = await this._network.InterfacesAsync(cancellation);
+        InterfaceAddress? own = interfaces.Where(entry => entry.Connected).SelectMany(entry => entry.Addresses).FirstOrDefault(entry => entry.Address.AddressFamily == AddressFamily.InterNetwork);
+        return own is null ? null : new Uri($"http://{own.Address}:{this._options.LuxDspPort}/");
     }
 
     /// <summary>
@@ -96,8 +108,7 @@ public sealed class LuxDspClient
     /// <returns>A task that completes when LuxDSP saved the source</returns>
     public async Task UseLocalSourceAsync(ServiceId mediaServer, CancellationToken cancellation)
     {
-        using LocalSession session = new LocalSession(await this.AddressAsync(cancellation));
-        await session.OpenAsync(cancellation);
+        using LocalSession session = await this.OpenAsync(cancellation);
         RuntimeSettings current = await session.GetAsync("api/settings", ApiJsonContext.Relaxed.RuntimeSettings, cancellation);
         TransportSettings stream = new TransportSettings.SlimProto(SlimProtoPort);
         SourceUpdate source = mediaServer == ServiceId.Lms
@@ -112,15 +123,15 @@ public sealed class LuxDspClient
     #region Private methods
 
     /// <summary>
-    /// The address of LuxDSP on the home network: the first IPv4 address of a connected interface of the host
+    /// Opens a session once LuxDSP answers
     /// </summary>
-    /// <param name="cancellation">Cancels the reading of the network</param>
-    /// <returns>The address</returns>
-    private async Task<Uri> AddressAsync(CancellationToken cancellation)
+    /// <param name="cancellation">Cancels the requests</param>
+    /// <returns>The session</returns>
+    private async Task<LocalSession> OpenAsync(CancellationToken cancellation)
     {
-        IReadOnlyList<HostInterface> interfaces = await this._network.InterfacesAsync(cancellation);
-        IPAddress address = interfaces.Where(entry => entry.Connected).SelectMany(entry => entry.Addresses).First(entry => entry.Address.AddressFamily == AddressFamily.InterNetwork).Address;
-        return new Uri($"http://{address}:{this._options.LuxDspPort}/");
+        LocalSession session = new LocalSession(await this.AddressAsync(cancellation) ?? throw new InvalidOperationException("no network is connected"));
+        await session.OpenAsync(cancellation);
+        return session;
     }
 
     #endregion

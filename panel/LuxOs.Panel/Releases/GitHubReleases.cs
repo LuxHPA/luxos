@@ -1,10 +1,12 @@
+using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Serialization;
 
 namespace LuxOs.Panel.Releases;
 
 /// <summary>
-/// The published releases of the public repositories of Lux High Precision Audio on GitHub, read anonymously
+/// The published releases of the repositories of Lux High Precision Audio on GitHub, read anonymously: a repository not
+/// yet public has none
 /// </summary>
 public sealed class GitHubReleases
 {
@@ -49,8 +51,12 @@ public sealed class GitHubReleases
     /// <returns>The releases whose tag is a release version</returns>
     public async Task<IReadOnlyList<GitHubRelease>> ListAsync(string repository, CancellationToken cancellation)
     {
-        ReleaseDocument[] releases = await this._http.GetFromJsonAsync<ReleaseDocument[]>(
-            $"repos/{Organization}/{repository}/releases?per_page=30", cancellation) ?? [];
+        using HttpResponseMessage response = await this._http.GetAsync($"repos/{Organization}/{repository}/releases?per_page=30", cancellation);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+            return [];
+
+        response.EnsureSuccessStatusCode();
+        ReleaseDocument[] releases = await response.Content.ReadFromJsonAsync<ReleaseDocument[]>(cancellation) ?? [];
         List<GitHubRelease> published = [];
         foreach (ReleaseDocument release in releases)
         {

@@ -36,8 +36,8 @@ public sealed class ServiceCatalogTests
     [Fact]
     public void ConsoleServices()
     {
-        Assert.Equal("""{"services":["luxdsp","lms"]}""",
-            ConsoleServiceList.Content([ServiceId.LuxDsp, ServiceId.LuxPlayer, ServiceId.Lms, ServiceId.Caddy, ServiceId.Panel]));
+        Assert.Equal("""{"services":["luxdsp","luxcontroller","lms"]}""",
+            ConsoleServiceList.Content([ServiceId.LuxDsp, ServiceId.LuxPlayer, ServiceId.LuxController, ServiceId.Lms, ServiceId.Caddy, ServiceId.Panel]));
         Assert.Equal("""{"services":[]}""", ConsoleServiceList.Content([ServiceId.Panel]));
     }
 
@@ -52,6 +52,7 @@ public sealed class ServiceCatalogTests
     [Theory]
     [InlineData(ServiceId.LuxDsp)]
     [InlineData(ServiceId.LuxPlayer)]
+    [InlineData(ServiceId.LuxController)]
     [InlineData(ServiceId.Lms)]
     [InlineData(ServiceId.Roon)]
     public void OtherServicesCanBeUninstalled(ServiceId id)

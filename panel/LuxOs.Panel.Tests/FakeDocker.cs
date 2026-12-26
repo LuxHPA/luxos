@@ -86,14 +86,20 @@ public sealed class FakeDocker : IDisposable
                     ["Labels"] = new JsonObject { [Catalog.ContainerBlueprint.ServiceLabel] = container.Service },
                 }).ToArray()));
             if (path is [_, "create"])
-                return Results.Json(new JsonObject { ["Id"] = this.Add(request.Query["name"]!, "created").Id }, statusCode: StatusCodes.Status201Created);
+            {
+                JsonNode parameters = JsonNode.ParseAsync(request.Body).GetAwaiter().GetResult()!;
+                FakeContainer created = this.Add(request.Query["name"]!, "created", (string?)parameters["Labels"]?[Catalog.ContainerBlueprint.ServiceLabel] ?? string.Empty);
+                created.Image = (string?)parameters["Image"] ?? string.Empty;
+                created.Environment = parameters["Env"]?.AsArray().Select(variable => (string)variable!).ToList() ?? [];
+                return Results.Json(new JsonObject { ["Id"] = created.Id }, statusCode: StatusCodes.Status201Created);
+            }
 
             if (this.Containers.FirstOrDefault(container => container.Id == path[1] || container.Name == path[1]) is not FakeContainer target)
                 return Results.Json(new JsonObject { ["message"] = "No such container" }, statusCode: StatusCodes.Status404NotFound);
             switch (path)
             {
                 case [_, _, "json"]:
-                    return Results.Json(new JsonObject { ["Id"] = target.Id, ["Name"] = "/" + target.Name, ["Image"] = "image", ["State"] = new JsonObject { ["Status"] = target.Status } });
+                    return Results.Json(new JsonObject { ["Id"] = target.Id, ["Name"] = "/" + target.Name, ["Image"] = "image", ["Config"] = new JsonObject { ["Image"] = target.Image }, ["State"] = new JsonObject { ["Status"] = target.Status } });
                 case [_, _, "start"] when this.Refuses(target):
                     return Results.Json(new JsonObject { ["message"] = "port is already allocated" }, statusCode: StatusCodes.Status500InternalServerError);
                 case [_, _, "start"]:
@@ -169,6 +175,16 @@ public sealed class FakeContainer(string id, string service)
     /// Its state
     /// </summary>
     public string Status { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The image it was created from
+    /// </summary>
+    public string Image { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The variables it was created with, as <c>NAME=value</c>
+    /// </summary>
+    public IList<string> Environment { get; set; } = [];
 
     #endregion
 }

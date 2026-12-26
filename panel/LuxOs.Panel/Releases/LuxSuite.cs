@@ -3,7 +3,7 @@ using LuxOs.Panel.Catalog;
 namespace LuxOs.Panel.Releases;
 
 /// <summary>
-/// The services released with Lux, LuxDSP and LuxPlayer, which the appliance keeps at their latest releases
+/// The services released with Lux, which the appliance keeps at their latest releases
 /// </summary>
 public sealed class LuxSuite
 {

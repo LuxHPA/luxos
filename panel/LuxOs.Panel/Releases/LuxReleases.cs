@@ -4,7 +4,7 @@ using LuxOs.Panel.HostSystem;
 namespace LuxOs.Panel.Releases;
 
 /// <summary>
-/// The releases of Lux: the latest of LuxDSP and the latest of LuxPlayer, each with its own version
+/// The releases of Lux: the latest of each of its services, each with its own version
 /// </summary>
 public sealed class LuxReleases
 {
@@ -14,6 +14,20 @@ public sealed class LuxReleases
     /// The checksums file of a LuxPlayer release
     /// </summary>
     public const string ChecksumsAsset = "SHA256SUMS";
+
+    #endregion
+
+    #region Static fields
+
+    /// <summary>
+    /// The repository of each service of Lux
+    /// </summary>
+    private static readonly IReadOnlyDictionary<ServiceId, string> s_repositories = new Dictionary<ServiceId, string>
+    {
+        [ServiceId.LuxDsp] = "luxdsp",
+        [ServiceId.LuxPlayer] = "luxplayer",
+        [ServiceId.LuxController] = "luxcontroller",
+    };
 
     #endregion
 
@@ -52,47 +66,32 @@ public sealed class LuxReleases
     /// The latest release of Lux
     /// </summary>
     /// <param name="cancellation">Cancels the requests</param>
-    /// <returns>The release, or <see langword="null"/> when neither LuxDSP nor LuxPlayer has one</returns>
+    /// <returns>The release, or <see langword="null"/> when no service has one</returns>
     public async Task<LuxRelease?> LatestAsync(CancellationToken cancellation)
     {
-        (IReadOnlyList<GitHubRelease> dsp, IReadOnlyList<GitHubRelease> player) = await this.ListAsync(cancellation);
-        return Latest(dsp, player, this._playerAsset);
+        KeyValuePair<ServiceId, IReadOnlyList<GitHubRelease>>[] releases = await Task.WhenAll(s_repositories.Select(async pair =>
+            KeyValuePair.Create(pair.Key, await this._github.ListAsync(pair.Value, cancellation))));
+        return Latest(releases.ToDictionary(), this._playerAsset);
     }
 
     /// <summary>
-    /// The latest release of LuxDSP and the latest of LuxPlayer
+    /// The latest release of each service
     /// </summary>
-    /// <param name="dsp">The releases of LuxDSP</param>
-    /// <param name="player">The releases of LuxPlayer</param>
+    /// <param name="releases">The releases of each service</param>
     /// <param name="playerAsset">The LuxPlayer archive of this system</param>
-    /// <returns>The release, or <see langword="null"/> when neither has one</returns>
-    internal static LuxRelease? Latest(IReadOnlyList<GitHubRelease> dsp, IReadOnlyList<GitHubRelease> player, string playerAsset)
+    /// <returns>The release, or <see langword="null"/> when no service has one</returns>
+    internal static LuxRelease? Latest(IReadOnlyDictionary<ServiceId, IReadOnlyList<GitHubRelease>> releases, string playerAsset)
     {
-        GitHubRelease? latestDsp = dsp.MaxBy(release => release.Version);
-        GitHubRelease? latestPlayer = player.MaxBy(release => release.Version);
-        return latestDsp is null && latestPlayer is null
+        Dictionary<ServiceId, GitHubRelease> latest = releases
+            .Where(pair => pair.Value.Count > 0)
+            .ToDictionary(pair => pair.Key, pair => pair.Value.MaxBy(release => release.Version)!);
+        GitHubRelease? player = latest.GetValueOrDefault(ServiceId.LuxPlayer);
+        return latest.Count == 0
             ? null
             : new LuxRelease(
-                latestDsp?.Version,
-                latestPlayer?.Version,
-                latestPlayer?.Assets.GetValueOrDefault(playerAsset),
-                latestPlayer?.Assets.GetValueOrDefault(ChecksumsAsset));
-    }
-
-    #endregion
-
-    #region Private methods
-
-    /// <summary>
-    /// The releases of LuxDSP and of LuxPlayer
-    /// </summary>
-    /// <param name="cancellation">Cancels the requests</param>
-    /// <returns>The releases of each</returns>
-    private async Task<(IReadOnlyList<GitHubRelease> Dsp, IReadOnlyList<GitHubRelease> Player)> ListAsync(CancellationToken cancellation)
-    {
-        Task<IReadOnlyList<GitHubRelease>> dsp = this._github.ListAsync("luxdsp", cancellation);
-        Task<IReadOnlyList<GitHubRelease>> player = this._github.ListAsync("luxplayer", cancellation);
-        return (await dsp, await player);
+                latest.ToDictionary(pair => pair.Key, pair => pair.Value.Version),
+                player?.Assets.GetValueOrDefault(playerAsset),
+                player?.Assets.GetValueOrDefault(ChecksumsAsset));
     }
 
     #endregion
@@ -101,22 +100,15 @@ public sealed class LuxReleases
 /// <summary>
 /// A release of Lux
 /// </summary>
-/// <param name="DspVersion">The latest version of LuxDSP, when it has one</param>
-/// <param name="PlayerVersion">The latest version of LuxPlayer, when it has one</param>
+/// <param name="Versions">The latest version of each service that has one</param>
 /// <param name="PlayerArchive">The LuxPlayer archive of this system, when the release has it</param>
 /// <param name="PlayerChecksums">The checksums of the LuxPlayer release, when it has them</param>
-public sealed record LuxRelease(SemanticVersion? DspVersion, SemanticVersion? PlayerVersion, Uri? PlayerArchive, Uri? PlayerChecksums)
+public sealed record LuxRelease(IReadOnlyDictionary<ServiceId, SemanticVersion> Versions, Uri? PlayerArchive, Uri? PlayerChecksums)
 {
     /// <summary>
     /// The version of a service of the release
     /// </summary>
-    /// <param name="id">LuxDSP or LuxPlayer</param>
+    /// <param name="id">A service of Lux</param>
     /// <returns>The version, when the service has one</returns>
-    public SemanticVersion? VersionOf(ServiceId id) => id == ServiceId.LuxDsp ? this.DspVersion : this.PlayerVersion;
-
-    /// <summary>
-    /// The versions of the release, in a line
-    /// </summary>
-    /// <returns>The version of LuxDSP and of LuxPlayer</returns>
-    public override string ToString() => $"LuxDSP {this.DspVersion?.ToString() ?? "—"} · LuxPlayer {this.PlayerVersion?.ToString() ?? "—"}";
+    public SemanticVersion? VersionOf(ServiceId id) => this.Versions.TryGetValue(id, out SemanticVersion version) ? version : null;
 }

@@ -7,8 +7,8 @@ using Microsoft.Extensions.Options;
 namespace LuxOs.Panel.Operations;
 
 /// <summary>
-/// The services the screen of the console shows with their addresses: the installed ones among LuxDSP, LMS and Roon, in
-/// <c>console/services.json</c> of the data root. The list follows every reading of the services, starting with one when
+/// The services the screen of the console shows with their addresses: the installed ones among LuxDSP, LuxController,
+/// LMS and Roon, in <c>console/services.json</c> of the data root. The list follows every reading of the services, starting with one when
 /// the panel starts, and the file is written whole, through a temporary file and a rename, only when the list changes
 /// </summary>
 public sealed class ConsoleServiceList : IHostedService
@@ -21,6 +21,7 @@ public sealed class ConsoleServiceList : IHostedService
     private static readonly IReadOnlyDictionary<ServiceId, string> s_names = new Dictionary<ServiceId, string>
     {
         [ServiceId.LuxDsp] = "luxdsp",
+        [ServiceId.LuxController] = "luxcontroller",
         [ServiceId.Lms] = "lms",
         [ServiceId.Roon] = "roon",
     };

@@ -24,7 +24,7 @@ public sealed class BackupService : BackgroundService
     /// <summary>
     /// The services that write their data while they run, in the order they stop
     /// </summary>
-    private static readonly ServiceId[] s_writers = [ServiceId.Roon, ServiceId.Lms, ServiceId.LuxDsp];
+    private static readonly ServiceId[] s_writers = [ServiceId.Roon, ServiceId.Lms, ServiceId.LuxController, ServiceId.LuxDsp];
 
     #endregion
 

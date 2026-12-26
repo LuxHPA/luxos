@@ -36,7 +36,7 @@ public sealed class ServiceOperations
     private readonly LuxPlayerInstaller _player;
 
     /// <summary>
-    /// LuxDSP and LuxPlayer
+    /// The services released with Lux
     /// </summary>
     private readonly LuxSuite _lux;
 
@@ -66,7 +66,7 @@ public sealed class ServiceOperations
     private readonly LuxDspClient _luxDsp;
 
     /// <summary>
-    /// The configuration of the appliance, which names its media server
+    /// The configuration of the appliance, which names its services
     /// </summary>
     private readonly ApplianceStore _appliance;
 
@@ -91,7 +91,7 @@ public sealed class ServiceOperations
     /// <param name="board">The state of the services</param>
     /// <param name="containers">The containers of the services</param>
     /// <param name="player">LuxPlayer</param>
-    /// <param name="lux">LuxDSP and LuxPlayer</param>
+    /// <param name="lux">The services released with Lux</param>
     /// <param name="releases">The releases of Lux</param>
     /// <param name="registry">The registries of the images</param>
     /// <param name="panel">The update of the panel by itself</param>
@@ -132,9 +132,9 @@ public sealed class ServiceOperations
     #region Public methods
 
     /// <summary>
-    /// Installs a service at its current version: for LuxDSP and LuxPlayer the version of the other one when installed,
-    /// otherwise the latest of Lux; for the other images their latest release tag. LuxDSP and a media server, installed
-    /// one after the other in either order, are linked: the media server becomes the source of LuxDSP
+    /// Installs a service at its current version: for those of Lux their latest release, for the other images their latest
+    /// release tag. LuxDSP and a media server, installed one after the other in either order, are linked: the media
+    /// server becomes the source of LuxDSP. So are LuxDSP and LuxController, which gets the address of LuxDSP
     /// </summary>
     /// <param name="id">The service</param>
     /// <param name="link">Whether to link LuxDSP to the media server of the appliance</param>
@@ -145,6 +145,8 @@ public sealed class ServiceOperations
         if (this._catalog.Blocker(id, this._board.Statuses.Where(status => status.Installed).Select(status => status.Entry.Id)) is CatalogEntry blocker)
             throw new InvalidOperationException($"{blocker.Name} is installed");
 
+        if (id == ServiceId.LuxController)
+            await this.LinkControllerAsync(cancellation);
         if (entry.Update == UpdatePolicy.Lux)
         {
             LuxRelease latest = await this._releases.LatestAsync(cancellation)
@@ -159,6 +161,8 @@ public sealed class ServiceOperations
         }
         if (entry.Removable)
             await this._appliance.UpdateAsync(settings => settings with { Services = [.. (settings.Services ?? []).Union([id])] });
+        if (id == ServiceId.LuxDsp)
+            await this.LinkControllerAsync(cancellation);
 
         if (link)
         {
@@ -171,7 +175,7 @@ public sealed class ServiceOperations
     });
 
     /// <summary>
-    /// Uninstalls a service; the music is never touched
+    /// Uninstalls a service; the music is never touched. Without LuxDSP, LuxController looks for one on the network
     /// </summary>
     /// <param name="id">The service, one that can be uninstalled</param>
     /// <param name="deleteData">Whether its data goes too; LuxPlayer keeps the identity of the player either way</param>
@@ -187,12 +191,14 @@ public sealed class ServiceOperations
         else
             await this._containers.UninstallAsync(entry.Container!, deleteData, cancellation);
         await this._appliance.UpdateAsync(settings => settings with { Services = [.. (settings.Services ?? []).Except([id])] });
+        if (id == ServiceId.LuxDsp)
+            await this.LinkControllerAsync(cancellation);
     });
 
     /// <summary>
-    /// Moves LuxDSP or LuxPlayer to its version in a release of Lux
+    /// Moves a service of Lux to its version in a release
     /// </summary>
-    /// <param name="id">LuxDSP or LuxPlayer</param>
+    /// <param name="id">The service</param>
     /// <param name="release">The release of Lux</param>
     /// <returns>A task that completes when the service runs the version</returns>
     public Task UpdateLuxAsync(ServiceId id, LuxRelease release) => this.RunAsync(id, OperationKind.Update, async cancellation =>
@@ -254,6 +260,16 @@ public sealed class ServiceOperations
         this._containers.ReconfigureAsync(id, this._catalog[id].Container!, cancellation));
 
     /// <summary>
+    /// Gives LuxController the address LuxDSP has now, when it changed and no other operation runs
+    /// </summary>
+    /// <returns>A task that completes when LuxController has the address</returns>
+    public async Task FollowLuxDspAsync()
+    {
+        if (!this.Busy && (await this.LuxDspAddressAsync(this._stopping)) != this._appliance.Current.LuxDspAddress)
+            await this.RunAsync(null, this.LinkControllerAsync);
+    }
+
+    /// <summary>
     /// Runs a work that stops or changes the services with no operation next to it, as a backup
     /// </summary>
     /// <param name="work">The work</param>
@@ -301,6 +317,36 @@ public sealed class ServiceOperations
             await this._board.RefreshAsync(CancellationToken.None);
             this.Changed?.Invoke();
         }
+    }
+
+    /// <summary>
+    /// Keeps the address of the LuxDSP of the appliance in its configuration, and creates the container of LuxController
+    /// again with it when it changed
+    /// </summary>
+    /// <param name="cancellation">Cancels the requests</param>
+    /// <returns>A task that completes when LuxController has the address</returns>
+    private async Task LinkControllerAsync(CancellationToken cancellation)
+    {
+        string? address = await this.LuxDspAddressAsync(cancellation);
+        if (address == this._appliance.Current.LuxDspAddress)
+            return;
+
+        await this._appliance.UpdateAsync(settings => settings with { LuxDspAddress = address });
+        if (this._board[ServiceId.LuxController].Installed)
+            await this._containers.ReconfigureAsync(ServiceId.LuxController, this._catalog[ServiceId.LuxController].Container!, cancellation);
+    }
+
+    /// <summary>
+    /// The address of the LuxDSP of the appliance on the home network, the last known while no network is connected
+    /// </summary>
+    /// <param name="cancellation">Cancels the reading of the network</param>
+    /// <returns>The address and the port, or <see langword="null"/> without LuxDSP</returns>
+    private async Task<string?> LuxDspAddressAsync(CancellationToken cancellation)
+    {
+        ApplianceSettings settings = this._appliance.Current;
+        return settings.Services?.Contains(ServiceId.LuxDsp) == true
+            ? (await this._luxDsp.AddressAsync(cancellation))?.Authority ?? settings.LuxDspAddress
+            : null;
     }
 
     /// <summary>

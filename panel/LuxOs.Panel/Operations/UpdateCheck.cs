@@ -6,7 +6,7 @@ using Microsoft.Extensions.Options;
 namespace LuxOs.Panel.Operations;
 
 /// <summary>
-/// The versions available, checked on request: Lux OS from its releases, Lux from the releases of LuxDSP and LuxPlayer,
+/// The versions available, checked on request: Lux OS from its releases, Lux from the releases of its services,
 /// the other services from the release tags of their images
 /// </summary>
 public sealed class UpdateCheck
