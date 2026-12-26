@@ -48,6 +48,11 @@ public sealed class BackupRestore
     private readonly LuxPlayerInstaller _player;
 
     /// <summary>
+    /// The LuxDSP server of LuxPlayer, which comes back
+    /// </summary>
+    private readonly LuxPlayerServer _server;
+
+    /// <summary>
     /// The units of the host
     /// </summary>
     private readonly IUnitManager _units;
@@ -70,6 +75,7 @@ public sealed class BackupRestore
     /// <param name="backups">The backups</param>
     /// <param name="remote">The remote access</param>
     /// <param name="player">LuxPlayer</param>
+    /// <param name="server">The LuxDSP server of LuxPlayer</param>
     /// <param name="units">The units of the host</param>
     /// <param name="options">The settings of the panel</param>
     public BackupRestore(
@@ -79,6 +85,7 @@ public sealed class BackupRestore
         BackupService backups,
         RemoteAccessService remote,
         LuxPlayerInstaller player,
+        LuxPlayerServer server,
         IUnitManager units,
         IOptions<PanelOptions> options)
     {
@@ -88,6 +95,7 @@ public sealed class BackupRestore
         this._backups = backups;
         this._remote = remote;
         this._player = player;
+        this._server = server;
         this._units = units;
         this._options = options.Value;
     }
@@ -140,6 +148,8 @@ public sealed class BackupRestore
         if (!manifest.RestoresOn(ServiceBoard.PanelVersion))
             throw new BackupTooNewException(manifest.Version);
 
+        // A backup without an address leaves the one of a restore before it in place
+        this._server.Clear();
         await using (Stream input = folder.OpenRead(file.FileName))
             await BackupArchive.ExtractAsync(input, this._options.DataRoot, cancellation);
 

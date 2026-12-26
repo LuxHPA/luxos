@@ -83,6 +83,7 @@ public static class PanelServices
             services.AddSingleton<IUnitManager, UnmanagedUnits>();
         services.AddSingleton<LuxPlayerInstaller>();
         services.AddSingleton<ILuxComponent>(provider => provider.GetRequiredService<LuxPlayerInstaller>());
+        services.AddSingleton<LuxPlayerServer>();
         services.AddSingleton<LuxSuite>();
         services.AddSingleton<ServiceBoard>();
         services.AddSingleton<ServiceOperations>();

@@ -1,4 +1,5 @@
 @page "/services"
+@using LuxOs.Panel.Player
 @using LuxOs.Panel.Releases
 @using LuxOs.Panel.SystemImage
 @using LuxOs.Panel.Components.Updates
@@ -6,6 +7,7 @@
 @inject ServiceBoard Board
 @inject ServiceOperations Operations
 @inject ServiceCatalog Catalog
+@inject LuxPlayerServer PlayerServer
 @inject UpdateCheck Check
 @inject SystemUpdate OsUpdate
 @inject BundleUpload Upload
@@ -14,7 +16,7 @@
 @*
     Every component of the appliance, Lux OS first: its state, the version installed and the one available, its
     update when a newer version is out, its restart, but for Admin, its installation or uninstallation after a
-    confirmation. The update of Lux OS, from its latest
+    confirmation. LuxPlayer has its LuxDSP server too, changed in a dialog. The update of Lux OS, from its latest
     release or from a bundle uploaded from the computer, shows its progress on its command and asks to restart when
     it ends; its card offers the restart until the system runs the new slot
 *@
@@ -77,6 +79,7 @@
         bool install = status.State == ServiceState.NotInstalled && entry.Removable;
         bool uninstall = status.Installed && entry.Removable;
         bool restart = status.Installed && id != ServiceId.Panel;
+        bool player = status.Installed && id == ServiceId.LuxPlayer;
         <section @key="id" class="card widget" aria-labelledby="@($"service-{id}")">
             <div class="card-header">
                 <h2 id="@($"service-{id}")" data-marquee><span class="marquee-text">@entry.Name</span></h2>
@@ -85,6 +88,11 @@
             <dl class="data-rows">
                 <KeyValue Key="@L["services.version"]">@(status.Version ?? "—")</KeyValue>
                 <KeyValue Key="@L["services.available"]">@AvailableText(available, error)</KeyValue>
+                @if (player)
+                {
+                    LuxDspAddress? server = PlayerServer.Address;
+                    <KeyValue Key="@L["services.luxDsp"]" Mono="@(server is not null)">@(server?.ToString() ?? L["common.automatic"])</KeyValue>
+                }
             </dl>
             @if (update is not null || install || uninstall || restart)
             {
@@ -97,6 +105,10 @@
                                    Loading="@(running && Operations.Running?.Kind == OperationKind.Update)"
                                    LoadingLabel="@L["updates.updating"]"
                                    OnClick="@(() => AskUpdateAsync(id, version))">@L["updates.update"]</LuxButton>
+                    }
+                    @if (player)
+                    {
+                        <LuxButton Disabled="@Busy" OnClick="AskServerAsync">@L["common.manage"]</LuxButton>
                     }
                     @if (restart)
                     {
@@ -165,6 +177,30 @@
                Loading="@(Operations.Running is not null)"
                LoadingLabel="@L["updates.restarting"]"
                Confirmed="RestartAsync" />
+<LuxDialog @ref="_serverDialog" Title="@L["services.luxDsp"]" Width="520">
+    <ChildContent>
+        <Yard TOption="bool"
+              TValue="bool"
+              AriaLabel="@L["services.luxDsp"]"
+              Items="s_serverChoices"
+              OptionText="@(automatic => L[automatic ? "common.automatic" : "services.address"])"
+              @bind-Value="_serverAutomatic"
+              Disabled="_changingServer" />
+        @if (!_serverAutomatic)
+        {
+            <div class="form-grid">
+                <LuxTextInput Label="@L["services.address"]" Mono Immediate AutoComplete="off" spellcheck="false" Disabled="_changingServer"
+                              @bind-Value="_serverHost" Invalid="@(!string.IsNullOrWhiteSpace(_serverHost) && LuxDspAddress.ReadHost(_serverHost) is null)" />
+                <LuxTextInput Label="@L["services.port"]" Mono Immediate AutoComplete="off" inputmode="numeric" Disabled="_changingServer"
+                              @bind-Value="_serverPort" Invalid="@(LuxDspAddress.ReadPort(_serverPort) is null)" />
+            </div>
+        }
+    </ChildContent>
+    <Actions>
+        <LuxButton OnClick="@(() => _serverDialog!.HideAsync())">@L["common.cancel"]</LuxButton>
+        <LuxButton Appearance="LuxButtonAppearance.Primary" Disabled="@(ServerChosen == PlayerServer.Address || (!_serverAutomatic && ServerChosen is null) || Busy)" Loading="_changingServer" LoadingLabel="@L["setup.applying"]" OnClick="ChangeServerAsync">@L["storage.apply"]</LuxButton>
+    </Actions>
+</LuxDialog>
 <ConfirmDialog @ref="_systemDialog"
                Title="@L["updates.confirmTitle", SystemUpdate.Name, _systemRelease?.Version.ToString() ?? string.Empty]"
                CancelLabel="@L["common.cancel"]"
@@ -174,6 +210,15 @@
 <HostPowerDialog @ref="_powerDialog" CancelLabel="@L["updates.later"]" />
 
 @code {
+    #region Static fields
+
+    /// <summary>
+    /// The choices of the LuxDSP server of LuxPlayer: the one it finds, then an address
+    /// </summary>
+    private static readonly bool[] s_serverChoices = [true, false];
+
+    #endregion
+
     #region Fields
 
     /// <summary>
@@ -230,6 +275,31 @@
     /// Whether the uninstallation deletes the data too
     /// </summary>
     private bool _deleteData;
+
+    /// <summary>
+    /// The dialog that changes the LuxDSP server of LuxPlayer
+    /// </summary>
+    private LuxDialog? _serverDialog;
+
+    /// <summary>
+    /// Whether LuxPlayer is to find its LuxDSP server by itself
+    /// </summary>
+    private bool _serverAutomatic;
+
+    /// <summary>
+    /// The host of the LuxDSP server, as typed
+    /// </summary>
+    private string? _serverHost;
+
+    /// <summary>
+    /// The port of the LuxDSP server, as typed
+    /// </summary>
+    private string? _serverPort;
+
+    /// <summary>
+    /// Whether the LuxDSP server is being changed
+    /// </summary>
+    private bool _changingServer;
 
     #endregion
 
@@ -447,6 +517,43 @@
     }
 
     /// <summary>
+    /// Opens the dialog of the LuxDSP server of LuxPlayer with the one in use, and the port of LuxDSP while none is
+    /// </summary>
+    /// <returns>A task that completes when the dialog is open</returns>
+    private Task AskServerAsync()
+    {
+        LuxDspAddress? address = this.PlayerServer.Address;
+        this._serverAutomatic = address is null;
+        this._serverHost = address?.Host;
+        this._serverPort = (address?.Port ?? LuxDspAddress.DefaultPort).ToString();
+        return this._serverDialog!.ShowAsync();
+    }
+
+    /// <summary>
+    /// Gives LuxPlayer the LuxDSP server chosen
+    /// </summary>
+    /// <returns>A task that completes when the server is changed or the change failed</returns>
+    private async Task ChangeServerAsync()
+    {
+        LuxDspAddress? address = this.ServerChosen;
+        this._changingServer = true;
+        try
+        {
+            await this.Operations.ExclusiveAsync(() => this.PlayerServer.SetAsync(address));
+            await this._serverDialog!.HideAsync();
+            await this.Toasts.SuccessAsync(L["services.luxDspChanged"]);
+        }
+        catch (Exception error)
+        {
+            await this.Toasts.ErrorAsync(L["services.luxDspFailed"], error.Message);
+        }
+        finally
+        {
+            this._changingServer = false;
+        }
+    }
+
+    /// <summary>
     /// Opens the confirmation of the update of Lux OS
     /// </summary>
     /// <param name="release">The release it installs</param>
@@ -511,6 +618,12 @@
     /// An operation on the services or the update of Lux OS runs, and no other can start
     /// </summary>
     private bool Busy => this.Operations.Busy || this.OsUpdate.Step is not null;
+
+    /// <summary>
+    /// The address chosen in the dialog of the LuxDSP server, or <see langword="null"/> for the automatic choice and for
+    /// an address not valid
+    /// </summary>
+    private LuxDspAddress? ServerChosen => this._serverAutomatic ? null : LuxDspAddress.Create(this._serverHost, this._serverPort);
 
     #endregion
 }

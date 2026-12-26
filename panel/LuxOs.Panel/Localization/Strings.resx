@@ -1254,7 +1254,7 @@
   <data name="settings.sensor" xml:space="preserve">
     <value>Sensor</value>
   </data>
-  <data name="settings.sensorAutomatic" xml:space="preserve">
+  <data name="common.automatic" xml:space="preserve">
     <value>Automatic</value>
   </data>
   <data name="settings.sensorChanged" xml:space="preserve">
@@ -1355,5 +1355,17 @@
   </data>
   <data name="sound.failed" xml:space="preserve">
     <value>Sound card not changed</value>
+  </data>
+  <data name="services.luxDsp" xml:space="preserve">
+    <value>LuxDSP server</value>
+  </data>
+  <data name="services.port" xml:space="preserve">
+    <value>Port</value>
+  </data>
+  <data name="services.luxDspChanged" xml:space="preserve">
+    <value>LuxDSP server changed</value>
+  </data>
+  <data name="services.luxDspFailed" xml:space="preserve">
+    <value>LuxDSP server not changed</value>
   </data>
 </root>

@@ -13,7 +13,9 @@ Type=simple
 User=luxplayer
 Group=luxplayer
 SupplementaryGroups=audio
-ExecStart=/var/lib/lux/luxplayer/luxplayer
+# The LuxDSP server chosen in the panel; without the file the player finds one on the network
+EnvironmentFile=-/var/lib/lux/luxplayer.env
+ExecStart=/var/lib/lux/luxplayer/luxplayer $LUXPLAYER_OPTIONS
 Restart=always
 RestartSec=5s
 # The output thread runs at the real-time priority LuxDSP sets for the player

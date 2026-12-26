@@ -59,6 +59,7 @@ public sealed class BackupTests : IDisposable
     [InlineData("panel/backup.json", false)]
     [InlineData("acme/music.example.org_ecc/music.example.org.key", false)]
     [InlineData("luxplayer-state/player-id", false)]
+    [InlineData("luxplayer.env", false)]
     public void Selection(string relative, bool excluded)
     {
         Assert.Equal(excluded, BackupSelection.Excluded(relative));

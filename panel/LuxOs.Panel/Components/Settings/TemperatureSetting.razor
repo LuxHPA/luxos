@@ -10,7 +10,7 @@
             <h2 id="temperature-title" data-marquee><span class="marquee-text">@L["settings.temperature"]</span></h2>
         </div>
         <dl class="data-rows">
-            <KeyValue Key="@L["settings.sensor"]">@(_sensors.FirstOrDefault(sensor => sensor.Id == Temperature.Chosen)?.Name ?? L["settings.sensorAutomatic"])</KeyValue>
+            <KeyValue Key="@L["settings.sensor"]">@(_sensors.FirstOrDefault(sensor => sensor.Id == Temperature.Chosen)?.Name ?? L["common.automatic"])</KeyValue>
             <KeyValue Key="@L["storage.temperature"]">@CelsiusText(Temperature.Read())</KeyValue>
         </dl>
         <div class="actions widget-actions">
@@ -98,7 +98,7 @@
     /// <returns>The text</returns>
     private string SensorText(string id) => this._sensors.FirstOrDefault(sensor => sensor.Id == id) is TemperatureSensor sensor
         ? $"{sensor.Name} · {CelsiusText(sensor.Celsius)}"
-        : $"{L["settings.sensorAutomatic"]} · {CelsiusText(this.Temperature.ReadAutomatic())}";
+        : $"{L["common.automatic"]} · {CelsiusText(this.Temperature.ReadAutomatic())}";
 
     /// <summary>
     /// Opens the dialog with the sensors read again and the one in use chosen
