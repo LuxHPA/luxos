@@ -16,7 +16,7 @@
 @switch (Board.State)
 {
     case InstallState.Choosing:
-        <PageHeader Title="@L["titles.choose"]">
+        <PageHeader Title="@L["titles.choose"]" DocumentTitle="@L["titles.choose"]">
             <Actions>
                 <IconButton Icon="LuxIcons.Retry" Label="@L["disks.refresh"]" Loading="_reading" OnClick="ReadAsync" />
             </Actions>
@@ -63,7 +63,8 @@
 
     case InstallState.Installing or InstallState.Failed:
         Disk installing = Board.Disk!;
-        <PageHeader Title="@L[Board.State == InstallState.Failed ? "titles.failed" : "titles.installing"]" />
+        string title = L[Board.State == InstallState.Failed ? "titles.failed" : "titles.installing"];
+        <PageHeader Title="@title" DocumentTitle="@title" />
         <div class="card-grid">
             <Meter Name="@L["progress.title"]" Value="@Quantities.Percent(Board.Percent)" Detail="@installing.DisplayName" Share="Board.Percent" />
         </div>
@@ -108,7 +109,7 @@
         break;
 
     default:
-        <PageHeader Title="@L["titles.installed"]" />
+        <PageHeader Title="@L["titles.installed"]" DocumentTitle="@L["titles.installed"]" />
         <EmptyState Title="@L["installed.removeStick"]">
             <Actions>
                 <LuxButton Appearance="LuxButtonAppearance.Primary"

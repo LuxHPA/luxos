@@ -5,16 +5,17 @@
 @implements IAsyncDisposable
 @inject BundleUpload Upload
 @inject SystemUpdate OsUpdate
-@inject PageScript Script
+@inject PanelScript Script
 @inject Toasts Toasts
 
 @*
     The update of Lux OS from a bundle on the computer: the file chosen arrives with its progress and RAUC reads it; a
     refused bundle tells why, the others ask to update to the version they declare, beside the installed one and marked
     when it is not newer, and install with their progress. The
-    upload belongs to the page that began it: cancelled, or with the page gone, the bundle is deleted
+    upload belongs to the page that began it: cancelled, or with the page gone, the bundle is deleted; a tap on the scrim
+    leaves it going on
 *@
-<LuxDialog @ref="_dialog" Title="@TitleText()" Width="480" OnCancel="CancelAsync">
+<LuxDialog @ref="_dialog" Title="@TitleText()" Width="480" OnCancel="CancelAsync" data-close-on-scrim="@(Upload.State?.Phase != UploadPhase.Receiving)">
     <ChildContent>
         <InputFile @key="_picks" @ref="_input" id="@_inputId" hidden accept=".raucb" OnChange="ChosenAsync" />
         @if (Upload.State is UploadState state)

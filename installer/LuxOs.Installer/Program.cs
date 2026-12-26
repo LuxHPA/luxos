@@ -5,19 +5,17 @@
 // "network <folder>" it instead writes the network of the stick into the folder as NetworkManager connections, which
 // the stick itself joins at every start
 
-using System.Globalization;
 using LuxOs.Installer.Boot;
 using LuxOs.Installer.Commands;
 using LuxOs.Installer.Components;
 using LuxOs.Installer.Configuration;
 using LuxOs.Installer.Disks;
 using LuxOs.Installer.Installation;
-using LuxOs.Installer.Interface;
 using LuxOs.Installer.Machine;
 using LuxOs.Network;
 using LuxOs.Installer.Partitioning;
 using LuxOs.Installer.SystemImage;
-using Microsoft.AspNetCore.Localization;
+using LuxHPA.Design.Web.Services;
 using Microsoft.Extensions.Options;
 
 if (args is ["network", string connections] && OperatingSystem.IsLinux())
@@ -41,18 +39,8 @@ builder.Services.Configure<InstallerOptions>(builder.Configuration.GetSection(In
 
 // The pages, in English or Italian as the browser prefers
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
-builder.Services.AddLocalization();
-builder.Services.Configure<RequestLocalizationOptions>(options =>
-{
-    CultureInfo[] cultures = [new CultureInfo("en"), new CultureInfo("it")];
-    options.DefaultRequestCulture = new RequestCulture("en");
-    options.SupportedCultures = cultures;
-    options.SupportedUICultures = cultures;
-    options.RequestCultureProviders = [new AcceptLanguageHeaderRequestCultureProvider()];
-});
-builder.Services.AddScoped<PageScript>();
-builder.Services.AddScoped<ThemeChoice>();
-builder.Services.AddScoped<Toasts>();
+builder.Services.AddLuxPages();
+builder.Services.AddBrowserLanguage();
 
 // The disks and the installation
 builder.Services.AddSingleton<ICommandRunner, CommandRunner>();

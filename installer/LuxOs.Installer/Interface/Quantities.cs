@@ -1,3 +1,4 @@
+using LuxHPA.Design.Web.Services;
 using System.Globalization;
 
 namespace LuxOs.Installer.Interface;
@@ -7,15 +8,6 @@ namespace LuxOs.Installer.Interface;
 /// </summary>
 public static class Quantities
 {
-    #region Static fields
-
-    /// <summary>
-    /// The decimal units of a size, the smallest first
-    /// </summary>
-    private static readonly string[] s_units = ["B", "kB", "MB", "GB", "TB", "PB"];
-
-    #endregion
-
     #region Public methods
 
     /// <summary>
@@ -24,17 +16,7 @@ public static class Quantities
     /// </summary>
     /// <param name="bytes">The size</param>
     /// <returns>The size, as <c>500.1 GB</c></returns>
-    public static string DiskSize(long bytes)
-    {
-        double value = bytes;
-        int unit = 0;
-        while (value >= 1000 && unit < s_units.Length - 1)
-        {
-            value /= 1000;
-            unit++;
-        }
-        return string.Create(CultureInfo.CurrentCulture, $"{value.ToString("0.#", CultureInfo.CurrentCulture)} {s_units[unit]}");
-    }
+    public static string DiskSize(long bytes) => ByteSizes.Decimal(bytes, "0.#", "0.#");
 
     /// <summary>
     /// A share, without decimals

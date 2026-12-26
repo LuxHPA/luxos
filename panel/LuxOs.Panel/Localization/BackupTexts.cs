@@ -1,5 +1,5 @@
 using LuxOs.Panel.Backup;
-using LuxOs.Panel.Components.Design;
+using LuxHPA.Design.Web.Components;
 using Microsoft.Extensions.Localization;
 
 namespace LuxOs.Panel.Localization;

@@ -7,35 +7,19 @@
 @* The first setup: a card per step, one under the other; the open one shows its answers, a step done shows its good dot *@
 <PageHeader Title="@L["setup.title"]" DocumentTitle="@L["setup.title"]" />
 
-<ol class="setup-steps" aria-label="@L["setup.stepsLabel"]">
-    @foreach (SetupStep step in Wizard.Steps)
+<SetupSteps Label="@L["setup.stepsLabel"]" Titles="@Wizard.Steps.Select(step => L["setup.steps." + Camel(step)].Value).ToList()" Current="@Wizard.Steps.IndexOf(Wizard.Step)">
+    @switch (Wizard.Step)
     {
-        int index = Wizard.Steps.IndexOf(step);
-        int current = Wizard.Steps.IndexOf(Wizard.Step);
-        <li @key="step" class="card setup-step @(index < current ? "done" : index > current ? "pending" : "current")" aria-current="@(index == current ? "step" : null)">
-            @switch (index == current ? step : (SetupStep?)null)
-            {
-                case SetupStep.Name: <NameStep />; break;
-                case SetupStep.Network: <NetworkStep />; break;
-                case SetupStep.Start: <StartStep />; break;
-                case SetupStep.Services: <ServicesStep OnChanged="Refresh" />; break;
-                case SetupStep.Music: <MusicStep />; break;
-                case SetupStep.Graphics: <GraphicsStep />; break;
-                case SetupStep.SoundCard: <SoundCardStep />; break;
-                case SetupStep.Summary: <SummaryStep />; break;
-                default:
-                    <div class="card-header">
-                        @if (index < current)
-                        {
-                            <Node Tone="LuxTone.Good" />
-                        }
-                        <h2 data-marquee><span class="marquee-text">@L["setup.steps." + Camel(step)]</span></h2>
-                    </div>
-                    break;
-            }
-        </li>
+        case SetupStep.Name: <NameStep />; break;
+        case SetupStep.Network: <NetworkStep />; break;
+        case SetupStep.Start: <StartStep />; break;
+        case SetupStep.Services: <ServicesStep OnChanged="Refresh" />; break;
+        case SetupStep.Music: <MusicStep />; break;
+        case SetupStep.Graphics: <GraphicsStep />; break;
+        case SetupStep.SoundCard: <SoundCardStep />; break;
+        case SetupStep.Summary: <SummaryStep />; break;
     }
-</ol>
+</SetupSteps>
 
 @code {
     #region Public methods

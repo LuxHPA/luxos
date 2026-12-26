@@ -1,64 +1,15 @@
-@using System.Globalization
-<!DOCTYPE html>
-<html lang="@CultureInfo.CurrentUICulture.TwoLetterISOLanguageName">
-<head>
-    <meta charset="utf-8" />
-    <base href="/" />
-    <title>Lux OS</title>
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="@Hex(LuxColors.SurfaceBg.Light)" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="@Hex(LuxColors.SurfaceBg.Dark)" />
-    <link rel="icon" href="@Assets["favicon.ico"]" sizes="16x16 32x32 48x48" />
-    <link rel="icon" type="image/png" href="@Assets["favicon-32.png"]" sizes="32x32" />
-    <link rel="icon" type="image/png" href="@Assets["favicon-16.png"]" sizes="16x16" />
-    <link rel="icon" type="image/png" href="@Assets["icon-192.png"]" sizes="192x192" />
-    <link rel="apple-touch-icon" href="@Assets["apple-touch-icon.png"]" />
-    <ResourcePreloader />
-    <LuxTokens />
-    <link rel="stylesheet" href="@Assets["ui.css"]" />
-    <link rel="stylesheet" href="@Assets["luxos-panel.styles.css"]" />
-    <ImportMap />
-    <HeadOutlet @rendermode="s_interactive" />
-</head>
-<body>
-    @* The theme the browser keeps, read as theme.js reads it, holds from the first paint; theme.js follows it afterwards *@
-    <script>
-        try {
-            const mode = JSON.parse(localStorage.getItem('fluentui-blazor:theme-settings'))?.mode;
-            if (mode === 'dark' || (mode !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)) {
-                document.body.setAttribute('data-theme', 'dark');
-            }
-        } catch {
-            // Without a storage, or with a kept value that is not JSON, theme.js applies the theme when the pages start
-        }
-    </script>
-    <Routes @rendermode="s_interactive" />
-    <ReconnectModal />
-    @* Every page is interactive. A lost connection is retried every second for a minute, so the pages come back as soon
-       as the panel does, as after its update, and then the reconnection dialog gives up and offers a retry *@
-    <script src="@Assets["_framework/blazor.web.js"]" autostart="false"></script>
-    <script>Blazor.start({ ssr: { disableDomPreservation: true }, circuit: { reconnectionOptions: { maxRetries: 60, retryIntervalMilliseconds: 1000 } } });</script>
-</body>
-</html>
+@* The document of the pages of the panel *@
+<HostPage Title="Lux OS" Styles="@s_styles" Disconnected="@L["shell.disconnected"]">
+    <Routes @rendermode="HostPage.Interactive" />
+</HostPage>
 
 @code {
     #region Static fields
 
     /// <summary>
-    /// The pages run in the server; the browser receives their updates
+    /// The style sheets of the panel: its rules, then those of its components and of the libraries
     /// </summary>
-    private static readonly IComponentRenderMode s_interactive = new InteractiveServerRenderMode(prerender: false);
-
-    #endregion
-
-    #region Private methods
-
-    /// <summary>
-    /// An opaque colour of the design library as the browser bar takes it
-    /// </summary>
-    /// <param name="argb">The colour, as 0xAARRGGBB</param>
-    /// <returns>The colour as <c>#rrggbb</c></returns>
-    private static string Hex(uint argb) => $"#{argb & 0xFFFFFF:x6}";
+    private static readonly string[] s_styles = ["ui.css", "luxos-panel.styles.css"];
 
     #endregion
 }

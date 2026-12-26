@@ -10,7 +10,6 @@
 // of the running one. On a Raspberry Pi, where the appliance runs LuxPlayer alone, the panel is a program of the system: it
 // has the name, the network, the sound card, LuxPlayer and Lux OS, and nothing of the containers and of the music
 
-using System.Globalization;
 using LuxOs.Panel;
 using LuxOs.Panel.Components;
 using LuxOs.Panel.Configuration;
@@ -19,7 +18,7 @@ using LuxOs.Panel.Interface;
 using LuxOs.Panel.Setup;
 using LuxOs.Panel.SystemImage;
 using Microsoft.AspNetCore.DataProtection;
-using Microsoft.AspNetCore.Localization;
+using LuxHPA.Design.Web.Services;
 using Microsoft.Extensions.Options;
 
 if (args is [PanelUpdate.ReplaceCommand, string container, string image])
@@ -60,18 +59,9 @@ builder.Services.AddDataProtection()
 
 // The pages, in English or Italian as the browser prefers
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
-builder.Services.AddLocalization();
-builder.Services.Configure<RequestLocalizationOptions>(options =>
-{
-    CultureInfo[] cultures = [new CultureInfo("en"), new CultureInfo("it")];
-    options.DefaultRequestCulture = new RequestCulture("en");
-    options.SupportedCultures = cultures;
-    options.SupportedUICultures = cultures;
-    options.RequestCultureProviders = [new AcceptLanguageHeaderRequestCultureProvider()];
-});
-builder.Services.AddScoped<PageScript>();
-builder.Services.AddScoped<ThemeChoice>();
-builder.Services.AddScoped<Toasts>();
+builder.Services.AddLuxPages();
+builder.Services.AddBrowserLanguage();
+builder.Services.AddScoped<PanelScript>();
 
 PanelServices.Add(builder.Services, settings.PlayerOnly, builder.Environment.IsDevelopment() && !OperatingSystem.IsLinux());
 

@@ -1,4 +1,4 @@
-using LuxOs.Panel.Components.Design;
+using LuxHPA.Design.Web.Components;
 using LuxOs.Panel.Interface;
 using LuxOs.Panel.Storage;
 using Microsoft.Extensions.Localization;

@@ -21,24 +21,6 @@
   <data name="shell.home" xml:space="preserve">
     <value>Lux OS, vai all'installazione</value>
   </data>
-  <data name="shell.theme" xml:space="preserve">
-    <value>Tema</value>
-  </data>
-  <data name="shell.themes.system" xml:space="preserve">
-    <value>Sistema</value>
-  </data>
-  <data name="shell.themes.light" xml:space="preserve">
-    <value>Chiaro</value>
-  </data>
-  <data name="shell.themes.dark" xml:space="preserve">
-    <value>Scuro</value>
-  </data>
-  <data name="shell.menu" xml:space="preserve">
-    <value>Menu</value>
-  </data>
-  <data name="shell.reconnecting" xml:space="preserve">
-    <value>Riconnessione</value>
-  </data>
   <data name="shell.disconnected" xml:space="preserve">
     <value>Connessione alla chiavetta persa</value>
   </data>

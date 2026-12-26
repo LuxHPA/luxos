@@ -1,23 +1,2 @@
-@inject ThemeChoice ThemeChoice
-
 @* The pages of the panel; an address without a page leads to the status *@
-<Router AppAssembly="typeof(Routes).Assembly" NotFoundPage="typeof(Pages.Status)">
-    <Found Context="route">
-        <RouteView RouteData="route" DefaultLayout="typeof(MainLayout)" />
-        <FocusOnNavigate RouteData="route" Selector="h1" />
-    </Found>
-</Router>
-<LuxSnackbar />
-
-@code {
-    #region Protected methods
-
-    /// <inheritdoc />
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (firstRender)
-            await this.ThemeChoice.LoadAsync();
-    }
-
-    #endregion
-}
+<PageRouter Pages="typeof(Routes).Assembly" NotFoundPage="typeof(Pages.Status)" Layout="typeof(MainLayout)" />

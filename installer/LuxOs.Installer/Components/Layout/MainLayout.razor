@@ -2,16 +2,23 @@
 
 @* The shell: the L frame, with the command of the theme, then the page *@
 <LFrame Commands="@Commands">
-    @Body
+    <CascadingValue Value="@Brand" IsFixed>
+        @Body
+    </CascadingValue>
 </LFrame>
 
 @code {
     #region Properties
 
     /// <summary>
+    /// The name of Lux OS above the header of the page, a link to the page itself
+    /// </summary>
+    private PageBrand Brand => new PageBrand("Lux OS", string.Empty, this.L["shell.home"]);
+
+    /// <summary>
     /// The commands at the bottom of the stem
     /// </summary>
-    private static RenderFragment Commands => @<StemCommands />;
+    private static RenderFragment Commands => @<StemCommandBar />;
 
     #endregion
 }

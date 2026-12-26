@@ -13,7 +13,9 @@
 <LFrame NavigationLabel="@L["shell.navigation"]" Destinations="@(Store.Current.SetupComplete ? Destinations : null)" Commands="@Commands">
     @if (_admitted)
     {
-        @Body
+        <CascadingValue Value="@Brand">
+            @Body
+        </CascadingValue>
     }
 </LFrame>
 
@@ -94,6 +96,11 @@
     /// </summary>
     [Parameter]
     public RenderFragment? Body { get; set; }
+
+    /// <summary>
+    /// The name of Lux OS above the header of the page, a link to the status along with the destinations
+    /// </summary>
+    private PageBrand Brand => new PageBrand("Lux OS", this.Store.Current.SetupComplete ? string.Empty : null, this.L["shell.home"]);
 
     /// <summary>
     /// The destinations of the navigation, in the order shown

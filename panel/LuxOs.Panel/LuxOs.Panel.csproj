@@ -13,7 +13,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\..\luxdesign\LuxHPA.Design\LuxHPA.Design.csproj" />
+    <ProjectReference Include="..\..\..\luxdesign\LuxHPA.Design.Web\LuxHPA.Design.Web.csproj" />
     <ProjectReference Include="..\..\..\luxapi\LuxHPA.Api\LuxHPA.Api.csproj" />
   </ItemGroup>
 
@@ -22,18 +22,6 @@
     <Content Remove="Sound/cards.json" />
     <EmbeddedResource Include="Sound/cards.json" />
   </ItemGroup>
-
-  <!-- The web fonts of the design library, cloned next to this repository, served under fonts/. -->
-  <ItemGroup>
-    <Content Include="..\..\..\luxdesign\LuxHPA.Design\Fonts\*.woff2" Link="wwwroot\fonts\%(Filename)%(Extension)" />
-  </ItemGroup>
-
-  <!-- In a development run the pages read the fonts from where they are: their folder in the design library is their content root. -->
-  <Target Name="ServeDesignFontsFromTheirFolder" AfterTargets="ResolveProjectStaticWebAssets">
-    <ItemGroup>
-      <StaticWebAsset Update="@(StaticWebAsset)" Condition="$([System.String]::Copy('%(Identity)').Contains('LuxHPA.Design'))" ContentRoot="$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)\..\..\..\luxdesign\LuxHPA.Design\Fonts\'))" />
-    </ItemGroup>
-  </Target>
 
   <ItemGroup>
     <InternalsVisibleTo Include="LuxOs.Panel.Tests" />

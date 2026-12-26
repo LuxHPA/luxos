@@ -15,29 +15,11 @@
   <data name="common.cancel" xml:space="preserve">
     <value>Annulla</value>
   </data>
-  <data name="common.retry" xml:space="preserve">
-    <value>Riprova</value>
-  </data>
   <data name="shell.home" xml:space="preserve">
     <value>Lux OS, vai allo stato</value>
   </data>
   <data name="shell.navigation" xml:space="preserve">
     <value>Navigazione principale</value>
-  </data>
-  <data name="shell.theme" xml:space="preserve">
-    <value>Tema</value>
-  </data>
-  <data name="shell.themes.system" xml:space="preserve">
-    <value>Sistema</value>
-  </data>
-  <data name="shell.themes.light" xml:space="preserve">
-    <value>Chiaro</value>
-  </data>
-  <data name="shell.themes.dark" xml:space="preserve">
-    <value>Scuro</value>
-  </data>
-  <data name="shell.menu" xml:space="preserve">
-    <value>Menu</value>
   </data>
   <data name="power.title" xml:space="preserve">
     <value>Spegni</value>
@@ -56,9 +38,6 @@
   </data>
   <data name="power.shutDownFailed" xml:space="preserve">
     <value>Lux OS non spento</value>
-  </data>
-  <data name="shell.reconnecting" xml:space="preserve">
-    <value>Riconnessione</value>
   </data>
   <data name="shell.disconnected" xml:space="preserve">
     <value>Connessione a Lux OS persa</value>
