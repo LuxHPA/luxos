@@ -94,14 +94,12 @@ publish() {
     -v "$root:/out" -v luxos-install-nuget:/root/.nuget \
     -e PROJECT="$project" -e RUNTIME="$runtime" -e FOLDER="$folder" -e NAME="$name" mcr.microsoft.com/dotnet/sdk:10.0 bash -c '
     set -euo pipefail
+    . /src/luxdesign/packaging/common.sh
+    find_dotnet
     mkdir /build
     tar -C /src --exclude=bin --exclude=obj --exclude=.git -cf - luxos/installer luxdesign | tar -C /build -xf -
     dotnet publish "/build/luxos/$PROJECT" -c Release -r "$RUNTIME" --self-contained -p:DebugType=embedded \
       -o "/out/$FOLDER" -v quiet
-    licenses=/out/usr/share/doc/$NAME/licenses
-    mkdir -p "$licenses/dotnet" "$licenses/geist" "$licenses/lucide"
-    cp /build/luxdesign/LuxHPA.Design/Fonts/OFL.txt "$licenses/geist/"
-    cp /build/luxdesign/LuxHPA.Design/Icons/lucide/LICENSE "$licenses/lucide/"
-    cp /usr/share/dotnet/LICENSE.txt /usr/share/dotnet/ThirdPartyNotices.txt "$licenses/dotnet/"
+    add_licenses /src "/out/usr/share/doc/$NAME/licenses"
     chmod -R u=rwX,go=rX /out'
 }
