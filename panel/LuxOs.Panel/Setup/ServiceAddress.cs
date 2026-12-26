@@ -31,8 +31,17 @@ public sealed record ServiceAddress(ServiceId Service, string? Address)
     public static IReadOnlyList<ServiceAddress> Of(IEnumerable<ServiceId> services, string host, ServiceCatalog catalog) =>
     [
         new ServiceAddress(ServiceId.Panel, Url(host, PanelPort)),
-        .. services.Select(service => new ServiceAddress(service, catalog[service].WebPort is int port ? Url(host, port) : null)),
+        .. services.Select(service => Of(catalog[service], host)),
     ];
+
+    /// <summary>
+    /// A service with its address on a host
+    /// </summary>
+    /// <param name="entry">The service in the catalog</param>
+    /// <param name="host">The name or address of the host, as <c>lux-living-room.local</c></param>
+    /// <returns>The service with its address</returns>
+    public static ServiceAddress Of(CatalogEntry entry, string host) =>
+        new ServiceAddress(entry.Id, entry.WebPort is int port ? Url(host, port) : null);
 
     #endregion
 

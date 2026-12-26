@@ -1140,6 +1140,9 @@
   <data name="common.manage" xml:space="preserve">
     <value>Manage</value>
   </data>
+  <data name="common.open" xml:space="preserve">
+    <value>Open</value>
+  </data>
   <data name="common.close" xml:space="preserve">
     <value>Close</value>
   </data>
