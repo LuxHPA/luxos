@@ -64,7 +64,7 @@ dotnet test panel/LuxOs.Panel.slnx
 dotnet test installer/LuxOs.Installer.slnx
 ```
 
-The QEMU tests need an image built with a serial console:
+The QEMU tests of the PC need an image built with a serial console:
 
 ```sh
 serial="--extra-tree=/src/test/image-overlay --kernel-command-line=console=ttyS0,115200 --kernel-command-line=loglevel=6"
@@ -78,6 +78,13 @@ test/qemu/run.sh work/disk.raw uefi work/update update work/bundles.img   # the 
 ```
 
 With `bios` in place of `uefi` they start the PC from the BIOS.
+
+The one of the Raspberry Pi takes the image of the card as it is, and starts its system on a virtual arm64 machine with
+the kernel of Debian, without the firmware of the board:
+
+```sh
+test/qemu/run.sh out/luxos-rpi.img.xz rpi work/rpi
+```
 
 ## License
 

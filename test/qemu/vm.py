@@ -1,5 +1,6 @@
-"""QEMU x86-64 virtual machine driven through its serial console."""
+"""QEMU virtual machine driven through its serial console: a PC, or an arm64 machine for the system of the Raspberry Pi."""
 
+import base64
 import json
 import os
 import re
@@ -15,10 +16,42 @@ PROMPT = re.compile(rb"root@[^\r\n]*[#$] $")
 # The port of the container that reaches port 80 of the machine through the network of QEMU, as from the LAN
 HTTP_PORT = 8080
 
+PC = ["qemu-system-x86_64", "-machine", "q35", "-cpu", "max", "-vga", "std"]
+# The processor of the oldest model, with the display and the keyboard that a PC has on its own
+RPI = ["qemu-system-aarch64", "-machine", "virt", "-cpu", "cortex-a53", "-device", "virtio-gpu-pci",
+       "-device", "qemu-xhci", "-device", "usb-kbd"]
 
-def page_from_lan(text, path="/", timeout=120):
+
+def partition(image, number):
+    """A FAT partition of a disk image, as the mtools name it."""
+    table = json.loads(subprocess.run(["sfdisk", "--json", image], check=True, capture_output=True, text=True).stdout)
+    return f"{image}@@{table['partitiontable']['partitions'][number - 1]['start'] * 512}"
+
+
+def rpi_boot(card, workdir):
+    """The options that start slot A of the card of a Raspberry Pi in place of its firmware: the initrd and the command
+    line of the boot partition with the kernel of Debian, its modules, and the shell that a PC built for the tests has on
+    its serial console."""
+    boot = partition(card, 2)
+    initrd = f"{workdir}/initrd.img"
+    subprocess.run(["cp", "/arm64/modules.cpio", initrd], check=True)
+    with open(initrd, "ab") as file:
+        subprocess.run(["mtype", "-i", boot, "::/initrd.img"], check=True, stdout=file)
+    cmdline = subprocess.run(["mtype", "-i", boot, "::/cmdline.txt"], check=True, capture_output=True, text=True).stdout
+    with open("/image-overlay/usr/lib/systemd/system/serial-getty@ttyS0.service.d/autologin.conf", "rb") as dropin:
+        shell = base64.b64encode(dropin.read()).decode()
+    return ["-kernel", "/arm64/vmlinuz", "-initrd", initrd,
+            "-append", f"{cmdline.strip()} console=ttyAMA0 loglevel=6 "
+                       "rd.systemd.mount-extra=/dev/disk/by-id/virtio-modules:/sysroot/usr/lib/modules:squashfs:ro "
+                       f"systemd.set_credential_binary=systemd.unit-dropin.serial-getty@ttyAMA0.service:{shell}",
+            "-drive", "file=/arm64/modules.img,if=none,id=modules,format=raw,readonly=on",
+            "-device", "virtio-blk-pci,drive=modules,serial=modules"]
+
+
+def page_from_lan(text, path="/", timeout=120, press=()):
     """The text of a page on port 80 of the machine as a browser on the LAN draws it, once it shows the text or the
-    time is out: the panel and the installer draw their pages in the browser only, after the page loaded."""
+    time is out: the panel and the installer draw their pages in the browser only, after the page loaded. The buttons
+    to press before, one after the other, are pairs of the selector of what holds the button and of its label."""
     browser = subprocess.Popen(["chromium", "--headless", "--no-sandbox", "--disable-gpu", "--lang=en-US",
                                 "--remote-debugging-port=9222", "about:blank"],
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -44,12 +77,19 @@ def page_from_lan(text, path="/", timeout=120):
                 if answer.get("id") == number:
                     return answer.get("result", {})
 
+        def evaluate(expression):
+            return call("Runtime.evaluate", expression=expression, returnByValue=True).get("result", {}).get("value")
+
         call("Page.navigate", url=f"http://127.0.0.1:{HTTP_PORT}{path}")
+        for holder, label in press:
+            button = (f"[...document.querySelectorAll({json.dumps(holder + ' button:enabled')})]"
+                      f".find(button => button.textContent.trim() === {json.dumps(label)})")
+            while not evaluate(f"(button => {{ button?.click(); return !!button; }})({button})") and time.monotonic() < deadline:
+                time.sleep(1)
         page = ""
         while text not in page and time.monotonic() < deadline:
             time.sleep(1)
-            page = call("Runtime.evaluate", expression="document.body ? document.body.innerText : ''", returnByValue=True)
-            page = page.get("result", {}).get("value", "")
+            page = evaluate("document.body ? document.body.innerText : ''") or ""
         devtools.close()
         return page
     finally:
@@ -58,11 +98,13 @@ def page_from_lan(text, path="/", timeout=120):
 
 
 class VM:
-    def __init__(self, disk, firmware, workdir, extra_disks=(), memory="4G", cpus=4):
+    def __init__(self, disk, firmware, workdir, extra_disks=(), disks_before=(), boot=(), memory="4G", cpus=4):
+        """The machine starts from the disk, with other disks after and before it, or as the options of boot tell."""
         self.disk = disk
         self.firmware = firmware
         self.workdir = workdir
-        self.extra_disks = list(extra_disks)
+        self.disks = [*disks_before, disk, *extra_disks]
+        self.boot = boot
         self.memory = memory
         self.cpus = cpus
         self.socket_path = os.path.join(workdir, "serial.sock")
@@ -74,24 +116,22 @@ class VM:
 
     def qemu_command(self):
         cmd = [
-            "qemu-system-x86_64",
-            "-machine", "q35",
+            *(RPI if self.firmware == "rpi" else PC),
             "-accel", "tcg,thread=multi",
-            "-cpu", "max",
             "-smp", str(self.cpus),
             "-m", self.memory,
             "-display", "none",
-            "-vga", "std",
             "-chardev", f"socket,id=serial0,path={self.socket_path},server=on,wait=on",
             "-serial", "chardev:serial0",
             "-monitor", f"unix:{self.monitor_path},server=on,wait=off",
             "-nic", f"user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:{HTTP_PORT}-:80",
             "-device", "i6300esb",
             "-action", "watchdog=reset",
-            "-drive", f"file={self.disk},if=virtio,format=qcow2",
         ]
-        for extra in self.extra_disks:
-            cmd += ["-drive", f"file={extra},if=virtio,format=qcow2"]
+        for index, disk in enumerate(self.disks):
+            cmd += ["-drive", f"file={disk},if=none,id=disk{index},format=qcow2",
+                    "-device", f"virtio-blk-pci,drive=disk{index}{',bootindex=0' if disk == self.disk else ''}"]
+        cmd += self.boot
         if self.firmware == "uefi":
             vars_path = os.path.join(self.workdir, "OVMF_VARS.fd")
             if not os.path.exists(vars_path):

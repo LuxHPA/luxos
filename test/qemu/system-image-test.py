@@ -1,18 +1,21 @@
-"""Boot test of the Lux OS system image under SeaBIOS or OVMF, built with a version.
+"""Boot test of the Lux OS system image, built with a version: the one for PCs under SeaBIOS or OVMF, and the one for the
+Raspberry Pi, from the image of its card, on an arm64 machine with the kernel of Debian.
 
 Besides the system, it checks the appliance on it: the panel with its setup wizard on port 80, reached from the LAN and
-dropped from the internet, the console with its screen and recovery menu and no shell, the support SSH access and the
-state of LuxPlayer across a reboot.
+dropped from the internet, the console with its screen and recovery menu and no shell, the support SSH access, LMS
+installed, back after a reboot and uninstalled, and the state of LuxPlayer across the reboot.
 
-Usage: system-image-test.py <image.raw> <bios|uefi> <workdir>
+Usage: system-image-test.py <image.raw|luxos-rpi.img.xz> <bios|uefi|rpi> <workdir>
 """
 
 import base64
+import lzma
+import shutil
 import subprocess
 import sys
 import time
 
-from vm import VM, page_from_lan
+from vm import VM, page_from_lan, rpi_boot
 
 BOOT_TIMEOUT = 1800
 
@@ -70,6 +73,16 @@ SSH = (f"ssh -i {KEY} -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/nul
        "awk '{split($4, a, \"/\"); print a[1]}')")
 
 
+def lms(button, outcome):
+    """Presses a button on the card of LMS in the services page, then the one that confirms, and waits for the outcome."""
+    return page_from_lan(outcome, "/services", timeout=1800,
+                         press=[("[aria-labelledby=service-Lms]", button), ("dialog[open]", button)])
+
+
+# LMS answers through the network of the machine
+LMS_ANSWERS = "until curl -fsSL -o /dev/null http://127.0.0.1:9000/; do sleep 5; done"
+
+
 def appliance(vm, workdir, firmware):
     results = [
         check(vm, "image version in os-release, the version of the panel",
@@ -87,7 +100,7 @@ def appliance(vm, workdir, firmware):
         check(vm, "panel runs the commands of the host", "docker exec luxos-panel nsenter --target 1 --mount --uts --ipc "
               "--net --pid -- luxos-ssh status | tee /dev/stderr | grep -qx state=disabled"),
         check(vm, "panel reads the name of the system image", "docker exec luxos-panel sh -c "
-              "'. /proc/1/root/etc/os-release; echo $IMAGE_ID; test \"$IMAGE_ID\" = luxos'"),
+              f"'. /proc/1/root/etc/os-release; echo $IMAGE_ID; test \"$IMAGE_ID\" = {'luxos-rpi' if firmware == 'rpi' else 'luxos'}'"),
     ]
     results.append(outcome("setup wizard in a browser on the LAN", "First setup of Lux OS" in page_from_lan("First setup of Lux OS")))
 
@@ -152,6 +165,15 @@ def appliance(vm, workdir, firmware):
               "systemctl is-active luxplayer.service && cat /var/lib/lux/luxplayer-state/player-id && "
               "stat -c '%U %n' /var/lib/lux/luxplayer-state && "
               "cp /var/lib/lux/luxplayer-state/player-id /var/lib/lux/player-id.before && sync"),
+        check(vm, "panel with the first setup complete", "echo '{\"setupComplete\":true}' >/var/lib/lux/appliance.json && "
+              "docker restart luxos-panel && until curl -fsS -o /dev/null http://127.0.0.1/; do sleep 5; done", timeout=1200),
+    ]
+    page = page_from_lan("LMS", "/services")
+    results += [
+        outcome("services page in a browser on the LAN, with Roon Server on PCs alone",
+                "LMS" in page and ("Roon Server" in page) == (firmware != "rpi")),
+        outcome("LMS installed from the services page", "LMS installed" in lms("Install", "LMS installed")),
+        check(vm, "LMS answers", LMS_ANSWERS, timeout=1200),
     ]
     return results
 
@@ -168,35 +190,22 @@ def after_reboot(vm):
               "! systemctl -q is-active lux-sshd.service && ! iptables -S INPUT | grep -q -- '--dport 22' && "
               "test ! -e /var/lib/lux/ssh/authorized_keys && "
               f"! {SSH} true"),
-        check(vm, "panel with the first setup complete", "echo '{\"setupComplete\":true}' >/var/lib/lux/appliance.json && "
-              "docker restart luxos-panel && until curl -fsS -o /dev/null http://127.0.0.1/; do sleep 5; done", timeout=1200),
-        outcome("services page in a browser on the LAN", "Roon Server" in page_from_lan("Roon Server", "/services")),
+        check(vm, "LMS back after reboot", f"{LMS_ANSWERS}; docker ps --filter name=lms --format '{{{{.Status}}}}'", timeout=1200),
+        outcome("LMS uninstalled from the services page", "LMS uninstalled" in lms("Uninstall", "LMS uninstalled")),
+        check(vm, "LMS gone with its image, its data kept", "docker ps --all; docker image ls; "
+              "! docker inspect lms >/dev/null 2>&1 && ! docker image ls | grep lyrionmusicserver && ls /var/lib/lux/lms/config"),
     ]
 
 
-def main():
-    image, firmware, workdir = sys.argv[1:4]
-    disk = f"{workdir}/system-{firmware}.qcow2"
-    zfs_disk = f"{workdir}/zfs-{firmware}.qcow2"
-    subprocess.run(["qemu-img", "create", "-q", "-f", "qcow2", "-F", "raw", "-b", image, disk], check=True)
-    subprocess.run(["qemu-img", "create", "-q", "-f", "qcow2", zfs_disk, "2G"], check=True)
-
-    vm = VM(disk, firmware, workdir, extra_disks=[zfs_disk])
-    vm.start()
-    vm.wait_for_shell(BOOT_TIMEOUT)
-
-    results = [
-        check(vm, "boot completed", "systemctl is-system-running --wait; systemctl --failed --no-legend"),
+def pc(vm):
+    """What the image for PCs alone has: its firmware and boot partition, ZFS, the NVIDIA driver and the kernel for every
+    sound card."""
+    return [
         check(vm, "firmware", "test -d /sys/firmware/efi && echo uefi || echo bios"),
+        check(vm, "boot partition", "findmnt -no TARGET,SOURCE,FSTYPE --mountpoint /boot"),
         check(vm, "kernel command line", "cat /proc/cmdline; uname -r; grep -q preempt=full /proc/cmdline"),
         check(vm, "preemption mode", "cat /sys/kernel/debug/sched/preempt 2>/dev/null || dmesg | grep -i 'dynamic preempt'"),
-        check(vm, "root is a read-only squashfs", "findmnt -no SOURCE,FSTYPE,OPTIONS /; findmnt -no FSTYPE / | grep -qx squashfs && findmnt -no OPTIONS / | grep -q '^ro'"),
-        check(vm, "write to /usr is refused", "touch /usr/lux-test", expect_success=False),
-        check(vm, "storage mounts", "for p in /data /boot /etc /var /tmp /var/lib/docker /var/lib/containerd /var/lib/lux /srv/music; do findmnt -no TARGET,SOURCE,FSTYPE --mountpoint $p || exit 1; done"),
-        check(vm, "users and groups", "id luxplayer; getent group audio render docker"),
         check(vm, "kernel modules in the image", "find /usr/lib/modules/$(uname -r) -name '*.ko*' | wc -l; du -sh /usr/lib/modules/$(uname -r)"),
-        check(vm, "docker run hello-world", "docker run --rm hello-world", timeout=1800),
-        check(vm, "docker storage on the data partition", "docker info --format '{{.DockerRootDir}} {{.Driver}}'; df -h /var/lib/docker | tail -1"),
         check(vm, "zpool create", "zpool create -f -m /run/luxtest luxtest /dev/vdb && zpool status luxtest && zfs create luxtest/music && zfs list"),
         check(vm, "zfs version", "zfs version; modinfo -F version zfs"),
         check(vm, "nvidia modules present", "modinfo -F filename nvidia nvidia-modeset nvidia-drm nvidia-uvm; modinfo -F version nvidia"),
@@ -206,7 +215,6 @@ def main():
         check(vm, "nvidia container toolkit", "nvidia-ctk --version && nvidia-container-cli --version | head -1"),
         check(vm, "nvidia cdi generation without hardware", "nvidia-ctk cdi generate --output=/run/cdi/nvidia.yaml", expect_success=False),
         check(vm, "nvidia vulkan icd", "ls /usr/share/vulkan/icd.d/"),
-        check(vm, "alsa userspace", "aplay --version && aplay -l; ls /usr/share/alsa/ucm2 | head -5"),
         check(vm, "snd-usb-audio module", "modprobe snd-usb-audio && lsmod | grep -E '^snd_usb_audio'"),
         check(vm, "every sound driver with its dependencies",
               "cd /usr/lib/modules/$(uname -r) && modules=$(find kernel/sound kernel/drivers/firewire -name '*.ko*' | "
@@ -215,10 +223,44 @@ def main():
               "echo \"$modules\" | grep -qx -- \"$m\" || { echo \"missing $m\"; exit 1; }; done && "
               "modprobe --show-depends --all $modules >/dev/null && modprobe -a snd-oxygen snd-fireface && lsmod | grep -E '^snd_(oxygen|fireface)'"),
         check(vm, "licenses", "ls /usr/share/doc/linux-firmware/WHENCE /usr/share/doc/linux-firmware/LICENCE.nvidia /usr/share/doc/nvidia-kernel-open-dkms/copyright /usr/share/doc/zfs-dkms/copyright /usr/share/doc/nvidia-driver-cuda/copyright /usr/share/doc/firmware-nvidia-gsp/copyright"),
+    ]
+
+
+def main():
+    image, firmware, workdir = sys.argv[1:4]
+    disk = f"{workdir}/system-{firmware}.qcow2"
+    if firmware == "rpi":
+        card = f"{workdir}/card.raw"
+        with lzma.open(image) as source, open(card, "wb") as target:
+            shutil.copyfileobj(source, target)
+        subprocess.run(["qemu-img", "create", "-q", "-f", "qcow2", "-F", "raw", "-b", card, disk, "16G"], check=True)
+        vm = VM(disk, firmware, workdir, boot=rpi_boot(card, workdir))
+    else:
+        zfs_disk = f"{workdir}/zfs-{firmware}.qcow2"
+        subprocess.run(["qemu-img", "create", "-q", "-f", "qcow2", "-F", "raw", "-b", image, disk], check=True)
+        subprocess.run(["qemu-img", "create", "-q", "-f", "qcow2", zfs_disk, "2G"], check=True)
+        vm = VM(disk, firmware, workdir, extra_disks=[zfs_disk])
+    vm.start()
+    vm.wait_for_shell(BOOT_TIMEOUT)
+
+    results = [
+        check(vm, "boot completed", "systemctl is-system-running --wait; systemctl --failed --no-legend"),
+        check(vm, "root is a read-only squashfs", "findmnt -no SOURCE,FSTYPE,OPTIONS /; findmnt -no FSTYPE / | grep -qx squashfs && findmnt -no OPTIONS / | grep -q '^ro'"),
+        check(vm, "write to /usr is refused", "touch /usr/lux-test", expect_success=False),
+        check(vm, "storage mounts", "for p in /data /etc /var /tmp /var/lib/docker /var/lib/containerd /var/lib/lux /srv/music; do findmnt -no TARGET,SOURCE,FSTYPE --mountpoint $p || exit 1; done"),
+        check(vm, "users and groups", "id luxplayer; getent group audio render docker"),
+        check(vm, "docker run hello-world", "docker run --rm hello-world", timeout=1800),
+        check(vm, "docker storage on the data partition", "docker info --format '{{.DockerRootDir}} {{.Driver}}'; df -h /var/lib/docker | tail -1"),
+        check(vm, "alsa userspace", "aplay --version && aplay -l; ls /usr/share/alsa/ucm2 | head -5"),
         check(vm, "write transient and persistent files",
               "echo transient > /var/tmp/lux-transient && echo transient > /tmp/lux-transient && "
               "echo persistent > /var/lib/lux/lux-persistent && sync"),
     ]
+    if firmware == "rpi":
+        results.append(check(vm, "data partition grown to the end of the card",
+                             "lsblk --bytes -o NAME,START,SIZE,MOUNTPOINTS /dev/vda; test $(df --output=size -BG /data | tail -1 | tr -dc 0-9) -ge 12"))
+    else:
+        results += pc(vm)
 
     results += appliance(vm, workdir, firmware)
 
@@ -228,9 +270,10 @@ def main():
     results += [
         check(vm, "transient files are gone after reboot", "test ! -e /var/tmp/lux-transient && test ! -e /tmp/lux-transient"),
         check(vm, "persistent file survives reboot", "cat /var/lib/lux/lux-persistent"),
-        check(vm, "zfs pool imported at boot", "zpool status -x luxtest && findmnt /run/luxtest/music"),
         check(vm, "docker image survives reboot", "docker image ls hello-world --format '{{.Repository}}' | grep -qx hello-world"),
     ]
+    if firmware != "rpi":
+        results.append(check(vm, "zfs pool imported at boot", "zpool status -x luxtest && findmnt /run/luxtest/music"))
 
     vm.stop()
     print(f"{sum(results)}/{len(results)} checks passed")
