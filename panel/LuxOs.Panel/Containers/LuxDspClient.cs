@@ -164,18 +164,6 @@ public sealed class LuxDspClient
 
         /// <inheritdoc />
         public void Dispose() => this.Http.Dispose();
-
-        /// <summary>
-        /// Fails with the HTTP status, which the pages show
-        /// </summary>
-        /// <param name="response">The answer</param>
-        /// <param name="cancellationToken">Unused: the error body is not read</param>
-        /// <returns>A task that completes when the status is a success</returns>
-        protected override Task EnsureSuccessAsync(HttpResponseMessage response, CancellationToken cancellationToken)
-        {
-            response.EnsureSuccessStatusCode();
-            return Task.CompletedTask;
-        }
     }
 
     #endregion
