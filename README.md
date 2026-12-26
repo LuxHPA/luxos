@@ -33,7 +33,6 @@ To download, install and use Lux OS, see the [user guide](https://luxhpa.github.
   slot, and the data partition, which grows to the end of the card at the first start.
 - An update starts the other slot once, with the `tryboot` of the firmware. When its checks pass, `autoboot.txt` names it
   as the slot to start; with any other restart the firmware goes back to the confirmed one.
-- Admin and LuxPlayer run as systemd services, next to Docker.
 - `network.txt`, made from `network.txt.example` on the same partition, sets the network. The system reads it at every
   start and applies it when it changed.
 - The sound card chosen in Admin is kept in `config.txt`, and the updates carry it over.

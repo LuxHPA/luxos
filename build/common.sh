@@ -4,6 +4,7 @@
 
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 cache=/cache${LUXOS_CACHE:+/$LUXOS_CACHE}
+panel_repository=ghcr.io/luxhpa/luxos-panel
 container=(docker run --rm --privileged -v "$repo:/src:ro" -v luxos-build-cache:/cache)
 
 # Stops when a version is not N.N.N.
@@ -53,25 +54,54 @@ build_stage() {
     cp /keys/ca.cert.pem "$STAGE/usr/lib/lux/rauc/ca.cert.pem"'
 }
 
+# Builds the image of the panel from this repository and the library repositories luxdesign and luxapi, cloned next to
+# it, and names it $panel_repository:<version>. The platforms are the ones of docker build, as linux/amd64,linux/arm64.
+# build_panel <version> <platforms> [docker build argument...]
+build_panel() (
+  version=$1
+  platforms=$2
+  shift 2
+  context=$(mktemp -d)
+  trap 'rm -rf "$context"' EXIT
+  mkdir "$context/luxos"
+  for source in "$repo/panel" "$repo/installer" "$repo/../luxapi" "$repo/../luxdesign"; do
+    target=$context/$(basename "$source")
+    [[ $source == "$repo/../"* ]] || target=$context/luxos/$(basename "$source")
+    rsync -a --exclude bin --exclude obj --exclude .git --exclude .dev --exclude .DS_Store "$source/" "$target/"
+  done
+  docker build --platform "$platforms" --build-arg VERSION="$version" -f "$context/luxos/panel/Dockerfile" \
+    -t "$panel_repository:$version" "$@" "$context"
+)
+
+# Builds the image of the panel for one architecture and puts it in a tree that goes into a slot, as the archive that
+# the first boot loads into Docker, with its name.
+# panel_archive <version> <architecture, amd64 or arm64> <root folder>
+panel_archive() {
+  local image=$panel_repository:$1 folder=$3/usr/lib/lux/panel
+  build_panel "$1" "linux/$2"
+  mkdir -p "$folder"
+  docker save --output "$folder/luxos-panel.tar" "$image"
+  echo "$image" >"$folder/image"
+}
+
 # Publishes a .NET program of this repository, self-contained, with the licenses of the .NET runtime inside it, of the
-# Geist fonts and of the Lucide icons. The library repositories luxdesign and luxapi are cloned next to this one.
-# publish <project> <runtime> <root folder> <folder of the program in it> <package name of the licenses> [dotnet argument...]
+# Geist fonts and of the Lucide icons. The library repository luxdesign is cloned next to this one.
+# publish <project> <runtime> <root folder> <folder of the program in it> <package name of the licenses>
 publish() {
   local project=$1 runtime=$2 root=$3 folder=$4 name=$5
-  shift 5
   mkdir -p "$root"
   docker run --rm -v "$repo:/src/luxos:ro" -v "$(cd "$repo/../luxdesign" && pwd -P):/src/luxdesign:ro" \
-    -v "$(cd "$repo/../luxapi" && pwd -P):/src/luxapi:ro" -v "$root:/out" -v luxos-install-nuget:/root/.nuget \
+    -v "$root:/out" -v luxos-install-nuget:/root/.nuget \
     -e PROJECT="$project" -e RUNTIME="$runtime" -e FOLDER="$folder" -e NAME="$name" mcr.microsoft.com/dotnet/sdk:10.0 bash -c '
     set -euo pipefail
     mkdir /build
-    tar -C /src --exclude=bin --exclude=obj --exclude=.git -cf - luxos/installer luxos/panel luxapi luxdesign | tar -C /build -xf -
+    tar -C /src --exclude=bin --exclude=obj --exclude=.git -cf - luxos/installer luxdesign | tar -C /build -xf -
     dotnet publish "/build/luxos/$PROJECT" -c Release -r "$RUNTIME" --self-contained -p:DebugType=embedded \
-      -o "/out/$FOLDER" -v quiet "$@"
+      -o "/out/$FOLDER" -v quiet
     licenses=/out/usr/share/doc/$NAME/licenses
     mkdir -p "$licenses/dotnet" "$licenses/geist" "$licenses/lucide"
     cp /build/luxdesign/LuxHPA.Design/Fonts/OFL.txt "$licenses/geist/"
     cp /build/luxdesign/LuxHPA.Design/Icons/lucide/LICENSE "$licenses/lucide/"
     cp /usr/share/dotnet/LICENSE.txt /usr/share/dotnet/ThirdPartyNotices.txt "$licenses/dotnet/"
-    chmod -R u=rwX,go=rX /out' bash "$@"
+    chmod -R u=rwX,go=rX /out'
 }

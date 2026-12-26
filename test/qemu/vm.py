@@ -16,8 +16,8 @@ PROMPT = re.compile(rb"root@[^\r\n]*[#$] $")
 HTTP_PORT = 8080
 
 
-def page_from_lan(text, timeout=120):
-    """The text of the page on port 80 of the machine as a browser on the LAN draws it, once it shows the text or the
+def page_from_lan(text, path="/", timeout=120):
+    """The text of a page on port 80 of the machine as a browser on the LAN draws it, once it shows the text or the
     time is out: the panel and the installer draw their pages in the browser only, after the page loaded."""
     browser = subprocess.Popen(["chromium", "--headless", "--no-sandbox", "--disable-gpu", "--lang=en-US",
                                 "--remote-debugging-port=9222", "about:blank"],
@@ -44,7 +44,7 @@ def page_from_lan(text, timeout=120):
                 if answer.get("id") == number:
                     return answer.get("result", {})
 
-        call("Page.navigate", url=f"http://127.0.0.1:{HTTP_PORT}/")
+        call("Page.navigate", url=f"http://127.0.0.1:{HTTP_PORT}{path}")
         page = ""
         while text not in page and time.monotonic() < deadline:
             time.sleep(1)

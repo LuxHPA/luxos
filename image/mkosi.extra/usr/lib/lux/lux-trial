@@ -5,8 +5,6 @@
 #   lux-trial confirm SLOT   Confirms the booted slot, and records it in known.env, where GRUB looks for a slot to boot
 #                            when grubenv is lost.
 #   lux-trial end SLOT       Ends the trial of a slot.
-#   lux-trial abandon        Leaves the booted slot, before the restart: the panel goes with it, for the next slot to
-#                            start its own.
 set -euo pipefail
 
 grubenv=/boot/grub/grubenv
@@ -33,5 +31,4 @@ confirm)
     grub-editenv "$grubenv" unset "$2_TRIAL"
     ;;
 end) grub-editenv "$grubenv" unset "$2_TRIAL" ;;
-abandon) timeout 60 docker rm --force luxos-panel >/dev/null 2>&1 || true ;;
 esac

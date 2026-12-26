@@ -126,6 +126,9 @@ def main():
     booted(vm, "A", title)
     confirmed(vm, "A", title)
     check(vm, f"{title}: slot B marked bad", "grub-editenv /boot/grub/grubenv list | grep -qx B_OK=0")
+    check(vm, f"{title}: the panel of the unhealthy slot replaced by a new one",
+          "created=$(date -d \"$(docker inspect --format '{{.Created}}' luxos-panel)\" +%s); booted=$(awk '/^btime/ {print $2}' /proc/stat); "
+          "echo \"created $created, booted $booted\"; test $created -ge $booted")
     persistent(vm, title, machine_id)
 
     # An update whose kernel hangs: the watchdog restarts the machine

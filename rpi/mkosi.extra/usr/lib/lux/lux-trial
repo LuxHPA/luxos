@@ -4,7 +4,6 @@
 #   lux-trial list           Prints the slots on trial, one per line.
 #   lux-trial confirm SLOT   Confirms the booted slot.
 #   lux-trial end SLOT       Nothing: marking the slot bad ended its trial.
-#   lux-trial abandon        Nothing: the firmware goes back to the confirmed slot with any restart.
 set -eu
 
 case $1 in

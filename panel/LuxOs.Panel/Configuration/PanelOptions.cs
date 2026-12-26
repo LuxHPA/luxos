@@ -18,7 +18,7 @@ public sealed class PanelOptions
     #region Properties
 
     /// <summary>
-    /// Whether the appliance runs LuxPlayer alone, on a board, with the panel as a part of the system
+    /// Whether the appliance runs LuxPlayer alone, on a board
     /// </summary>
     public bool PlayerOnly { get; set; }
 

@@ -2,7 +2,7 @@
 # Builds the installation stick of Lux OS, a hybrid ISO image that boots with BIOS and UEFI from a USB stick or an
 # optical drive. It carries the system slot of a build-image.sh output, which the stick installs, and its live system,
 # which serves the installation page; its FAT partition LUXOS-NET holds the example of network.txt. The library
-# repositories luxdesign and luxapi are cloned next to this one. $LUXOS_CACHE is explained in common.sh.
+# repository luxdesign is cloned next to this one. $LUXOS_CACHE is explained in common.sh.
 # Usage: build/build-iso.sh <build-image.sh output dir> <iso file> [extra mkosi arguments of the live system...]
 set -euo pipefail
 

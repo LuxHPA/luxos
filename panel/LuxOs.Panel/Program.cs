@@ -7,8 +7,8 @@
 // remote access to LuxDSP and the backups, updates Lux OS from its releases or from a bundle uploaded from a computer,
 // and shows the statistics, the alerts and the SSH access for assistance. With the arguments
 // "replace <container> <image>" it is instead the short-lived container that puts a new version of the panel in place
-// of the running one. On a Raspberry Pi, where the appliance runs LuxPlayer alone, the panel is a program of the system: it
-// has the name, the network, the sound card, LuxPlayer and Lux OS, and nothing of the containers and of the music
+// of the running one. On a Raspberry Pi, where the appliance runs LuxPlayer alone, the panel has the name, the network, the
+// sound card, LuxPlayer and Lux OS, and nothing of the other services and of the music
 
 using LuxOs.Panel;
 using LuxOs.Panel.Components;

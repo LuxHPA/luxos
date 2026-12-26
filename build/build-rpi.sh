@@ -37,7 +37,7 @@ mkdir -p "$work/programs/usr/lib/lux/luxplayer"
   sha256sum -c /archive.sha256
   echo "$VERSION" >version'
 
-publish panel/LuxOs.Panel/LuxOs.Panel.csproj linux-arm64 "$work/programs" usr/lib/lux/panel luxos-panel -p:Version="$version"
+panel_archive "$version" arm64 "$work/programs"
 publish installer/LuxOs.Network.Tool/LuxOs.Network.Tool.csproj linux-arm64 "$work/programs" usr/lib/luxos-network luxos-network
 
 build_stage rpi rpi-

@@ -13,22 +13,10 @@ shift
 
 [[ -z ${LUXOS_VERSION:-} ]] || check_version "$LUXOS_VERSION"
 
-# The image of the panel, built from this repository and the libraries next to it, goes into the slot as an archive
-# that the first boot loads into Docker
 panel_version=${LUXOS_VERSION:-$(sed -n 's|.*<Version>\(.*\)</Version>.*|\1|p' "$repo/panel/Directory.Build.props")}
-panel_image=ghcr.io/luxhpa/luxos-panel:$panel_version
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-mkdir -p "$work/context/luxos" "$work/panel/usr/lib/lux/panel"
-for source in "$repo/panel" "$repo/installer" "$repo/../luxapi" "$repo/../luxdesign"; do
-  target=$work/context/$(basename "$source")
-  [[ $source == "$repo/../"* ]] || target=$work/context/luxos/$(basename "$source")
-  rsync -a --exclude bin --exclude obj --exclude .git --exclude .dev --exclude .DS_Store "$source/" "$target/"
-done
-docker build --platform linux/amd64 --build-arg VERSION="$panel_version" -f "$work/context/luxos/panel/Dockerfile" \
-  -t "$panel_image" "$work/context"
-docker save --output "$work/panel/usr/lib/lux/panel/luxos-panel.tar" "$panel_image"
-echo "$panel_image" >"$work/panel/usr/lib/lux/panel/image"
+panel_archive "$panel_version" amd64 "$work/panel"
 
 prepare_container build initrd
 build_stage image ""

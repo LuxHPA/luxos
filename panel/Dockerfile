@@ -1,6 +1,6 @@
-# The Lux OS panel for linux/amd64, built from this repository and the library repositories cloned next to it. Build
-# from the folder that holds the clones:
-#   docker build --platform linux/amd64 --build-arg VERSION=<version> -f luxos/panel/Dockerfile -t ghcr.io/luxhpa/luxos-panel .
+# The Lux OS panel for linux/amd64 and linux/arm64, built from this repository and the library repositories cloned next
+# to it. Build from the folder that holds the clones:
+#   docker build --platform linux/amd64,linux/arm64 --build-arg VERSION=<version> -f luxos/panel/Dockerfile -t ghcr.io/luxhpa/luxos-panel .
 #
 # The panel drives the host it runs on: the Docker Engine through its socket, systemd, NetworkManager, hostnamed and
 # timedated through the system bus, and the commands of the host (lsblk, zpool, mount, smbpasswd, useradd) through
@@ -17,6 +17,7 @@
 FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 
 ARG VERSION=0.1.0
+ARG TARGETARCH
 
 WORKDIR /src
 COPY luxos/panel luxos/panel
@@ -25,7 +26,12 @@ COPY luxapi luxapi
 COPY luxdesign luxdesign
 
 # The symbols go inside the assemblies, so the stack traces keep their line numbers.
-RUN dotnet publish luxos/panel/LuxOs.Panel/LuxOs.Panel.csproj -c Release -r linux-x64 --self-contained \
+RUN case "$TARGETARCH" in \
+        amd64) rid=linux-x64 ;; \
+        arm64) rid=linux-arm64 ;; \
+        *) echo "unknown architecture: $TARGETARCH" >&2; exit 2 ;; \
+    esac \
+    && dotnet publish luxos/panel/LuxOs.Panel/LuxOs.Panel.csproj -c Release -r "$rid" --self-contained \
         -p:Version="$VERSION" -p:DebugType=embedded -o /out
 
 # The licenses of the .NET runtime inside the executable, of the Geist fonts and of the Lucide icons.

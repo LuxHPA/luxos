@@ -86,6 +86,8 @@ def appliance(vm, workdir, firmware):
               "grep -qx '{\"services\":\\[\\]}' /var/lib/lux/console/services.json"),
         check(vm, "panel runs the commands of the host", "docker exec luxos-panel nsenter --target 1 --mount --uts --ipc "
               "--net --pid -- luxos-ssh status | tee /dev/stderr | grep -qx state=disabled"),
+        check(vm, "panel reads the name of the system image", "docker exec luxos-panel sh -c "
+              "'. /proc/1/root/etc/os-release; echo $IMAGE_ID; test \"$IMAGE_ID\" = luxos'"),
     ]
     results.append(outcome("setup wizard in a browser on the LAN", "First setup of Lux OS" in page_from_lan("First setup of Lux OS")))
 
@@ -166,6 +168,9 @@ def after_reboot(vm):
               "! systemctl -q is-active lux-sshd.service && ! iptables -S INPUT | grep -q -- '--dport 22' && "
               "test ! -e /var/lib/lux/ssh/authorized_keys && "
               f"! {SSH} true"),
+        check(vm, "panel with the first setup complete", "echo '{\"setupComplete\":true}' >/var/lib/lux/appliance.json && "
+              "docker restart luxos-panel && until curl -fsS -o /dev/null http://127.0.0.1/; do sleep 5; done", timeout=1200),
+        outcome("services page in a browser on the LAN", "Roon Server" in page_from_lan("Roon Server", "/services")),
     ]
 
 

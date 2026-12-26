@@ -1,6 +1,8 @@
 [Unit]
 Description=Grow the data partition to the end of the card
 RequiresMountsFor=/data
+# The image of the panel needs more room than the partition has on a new card
+Before=lux-panel.service
 
 [Service]
 Type=oneshot

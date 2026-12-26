@@ -17,8 +17,7 @@ public sealed record HostPlatform(string ImageId, Architecture Architecture, boo
     #region Constants
 
     /// <summary>
-    /// The files of the host as its first process sees them, the same from the container of the panel, which shares the
-    /// processes of the host, and from a panel that is a service of the host
+    /// The files of the host as its first process sees them: the container of the panel shares the processes of the host
     /// </summary>
     public const string HostRoot = "/proc/1/root";
 
