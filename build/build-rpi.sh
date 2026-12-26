@@ -1,10 +1,9 @@
 #!/bin/bash
 # Builds Lux OS for the Raspberry Pi in the luxos-build container. The output holds luxos-rpi.img.xz, the image
 # of the card, and the images of its system slot and of its boot partition, luxos-rpi-system.img and luxos-rpi-boot.img,
-# for build-bundle.sh. The system carries Admin, LuxPlayer from its latest public release, or from the one of
-# $LUXPLAYER_VERSION, and the CA certificate that verifies the update bundles, $LUXOS_KEYS/ca.cert.pem (keys/ of the
-# repository by default). The library repositories luxdesign and luxapi are cloned next to this one. $LUXOS_CACHE is
-# explained in common.sh.
+# for build-bundle.sh. The system carries Admin and the CA certificate that verifies the update bundles,
+# $LUXOS_KEYS/ca.cert.pem (keys/ of the repository by default). The library repositories luxdesign and luxapi are cloned
+# next to this one. $LUXOS_CACHE is explained in common.sh.
 # Usage: build/build-rpi.sh <version> <output dir> [extra mkosi arguments of the system...]
 set -euo pipefail
 
@@ -17,25 +16,6 @@ check_version "$version"
 work=$(mktemp -d)
 trap 'rm -rf "${work:?}"' EXIT
 prepare_container rpi rpi-initrd
-
-mkdir -p "$work/programs/usr/lib/lux/luxplayer"
-"${container[@]}" -v "$work/programs/usr/lib/lux/luxplayer:/luxplayer" -e VERSION="${LUXPLAYER_VERSION:-}" \
-  --entrypoint bash luxos-build -c '
-  set -euo pipefail
-  releases=https://github.com/LuxHPA/luxplayer/releases
-  archive=luxplayer-linux-arm64.tar.gz
-  if [[ -z $VERSION ]]; then
-    VERSION=$(basename "$(curl -fsSL -o /dev/null -w "%{url_effective}" "$releases/latest")")
-  fi
-  cd /luxplayer
-  curl -fsSL -o /SHA256SUMS "$releases/download/$VERSION/SHA256SUMS"
-  if ! grep "  $archive\$" /SHA256SUMS >/archive.sha256; then
-    echo "The release $VERSION of LuxPlayer has no $archive" >&2
-    exit 1
-  fi
-  curl -fsSL -O "$releases/download/$VERSION/$archive"
-  sha256sum -c /archive.sha256
-  echo "$VERSION" >version'
 
 panel_archive "$version" arm64 "$work/programs"
 publish installer/LuxOs.Network.Tool/LuxOs.Network.Tool.csproj linux-arm64 "$work/programs" usr/lib/luxos-network luxos-network
@@ -64,7 +44,7 @@ mkosi_build rpi "$cache/rpi" incremental-rpi \
   mkfs.vfat -C -F 32 -n LUXBOOT "$boot" $((128 << 10)) >/dev/null
   mcopy -s -i "$boot" "$SYSTEM"/boot/* ::/
   # A FAT32 file system this small has clusters of one sector
-  mkfs.vfat -C -F 32 -s 1 -n LUXPLAYER firmware.img $((64 << 10)) >/dev/null
+  mkfs.vfat -C -F 32 -s 1 -n LUXOS firmware.img $((64 << 10)) >/dev/null
   truncate -s 0 config.txt
   mcopy -i firmware.img /src/rpi/firmware/autoboot.txt config.txt "$SYSTEM"/boot/{bootcode.bin,start4.elf} \
     /src/installer/network.txt.example ::/

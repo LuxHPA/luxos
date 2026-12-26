@@ -1,3 +1,2 @@
 enable lux-grow-data.service
 enable lux-network-import.service
-enable lux-player-install.service
