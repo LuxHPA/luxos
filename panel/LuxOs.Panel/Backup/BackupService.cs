@@ -1,7 +1,9 @@
+using LuxHPA.Web.Hosting;
 using LuxOs.Panel.Alerts;
 using LuxOs.Panel.Catalog;
 using LuxOs.Panel.Configuration;
 using LuxOs.Panel.Containers;
+using LuxOs.Panel.HostSystem;
 using LuxOs.Panel.Operations;
 using LuxOs.Panel.Player;
 using LuxOs.Panel.Setup;
@@ -59,6 +61,11 @@ public sealed class BackupService : BackgroundService
     private readonly AlertBoard _alerts;
 
     /// <summary>
+    /// The machine of the appliance
+    /// </summary>
+    private readonly HostPlatform _platform;
+
+    /// <summary>
     /// The settings of the panel
     /// </summary>
     private readonly PanelOptions _options;
@@ -101,6 +108,7 @@ public sealed class BackupService : BackgroundService
     /// <param name="units">The service manager of the host</param>
     /// <param name="appliance">The configuration of the appliance</param>
     /// <param name="alerts">The alerts</param>
+    /// <param name="platform">The machine of the appliance</param>
     /// <param name="options">The settings of the panel</param>
     /// <param name="log">The log of the panel</param>
     public BackupService(
@@ -110,6 +118,7 @@ public sealed class BackupService : BackgroundService
         IUnitManager units,
         ApplianceStore appliance,
         AlertBoard alerts,
+        HostPlatform platform,
         IOptions<PanelOptions> options,
         ILogger<BackupService> log)
     {
@@ -119,6 +128,7 @@ public sealed class BackupService : BackgroundService
         this._units = units;
         this._appliance = appliance;
         this._alerts = alerts;
+        this._platform = platform;
         this._options = options.Value;
         this._log = log;
         this._file = Path.Combine(this._options.DataRoot, "panel", "backup.json");
@@ -132,10 +142,16 @@ public sealed class BackupService : BackgroundService
 
     /// <summary>
     /// Takes the settings a restore put in place. A backup is written before its own outcome, so it holds the one of the
-    /// backup before it: the last backup is the one restored
+    /// backup before it: the last backup is the one restored. A machine without ZFS has no archive to back up to, so that
+    /// destination goes, and the schedule and the number kept wait for the next one
     /// </summary>
     /// <param name="made">When the backup restored was made</param>
-    public void Resume(DateTimeOffset made) => this.Save(DataFile.Read(this._file, BackupSettings.Initial) with { LastRun = made, LastError = null });
+    public void Resume(DateTimeOffset made)
+    {
+        BackupSettings restored = DataFile.Read(this._file, BackupSettings.Initial);
+        BackupDestination? destination = restored.Destination is { Kind: BackupDestinationKind.Archive } && !this._platform.Zfs ? null : restored.Destination;
+        this.Save(restored with { Destination = destination, LastRun = made, LastError = null });
+    }
 
     /// <summary>
     /// Changes the settings

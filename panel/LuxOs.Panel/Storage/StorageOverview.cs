@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using LuxHPA.Web.Hosting;
 using LuxOs.Panel.Alerts;
 using LuxOs.Panel.Configuration;
 using LuxOs.Panel.Interface;

@@ -5,16 +5,16 @@ using Microsoft.Extensions.Options;
 namespace LuxOs.Panel.Tests;
 
 /// <summary>
-/// The files of the panel survive a writing cut short, and a damaged one lets the panel start
+/// The alerts of the panel in their file
 /// </summary>
-public sealed class DataFileTests : IDisposable
+public sealed class AlertBoardTests : IDisposable
 {
     #region Fields
 
     /// <summary>
     /// A folder of the test, deleted at its end
     /// </summary>
-    private readonly string _folder = Directory.CreateTempSubdirectory("lux-data-file-").FullName;
+    private readonly string _folder = Directory.CreateTempSubdirectory("lux-alerts-").FullName;
 
     #endregion
 
@@ -32,7 +32,7 @@ public sealed class DataFileTests : IDisposable
     [Theory]
     [InlineData("")]
     [InlineData("[{\"id\":\"")]
-    public async Task AlertsStartWithADamagedFile(string content)
+    public async Task StartsWithADamagedFile(string content)
     {
         string file = Path.Combine(this._folder, "panel", "alerts.json");
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
@@ -45,25 +45,6 @@ public sealed class DataFileTests : IDisposable
 
         Alert alert = Assert.Single(await new AlertBoard([], options).ReadAsync(CancellationToken.None));
         Assert.Equal(AlertCode.BackupFailed, alert.Code);
-    }
-
-    /// <summary>
-    /// A writing that stops halfway leaves the file before it, and a secret file is for its owner only
-    /// </summary>
-    [Fact]
-    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
-    public void WritingReplacesTheWholeFile()
-    {
-        string file = Path.Combine(this._folder, "backup.json");
-        DataFile.Write(file, new[] { "first" }, true);
-        File.WriteAllText(file + ".new", "[\"sec");
-
-        Assert.Equal(["first"], DataFile.Read<string[]>(file, []));
-        DataFile.Write(file, new[] { "second" }, true);
-
-        Assert.Equal(["second"], DataFile.Read<string[]>(file, []));
-        Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(file));
-        Assert.Equal([file], Directory.GetFiles(this._folder));
     }
 
     #endregion

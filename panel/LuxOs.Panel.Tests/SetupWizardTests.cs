@@ -1,3 +1,4 @@
+using LuxHPA.Web.Hosting;
 using LuxOs.Panel.Backup;
 using LuxOs.Panel.Catalog;
 using LuxOs.Panel.Configuration;
@@ -53,16 +54,18 @@ public sealed class SetupWizardTests : IDisposable
     /// <param name="raspberryPi">Whether the machine is a Raspberry Pi</param>
     /// <param name="services">The services chosen</param>
     /// <param name="expected">The steps between the choice of the services and the summary</param>
+    /// <returns>A task that completes with the test</returns>
     [Theory]
     [InlineData(false, new[] { ServiceId.LuxPlayer }, new SetupStep[0])]
     [InlineData(true, new[] { ServiceId.LuxPlayer }, new[] { SetupStep.SoundCard })]
-    [InlineData(true, new[] { ServiceId.LuxDsp }, new[] { SetupStep.Graphics })]
+    [InlineData(true, new[] { ServiceId.LuxDsp }, new SetupStep[0])]
+    [InlineData(false, new[] { ServiceId.LuxDsp }, new[] { SetupStep.Graphics })]
     [InlineData(true, new[] { ServiceId.Lms }, new[] { SetupStep.Music })]
     [InlineData(false, new[] { ServiceId.LuxDsp, ServiceId.LuxPlayer, ServiceId.Roon }, new[] { SetupStep.Music, SetupStep.Graphics })]
-    [InlineData(true, new[] { ServiceId.LuxDsp, ServiceId.LuxPlayer, ServiceId.Lms }, new[] { SetupStep.Music, SetupStep.Graphics, SetupStep.SoundCard })]
-    public void StepsFollowTheServicesAndTheMachine(bool raspberryPi, ServiceId[] services, SetupStep[] expected)
+    [InlineData(true, new[] { ServiceId.LuxDsp, ServiceId.LuxPlayer, ServiceId.Lms }, new[] { SetupStep.Music, SetupStep.SoundCard })]
+    public async Task StepsFollowTheServicesAndTheMachine(bool raspberryPi, ServiceId[] services, SetupStep[] expected)
     {
-        SetupWizard wizard = this.Wizard(raspberryPi);
+        SetupWizard wizard = await this.WizardAsync(raspberryPi);
 
         wizard.Answers.Services.UnionWith(services);
 
@@ -76,7 +79,7 @@ public sealed class SetupWizardTests : IDisposable
     [Fact]
     public async Task ChangedCardRestartsLast()
     {
-        SetupWizard wizard = this.Wizard(true);
+        SetupWizard wizard = await this.WizardAsync(true);
         SoundCards cards = this._host!.Services.GetRequiredService<SoundCards>();
         SoundCardState state = await cards.ReadAsync(CancellationToken.None);
         this.InstallPlayer("data");
@@ -99,7 +102,7 @@ public sealed class SetupWizardTests : IDisposable
     [Fact]
     public async Task SameOutputDoesNotRestart()
     {
-        SetupWizard wizard = this.Wizard(true);
+        SetupWizard wizard = await this.WizardAsync(true);
         this.InstallPlayer("data");
         wizard.Answers.Services.Add(ServiceId.LuxPlayer);
         wizard.Answers.SoundCardAtStart = SoundChoice.None;
@@ -117,7 +120,7 @@ public sealed class SetupWizardTests : IDisposable
     [Fact]
     public async Task CardWithoutLuxPlayerIsLeftOut()
     {
-        SetupWizard wizard = this.Wizard(true);
+        SetupWizard wizard = await this.WizardAsync(true);
         wizard.Answers.SoundCardAtStart = SoundChoice.None;
         wizard.Answers.SoundCard = SoundChoice.Hdmi;
 
@@ -127,14 +130,15 @@ public sealed class SetupWizardTests : IDisposable
     }
 
     /// <summary>
-    /// A PC restored on a Raspberry Pi leaves Roon Server and the graphics card behind, puts its share back in place,
-    /// installs LuxPlayer again and asks for the sound card
+    /// A PC restored on a Raspberry Pi leaves Roon Server, the graphics card and the archive of the backups behind, puts its
+    /// share back in place, installs LuxPlayer again and asks for the sound card
     /// </summary>
     /// <returns>A task that completes with the test</returns>
     [Fact]
     public async Task PcRestoresOnARaspberryPi()
     {
         MusicLocation share = new MusicLocation(MusicLocationKind.Share, "nas:/music", "/srv/music/nas", null, ShareProtocol.Nfs, "nas", "/music");
+        BackupSettings backups = new BackupSettings(new BackupDestination(BackupDestinationKind.Archive, ArchiveName: "vault"), new BackupSchedule(BackupFrequency.Daily, DayOfWeek.Monday, 5), 9, null, null);
         SetupWizard wizard = await this.RestoreAsync(true, ApplianceSettings.Initial with
         {
             SetupComplete = true,
@@ -142,15 +146,17 @@ public sealed class SetupWizardTests : IDisposable
             Services = [ServiceId.LuxDsp, ServiceId.LuxPlayer, ServiceId.Roon],
             Graphics = new GraphicsAssignment("NVIDIA GeForce RTX 3060", "nvidia.com/gpu=0", null, null),
             Music = [new MusicLocation(MusicLocationKind.Archive, "music", "/srv/music/music"), share],
-        });
+        }, backups);
 
         Assert.Equal([ServiceId.LuxDsp, ServiceId.LuxPlayer], wizard.Answers.Services);
-        Assert.Equal([SetupStep.Name, SetupStep.Network, SetupStep.Start, SetupStep.Graphics, SetupStep.SoundCard, SetupStep.Summary], wizard.Steps);
+        Assert.Equal([SetupStep.Name, SetupStep.Network, SetupStep.Start, SetupStep.SoundCard, SetupStep.Summary], wizard.Steps);
+        Assert.Equal([ServiceId.Roon], wizard.Answers.UnavailableServices);
         Assert.Equal([share], wizard.Answers.RestoredMusic);
         Assert.Equal([ServiceId.LuxDsp, ServiceId.LuxPlayer], this.Settings.Services);
         Assert.Null(this.Settings.Graphics);
         Assert.False(this.Settings.SetupComplete);
-        Assert.Null(await this._host!.Services.GetRequiredService<LuxPlayerInstaller>().InstalledVersionAsync(CancellationToken.None));
+        Assert.Equal(backups with { Destination = null, LastRun = wizard.Answers.Restored!.Created }, this._host!.Services.GetRequiredService<BackupService>().Settings);
+        Assert.Null(await this._host.Services.GetRequiredService<LuxPlayerInstaller>().InstalledVersionAsync(CancellationToken.None));
     }
 
     /// <summary>
@@ -167,7 +173,7 @@ public sealed class SetupWizardTests : IDisposable
             Services = [ServiceId.LuxPlayer, ServiceId.Lms],
             Music = [new MusicLocation(MusicLocationKind.SystemFolder, "SystemFolder", "/srv/music/system-disk")],
             SoundCard = "HiFiBerry Digi2 Pro",
-        });
+        }, BackupSettings.Initial);
 
         Assert.Equal([ServiceId.LuxPlayer, ServiceId.Lms], wizard.Answers.Services);
         Assert.Equal([SetupStep.Name, SetupStep.Network, SetupStep.Start, SetupStep.Summary], wizard.Steps);
@@ -179,11 +185,11 @@ public sealed class SetupWizardTests : IDisposable
     #region Private methods
 
     /// <summary>
-    /// The setup of a sample machine
+    /// The setup of a sample machine, with its graphics cards known as when its page is open
     /// </summary>
     /// <param name="raspberryPi">Whether the machine is a Raspberry Pi</param>
     /// <returns>The setup</returns>
-    private SetupWizard Wizard(bool raspberryPi)
+    private async Task<SetupWizard> WizardAsync(bool raspberryPi)
     {
         HostApplicationBuilder builder = Host.CreateApplicationBuilder();
         builder.Services.Configure<PanelOptions>(options =>
@@ -195,7 +201,9 @@ public sealed class SetupWizardTests : IDisposable
         PanelServices.Add(builder.Services, true);
         builder.Services.AddSingleton<IUnitManager, UnmanagedUnits>();
         this._host = builder.Build();
-        return this._host.Services.GetRequiredService<SetupWizard>();
+        SetupWizard wizard = this._host.Services.GetRequiredService<SetupWizard>();
+        await wizard.ReadGraphicsAsync();
+        return wizard;
     }
 
     /// <summary>
@@ -214,18 +222,20 @@ public sealed class SetupWizardTests : IDisposable
     /// </summary>
     /// <param name="raspberryPi">Whether the machine is a Raspberry Pi</param>
     /// <param name="settings">The configuration in the backup</param>
+    /// <param name="backupSettings">The settings of the backups in it</param>
     /// <returns>The setup after the restore</returns>
-    private async Task<SetupWizard> RestoreAsync(bool raspberryPi, ApplianceSettings settings)
+    private async Task<SetupWizard> RestoreAsync(bool raspberryPi, ApplianceSettings settings, BackupSettings backupSettings)
     {
         const string source = "source";
         this.InstallPlayer(source);
         DataFile.Write(Path.Combine(this._folder, source, ApplianceStore.FileName), settings);
+        DataFile.Write(Path.Combine(this._folder, source, "panel", "backup.json"), backupSettings);
         BackupManifest manifest = new BackupManifest(settings.HostName!, ServiceBoard.PanelVersion, new DateTimeOffset(2026, 12, 20, 3, 0, 0, TimeSpan.Zero));
         string backups = Directory.CreateDirectory(Path.Combine(this._folder, "backups")).FullName;
         await using (FileStream output = File.Create(Path.Combine(backups, BackupFile.NameFor(manifest.HostName, manifest.Created))))
             await BackupArchive.WriteAsync(output, manifest, Path.Combine(this._folder, source), CancellationToken.None);
 
-        SetupWizard wizard = this.Wizard(raspberryPi);
+        SetupWizard wizard = await this.WizardAsync(raspberryPi);
         while (wizard.Step != SetupStep.Start)
             wizard.Next();
         BackupDestination destination = new BackupDestination(BackupDestinationKind.Usb, VolumeUuid: "6A3B-1F20");

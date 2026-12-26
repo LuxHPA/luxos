@@ -109,6 +109,11 @@ public sealed class SetupWizard
     private readonly SystemUpdate _system;
 
     /// <summary>
+    /// The graphics cards of the host, or <see langword="null"/> until they are read
+    /// </summary>
+    private IReadOnlyList<GraphicsCard>? _cards;
+
+    /// <summary>
     /// The tasks done before the user went back from a failed task, by key and subject: a new plan does not run them again
     /// </summary>
     private HashSet<(string Key, string? Subject)> _done = [];
@@ -237,7 +242,7 @@ public sealed class SetupWizard
     }
 
     /// <summary>
-    /// Restores a backup and takes its configuration as the answers: its services in the catalog of this host, and the
+    /// Restores a backup and takes its configuration as the answers: its services this host can run, and the
     /// sources of music this host has, a missing one asking a media server for the music again; the graphics card and the
     /// sound card are detected again and the network stays as it is
     /// </summary>
@@ -260,7 +265,9 @@ public sealed class SetupWizard
         this.Answers.Restored = manifest;
         this.Answers.RestoredMusic = found;
         this.Answers.Services.Clear();
-        this.Answers.Services.UnionWith((restored.Services ?? []).Intersect(this._catalog.Entries.Select(entry => entry.Id)));
+        this.Answers.Services.UnionWith(restored.Services ?? []);
+        this.Answers.Services.IntersectWith(this._catalog.Entries.Select(entry => entry.Id));
+        this.Answers.UnavailableServices = (restored.Services ?? []).Except(this.Answers.Services).ToList();
         this.Answers.MusicMissing = this.Answers.MediaServer is not null && (found.Count == 0 || found.Count < restored.Music!.Count);
         if (restored.HostName is string hostName)
             this.Answers.HostName = hostName;
@@ -269,15 +276,24 @@ public sealed class SetupWizard
     }
 
     /// <summary>
-    /// Gives LuxDSP a graphics card, or none, installing LuxDSP or creating its container again, and reads what its
-    /// Vulkan check found
+    /// Reads the graphics cards of the host, once: they decide whether the setup asks for the one of LuxDSP
     /// </summary>
-    /// <param name="card">The card, or <see langword="null"/> for the processor</param>
-    /// <param name="cards">All the cards of the host</param>
-    /// <returns>The outcome of the check</returns>
-    public async Task<VulkanReport> CheckGraphicsAsync(GraphicsCard? card, IReadOnlyList<GraphicsCard> cards)
+    /// <returns>A task that completes when the cards are known</returns>
+    public async Task ReadGraphicsAsync()
     {
-        await this.AssignGraphicsAsync(card, cards);
+        this._cards ??= await this._graphics.CardsAsync(CancellationToken.None);
+        this.Notify();
+    }
+
+    /// <summary>
+    /// Gives LuxDSP the graphics card chosen, or none, installing LuxDSP or creating its container again, and reads what
+    /// its Vulkan check found
+    /// </summary>
+    /// <returns>A task that completes when the outcome is among the answers</returns>
+    public async Task CheckGraphicsAsync()
+    {
+        string? slot = this.Answers.GraphicsSlot;
+        await this.AssignGraphicsAsync(slot);
         await this._board.RefreshAsync(CancellationToken.None);
         if (this._board[ServiceId.LuxDsp].Installed)
             await this._operations.ReconfigureAsync(ServiceId.LuxDsp);
@@ -285,9 +301,8 @@ public sealed class SetupWizard
             await this._operations.InstallAsync(ServiceId.LuxDsp, false);
 
         VulkanReport report = await this._luxDsp.VulkanAsync(CancellationToken.None);
-        this.Answers.GraphicsCheck = (card?.Slot, report);
+        this.Answers.GraphicsCheck = (slot, report);
         this.Notify();
-        return report;
     }
 
     #endregion
@@ -317,8 +332,7 @@ public sealed class SetupWizard
         {
             tasks.Add(new SetupTask("graphics", null, async () =>
             {
-                IReadOnlyList<GraphicsCard> cards = await this._graphics.CardsAsync(CancellationToken.None);
-                await this.AssignGraphicsAsync(cards.FirstOrDefault(card => card.Slot == answers.GraphicsSlot), cards);
+                await this.AssignGraphicsAsync(answers.GraphicsSlot);
                 await this._board.RefreshAsync(CancellationToken.None);
                 if (this._board[ServiceId.LuxDsp].Installed && answers.GraphicsCheck?.Slot != answers.GraphicsSlot)
                     await this._operations.ReconfigureAsync(ServiceId.LuxDsp);
@@ -383,14 +397,14 @@ public sealed class SetupWizard
     /// <summary>
     /// Gives LuxDSP a graphics card, or none, in the configuration of the appliance
     /// </summary>
-    /// <param name="card">The card, or <see langword="null"/> for the processor</param>
-    /// <param name="cards">All the cards of the host</param>
+    /// <param name="slot">The PCI address of the card, or <see langword="null"/> for the processor</param>
     /// <returns>A task that completes when the configuration is written</returns>
-    private async Task AssignGraphicsAsync(GraphicsCard? card, IReadOnlyList<GraphicsCard> cards)
+    private async Task AssignGraphicsAsync(string? slot)
     {
+        GraphicsCard? card = this.GraphicsCards.FirstOrDefault(card => card.Slot == slot);
         GraphicsAssignment? assignment = card is null
             ? null
-            : GraphicsAssignment.For(card, cards, card.Nvidia ? null : await this._graphics.RenderGroupAsync(card, CancellationToken.None));
+            : GraphicsAssignment.For(card, this.GraphicsCards, card.Nvidia ? null : await this._graphics.RenderGroupAsync(card, CancellationToken.None));
         await this._store.UpdateAsync(settings => settings with { Graphics = assignment });
     }
 
@@ -473,7 +487,7 @@ public sealed class SetupWizard
 
     /// <summary>
     /// The steps the answers lead through, in order: a restored configuration has its services, and asks for the music
-    /// this host lacks and for the cards of this host
+    /// this host lacks and for the cards of this host; the graphics card is asked for where LuxDSP can use one
     /// </summary>
     public List<SetupStep> Steps =>
     [
@@ -482,10 +496,15 @@ public sealed class SetupWizard
         SetupStep.Start,
         .. this.Answers.Restored is null ? [SetupStep.Services] : Array.Empty<SetupStep>(),
         .. (this.Answers.Restored is null ? this.Answers.MediaServer is not null : this.Answers.MusicMissing) ? [SetupStep.Music] : Array.Empty<SetupStep>(),
-        .. this.Answers.Services.Contains(ServiceId.LuxDsp) ? [SetupStep.Graphics] : Array.Empty<SetupStep>(),
+        .. this.Answers.Services.Contains(ServiceId.LuxDsp) && this.GraphicsCards.Any(card => card.Supported) ? [SetupStep.Graphics] : Array.Empty<SetupStep>(),
         .. this.Answers.Services.Contains(ServiceId.LuxPlayer) && this._platform.BoardSoundCard ? [SetupStep.SoundCard] : Array.Empty<SetupStep>(),
         SetupStep.Summary,
     ];
+
+    /// <summary>
+    /// The graphics cards of the host, none before they are read
+    /// </summary>
+    public IReadOnlyList<GraphicsCard> GraphicsCards => this._cards ?? [];
 
     /// <summary>
     /// The step shown

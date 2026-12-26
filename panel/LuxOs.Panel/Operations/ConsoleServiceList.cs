@@ -1,4 +1,5 @@
 using System.Text.Json;
+using LuxHPA.Web.Hosting;
 using LuxOs.Panel.Catalog;
 using LuxOs.Panel.Configuration;
 using Microsoft.Extensions.Options;

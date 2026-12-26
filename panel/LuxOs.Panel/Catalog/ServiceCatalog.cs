@@ -7,8 +7,8 @@ using Microsoft.Extensions.Options;
 namespace LuxOs.Panel.Catalog;
 
 /// <summary>
-/// The fixed catalog of the services of the appliance and its rules, with Roon Server on x64 only, for which Roon Labs
-/// publishes its image
+/// The fixed catalog of the services and its rules, with the services this appliance can run: Roon Server on x64 only, for
+/// which Roon Labs publishes its image
 /// </summary>
 public sealed class ServiceCatalog
 {
@@ -18,6 +18,15 @@ public sealed class ServiceCatalog
     /// The services in the order the pages show them
     /// </summary>
     private static readonly ServiceId[] s_shown = [ServiceId.Panel, ServiceId.LuxDsp, ServiceId.LuxPlayer, ServiceId.Lms, ServiceId.Roon, ServiceId.Caddy];
+
+    #endregion
+
+    #region Fields
+
+    /// <summary>
+    /// The services of every appliance: a restored configuration and its alerts also name one this appliance cannot run
+    /// </summary>
+    private readonly IReadOnlyList<CatalogEntry> _all;
 
     #endregion
 
@@ -32,17 +41,16 @@ public sealed class ServiceCatalog
     public ServiceCatalog(IOptions<PanelOptions> options, ApplianceStore appliance, HostPlatform platform)
     {
         PanelOptions settings = options.Value;
-        this.Entries =
+        this._all =
         [
             new CatalogEntry(ServiceId.LuxDsp, "LuxDSP", true, false, 8790, UpdatePolicy.Lux, new LuxDspBlueprint(settings, appliance)),
             new CatalogEntry(ServiceId.LuxPlayer, "LuxPlayer", true, false, null, UpdatePolicy.Lux, null),
             new CatalogEntry(ServiceId.Lms, "LMS", true, true, 9000, UpdatePolicy.Image, new LmsBlueprint(settings)),
-            .. platform.Architecture == Architecture.X64
-                ? [new CatalogEntry(ServiceId.Roon, "Roon Server", true, true, null, UpdatePolicy.Image, new RoonBlueprint(settings))]
-                : Array.Empty<CatalogEntry>(),
+            new CatalogEntry(ServiceId.Roon, "Roon Server", true, true, null, UpdatePolicy.Image, new RoonBlueprint(settings)),
             new CatalogEntry(ServiceId.Caddy, "Webserver", false, false, null, UpdatePolicy.Image, new CaddyBlueprint(settings)),
             new CatalogEntry(ServiceId.Panel, "Admin", false, false, null, UpdatePolicy.Image, null),
         ];
+        this.Entries = this._all.Where(entry => entry.Id != ServiceId.Roon || platform.Architecture == Architecture.X64).ToList();
     }
 
     #endregion
@@ -50,11 +58,11 @@ public sealed class ServiceCatalog
     #region Public methods
 
     /// <summary>
-    /// A service of the catalog
+    /// A service, whether or not this appliance can run it
     /// </summary>
     /// <param name="id">The service</param>
     /// <returns>Its entry</returns>
-    public CatalogEntry this[ServiceId id] => this.Entries.Single(entry => entry.Id == id);
+    public CatalogEntry this[ServiceId id] => this._all.Single(entry => entry.Id == id);
 
     /// <summary>
     /// The installed service that stops another from being installed: the other media server
@@ -75,7 +83,7 @@ public sealed class ServiceCatalog
     #region Properties
 
     /// <summary>
-    /// The services, in the order the panel shows them
+    /// The services this appliance can run, in the order they are installed
     /// </summary>
     public IReadOnlyList<CatalogEntry> Entries { get; }
 

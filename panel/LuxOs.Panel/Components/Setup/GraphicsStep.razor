@@ -1,7 +1,6 @@
 @using LuxHPA.Api
 @using LuxOs.Panel.Graphics
 @implements IDisposable
-@inject IGraphicsCards Graphics
 
 @*
     The graphics card of LuxDSP: the cards of the appliance by name, the discrete one chosen first, or the processor; the
@@ -9,67 +8,48 @@
 *@
 <div class="card-header">
     <h2 data-marquee><span class="marquee-text">@L["setup.steps.graphics"]</span></h2>
-    @if (_cards is { Count: > 0 })
-    {
-        <IconButton Icon="LuxIcons.Retry" Label="@L["setup.graphics.check"]" Loading="_checking" LoadingLabel="@L["setup.graphics.checking"]" OnClick="CheckAsync" />
-    }
+    <IconButton Icon="LuxIcons.Retry" Label="@L["setup.graphics.check"]" Loading="_checking" LoadingLabel="@L["setup.graphics.checking"]" OnClick="CheckAsync" />
 </div>
-@if (_cards is null)
+<Yard TOption="string"
+      TValue="string"
+      AriaLabel="@L["setup.steps.graphics"]"
+      Items="Choices"
+      OptionText="@(slot => Wizard.GraphicsCards.FirstOrDefault(card => card.Slot == slot)?.Name ?? L["setup.graphics.processor"])"
+      Value="@(Wizard.Answers.GraphicsSlot ?? string.Empty)"
+      ValueChanged="@(slot => Wizard.Answers.GraphicsSlot = string.IsNullOrEmpty(slot) ? null : slot)"
+      Disabled="_checking" />
+@foreach (GraphicsCard card in Wizard.GraphicsCards.Where(card => !card.Supported))
 {
-    <LoadingThread />
+    <div class="card-header" @key="card.Slot">
+        <span data-marquee><span class="marquee-text">@card.Name</span></span>
+        <Tag>@L["setup.graphics.unsupported"]</Tag>
+    </div>
 }
-else if (_cards.Count == 0)
+@if (Wizard.Answers.GraphicsCheck is var (slot, report) && slot == Wizard.Answers.GraphicsSlot)
 {
-    <EmptyState Title="@L["setup.graphics.none"]" />
-}
-else
-{
-    <Yard TOption="string"
-          TValue="string"
-          AriaLabel="@L["setup.steps.graphics"]"
-          Items="Choices"
-          OptionText="@(slot => _cards.FirstOrDefault(card => card.Slot == slot)?.Name ?? L["setup.graphics.processor"])"
-          Value="@(Wizard.Answers.GraphicsSlot ?? string.Empty)"
-          ValueChanged="@(slot => Wizard.Answers.GraphicsSlot = string.IsNullOrEmpty(slot) ? null : slot)"
-          Disabled="_checking" />
-    @foreach (GraphicsCard card in _cards.Where(card => !card.Supported))
-    {
-        <div class="card-header" @key="card.Slot">
-            <span data-marquee><span class="marquee-text">@card.Name</span></span>
-            <Tag>@L["setup.graphics.unsupported"]</Tag>
-        </div>
-    }
-    @if (Wizard.Answers.GraphicsCheck is var (slot, report) && slot == Wizard.Answers.GraphicsSlot)
-    {
-        <h3 class="data-rows-title">@L["setup.graphics.vulkan"]</h3>
-        <dl class="data-rows">
-            <KeyValue Key="@L["setup.graphics.state"]">
-                <span class="data-state">
-                    <span><Node Tone="@(report.Device is not null ? LuxTone.Good : LuxTone.Neutral)" Filled="@(report.Device is not null)" />@L[report.Device is not null ? "setup.graphics.ready" : "setup.graphics.unavailable"]</span>
-                    @if (report.Problem is EngineProblem problem)
-                    {
-                        <span class="data-reason">@problem.Code</span>
-                    }
-                </span>
-            </KeyValue>
-            @if (report.Device is VulkanDevice device)
-            {
-                <KeyValue Key="@L["setup.graphics.device"]">@device.Name</KeyValue>
-                <KeyValue Key="@L["setup.graphics.api"]" Mono>@device.ApiVersion</KeyValue>
-                <KeyValue Key="FP64">@L[device.ShaderFloat64 ? "setup.graphics.yes" : "setup.graphics.no"]</KeyValue>
-            }
-        </dl>
-    }
+    <h3 class="data-rows-title">@L["setup.graphics.vulkan"]</h3>
+    <dl class="data-rows">
+        <KeyValue Key="@L["setup.graphics.state"]">
+            <span class="data-state">
+                <span><Node Tone="@(report.Device is not null ? LuxTone.Good : LuxTone.Neutral)" Filled="@(report.Device is not null)" />@L[report.Device is not null ? "setup.graphics.ready" : "setup.graphics.unavailable"]</span>
+                @if (report.Problem is EngineProblem problem)
+                {
+                    <span class="data-reason">@problem.Code</span>
+                }
+            </span>
+        </KeyValue>
+        @if (report.Device is VulkanDevice device)
+        {
+            <KeyValue Key="@L["setup.graphics.device"]">@device.Name</KeyValue>
+            <KeyValue Key="@L["setup.graphics.api"]" Mono>@device.ApiVersion</KeyValue>
+            <KeyValue Key="FP64">@L[device.ShaderFloat64 ? "setup.graphics.yes" : "setup.graphics.no"]</KeyValue>
+        }
+    </dl>
 }
 <StepActions Busy="_checking" />
 
 @code {
     #region Fields
-
-    /// <summary>
-    /// The cards of the appliance, or <see langword="null"/> while they are read
-    /// </summary>
-    private IReadOnlyList<GraphicsCard>? _cards;
 
     /// <summary>
     /// Whether a check runs
@@ -91,20 +71,11 @@ else
     #region Protected methods
 
     /// <inheritdoc />
-    protected override async Task OnInitializedAsync()
+    protected override void OnInitialized()
     {
         this.Wizard.Changed += this.Refresh;
-        try
-        {
-            this._cards = await this.Graphics.CardsAsync(CancellationToken.None);
-        }
-        catch (Exception error)
-        {
-            this._cards = [];
-            await this.Toasts.ErrorAsync(L["setup.graphics.readFailed"], error.Message);
-        }
         if (this.Wizard.Answers.GraphicsCheck is null && this.Wizard.Answers.GraphicsSlot is null)
-            this.Wizard.Answers.GraphicsSlot = (this._cards.FirstOrDefault(card => card.Supported && card.Discrete) ?? this._cards.FirstOrDefault(card => card.Supported))?.Slot;
+            this.Wizard.Answers.GraphicsSlot = (this.Supported.FirstOrDefault(card => card.Discrete) ?? this.Supported.First()).Slot;
     }
 
     #endregion
@@ -120,7 +91,7 @@ else
         this._checking = true;
         try
         {
-            await this.Wizard.CheckGraphicsAsync(this._cards!.FirstOrDefault(card => card.Slot == this.Wizard.Answers.GraphicsSlot), this._cards!);
+            await this.Wizard.CheckGraphicsAsync();
         }
         catch (Exception error)
         {
@@ -145,9 +116,14 @@ else
     #region Properties
 
     /// <summary>
+    /// The cards LuxDSP can use, at least one where the setup has this step
+    /// </summary>
+    private IEnumerable<GraphicsCard> Supported => this.Wizard.GraphicsCards.Where(card => card.Supported);
+
+    /// <summary>
     /// The choices by PCI address: the supported cards, then the processor by an empty address
     /// </summary>
-    private IReadOnlyList<string> Choices => [.. this._cards!.Where(card => card.Supported).Select(card => card.Slot), string.Empty];
+    private IReadOnlyList<string> Choices => [.. this.Supported.Select(card => card.Slot), string.Empty];
 
     #endregion
 }

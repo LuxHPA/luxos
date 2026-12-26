@@ -579,9 +579,6 @@
   <data name="setup.graphics.readFailed" xml:space="preserve">
     <value>Graphics cards not read</value>
   </data>
-  <data name="setup.graphics.none" xml:space="preserve">
-    <value>No graphics card: LuxDSP runs on the processor</value>
-  </data>
   <data name="setup.graphics.processor" xml:space="preserve">
     <value>Processor</value>
   </data>
@@ -638,6 +635,9 @@
   </data>
   <data name="setup.summary.roonApp" xml:space="preserve">
     <value>From the Roon app</value>
+  </data>
+  <data name="setup.summary.unavailable" xml:space="preserve">
+    <value>Not available on this appliance</value>
   </data>
   <data name="setup.summary.progress" xml:space="preserve">
     <value>Progress</value>

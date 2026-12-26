@@ -88,7 +88,7 @@ public sealed class ServiceCatalogTests
     }
 
     /// <summary>
-    /// A Raspberry Pi has the services of a PC but Roon Server
+    /// A Raspberry Pi has the services of a PC but Roon Server, which a configuration or an alert of a PC still names
     /// </summary>
     [Fact]
     public void RaspberryPiHasNoRoon()
@@ -96,6 +96,7 @@ public sealed class ServiceCatalogTests
         ServiceCatalog raspberryPi = Catalog(new PanelOptions(), Machines.RaspberryPi);
 
         Assert.Equal(this._catalog.Shown.Except([ServiceId.Roon]), raspberryPi.Shown);
+        Assert.Equal("Roon Server", raspberryPi[ServiceId.Roon].Name);
     }
 
     [Fact]

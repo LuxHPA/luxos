@@ -1,3 +1,4 @@
+using LuxHPA.Web.Hosting;
 using LuxOs.Panel.Configuration;
 using LuxOs.Panel.RemoteAccess;
 

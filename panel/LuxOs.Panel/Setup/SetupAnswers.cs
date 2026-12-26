@@ -45,6 +45,11 @@ public sealed class SetupAnswers
     public bool MusicMissing { get; set; }
 
     /// <summary>
+    /// The services of the restored configuration this appliance cannot run
+    /// </summary>
+    public IReadOnlyList<ServiceId> UnavailableServices { get; set; } = [];
+
+    /// <summary>
     /// The services to install, in the order they are installed: LuxDSP first, so that the media server finds it
     /// </summary>
     public SortedSet<ServiceId> Services { get; } = [];

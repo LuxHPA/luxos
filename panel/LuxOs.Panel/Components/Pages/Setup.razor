@@ -3,6 +3,7 @@
 @using LuxOs.Panel.Components.Setup
 @implements IDisposable
 @inject SetupWizard Wizard
+@inject Toasts Toasts
 
 @* The first setup: a card per step, one under the other; the open one shows its answers, a step done shows its good dot *@
 <PageHeader Title="@L["setup.title"]" DocumentTitle="@L["setup.title"]" />
@@ -35,9 +36,17 @@
     #region Protected methods
 
     /// <inheritdoc />
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
         this.Wizard.Changed += this.Refresh;
+        try
+        {
+            await this.Wizard.ReadGraphicsAsync();
+        }
+        catch (Exception error)
+        {
+            await this.Toasts.ErrorAsync(this.L["setup.graphics.readFailed"], error.Message);
+        }
     }
 
     #endregion

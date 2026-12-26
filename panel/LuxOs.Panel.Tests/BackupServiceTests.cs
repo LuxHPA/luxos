@@ -1,3 +1,4 @@
+using LuxHPA.Web.Hosting;
 using LuxOs.Panel.Alerts;
 using LuxOs.Panel.Backup;
 using LuxOs.Panel.Catalog;

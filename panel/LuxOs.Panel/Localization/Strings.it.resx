@@ -579,9 +579,6 @@
   <data name="setup.graphics.readFailed" xml:space="preserve">
     <value>Schede grafiche non lette</value>
   </data>
-  <data name="setup.graphics.none" xml:space="preserve">
-    <value>Nessuna scheda grafica: LuxDSP lavora sul processore</value>
-  </data>
   <data name="setup.graphics.processor" xml:space="preserve">
     <value>Processore</value>
   </data>
@@ -638,6 +635,9 @@
   </data>
   <data name="setup.summary.roonApp" xml:space="preserve">
     <value>Dall'app Roon</value>
+  </data>
+  <data name="setup.summary.unavailable" xml:space="preserve">
+    <value>Non disponibile su questo apparecchio</value>
   </data>
   <data name="setup.summary.progress" xml:space="preserve">
     <value>Avanzamento</value>

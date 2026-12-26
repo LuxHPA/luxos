@@ -9,9 +9,9 @@
 
 @*
     What the setup does, then doing it: the name and the addresses, the time zone of the browser, the music, the
-    sources of a restored configuration first, the sound card and the services with their addresses; the tasks one under
-    the other while they run, the failed one with its reason and the command to go on from it; while the host restarts,
-    its new address
+    sources of a restored configuration first, the sound card, the services with their addresses and those of the
+    restored configuration this appliance cannot run; the tasks one under the other while they run, the failed one with
+    its reason and the command to go on from it; while the host restarts, its new address
 *@
 <div class="card-header"><h2 data-marquee><span class="marquee-text">@L["setup.steps.summary"]</span></h2></div>
 <dl class="data-rows">
@@ -35,6 +35,10 @@
     @foreach (ServiceAddress service in Addresses)
     {
         <KeyValue @key="service.Service" Key="@Catalog[service.Service].Name" Mono="@(service.Address is not null)">@(service.Address ?? (service.Service == ServiceId.Roon ? L["setup.summary.roonApp"] : "—"))</KeyValue>
+    }
+    @foreach (ServiceId service in Answers.UnavailableServices)
+    {
+        <KeyValue @key="service" Key="@Catalog[service].Name">@L["setup.summary.unavailable"]</KeyValue>
     }
 </dl>
 @if (Wizard.Tasks is IReadOnlyList<SetupTask> tasks)
