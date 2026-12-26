@@ -1,3 +1,4 @@
+using LuxHPA.Api.Client;
 using LuxHPA.Web.Hosting;
 using LuxOs.Panel.Configuration;
 using Microsoft.Extensions.Options;
