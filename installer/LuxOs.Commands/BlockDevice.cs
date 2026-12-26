@@ -85,10 +85,10 @@ public sealed record BlockDevice(
     public IEnumerable<BlockDevice> Tree => [this, .. (this.Children ?? []).SelectMany(child => child.Tree)];
 
     /// <summary>
-    /// The maker from the vendor: virtual disks report the PCI id of the vendor, as <c>0x1af4</c>, which names nothing to
-    /// a person
+    /// The maker from the vendor, when it names one: SATA disks report the bus, <c>ATA</c>, which leaves the maker to the
+    /// model, and virtual disks the PCI id of the vendor, as <c>0x1af4</c>
     /// </summary>
-    public string? Maker => Text(this.Vendor) is { } maker && !maker.StartsWith("0x", StringComparison.Ordinal) ? maker : null;
+    public string? Maker => Text(this.Vendor) is { } maker and not "ATA" && !maker.StartsWith("0x", StringComparison.Ordinal) ? maker : null;
 
     #endregion
 

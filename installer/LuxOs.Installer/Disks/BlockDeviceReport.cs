@@ -51,8 +51,7 @@ public sealed class BlockDeviceReport
             .Where(device => device is { Type: "disk", ReadOnly: false, Size: > 0 } && device.Subsystems != "block" && !device.Holds(stickMount))
             .Select(device => new Disk(
                 device.Path,
-                // SATA disks report the bus as their vendor, which leaves the maker to the model
-                device.Maker == "ATA" ? null : device.Maker,
+                device.Maker,
                 BlockDevice.Text(device.Model),
                 BlockDevice.Text(device.Serial),
                 device.Size,

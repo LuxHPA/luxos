@@ -175,7 +175,7 @@ public sealed class SetupLogicTests
         Assert.Equal(["/dev/sda", "/dev/sdb", "/dev/sdc"], disks.Select(disk => disk.Path));
         Disk music = disks[0];
         Assert.Equal("/dev/disk/by-id/ata-WDC_WD20EFRX_WD-1", music.StablePath);
-        Assert.Equal("ATA WDC WD20EFRX", music.Model);
+        Assert.Equal("WDC WD20EFRX", music.Model);
         Assert.Equal("Music", Assert.Single(music.Volumes).Label);
         Disk usb = disks[1];
         Assert.True(usb.Usb);
