@@ -7,17 +7,19 @@ using Microsoft.Extensions.Options;
 namespace LuxOs.Panel.Storage;
 
 /// <summary>
-/// The ZFS archives of the host through the ZFS tools of the host, and the SMART data of its disks through smartctl
+/// The ZFS archives of the host through the ZFS tools of the host, and the SMART data of its disks through smartctl; a host
+/// without ZFS has no archives
 /// </summary>
 /// <param name="shell">The programs of the host</param>
 /// <param name="options">The settings of the panel</param>
-public sealed partial class ZfsArchiveHost(HostShell shell, IOptions<PanelOptions> options) : IArchiveHost, IDiskHealthReader
+/// <param name="platform">The machine of the appliance</param>
+public sealed partial class ZfsArchiveHost(HostShell shell, IOptions<PanelOptions> options, HostPlatform platform) : IArchiveHost, IDiskHealthReader
 {
     #region Public methods
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<Archive>> ArchivesAsync(CancellationToken cancellation) =>
-        ZpoolStatus.Parse(await shell.RunAsync("zpool", ZpoolStatus.Arguments, null, cancellation));
+        platform.Zfs ? ZpoolStatus.Parse(await shell.RunAsync("zpool", ZpoolStatus.Arguments, null, cancellation)) : [];
 
     /// <inheritdoc />
     public async Task<(long Used, long Available)> SpaceAsync(string name, CancellationToken cancellation)
@@ -42,6 +44,9 @@ public sealed partial class ZfsArchiveHost(HostShell shell, IOptions<PanelOption
     /// <inheritdoc />
     public async Task<IReadOnlyList<string>> ImportableAsync(CancellationToken cancellation)
     {
+        if (!platform.Zfs)
+            return [];
+
         try
         {
             return ImportListing(await shell.RunAsync("zpool", ["import", "-d", "/dev/disk/by-id"], null, cancellation));

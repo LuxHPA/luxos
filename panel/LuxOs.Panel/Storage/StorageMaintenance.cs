@@ -6,10 +6,10 @@ using Microsoft.Extensions.Options;
 namespace LuxOs.Panel.Storage;
 
 /// <summary>
-/// The maintenance of the storage as systemd timers of the host: a scrub of every archive on the first of the month, a
-/// short SMART self-test of every disk on Sundays and an extended one on the fifteenth of the month, at night; a timer
-/// missed while the appliance was off runs at the next start. The panel writes the units at its start, replacing what
-/// differs
+/// The maintenance of the storage as systemd timers of the host: a scrub of every archive on the first of the month,
+/// where the host has ZFS, a short SMART self-test of every disk on Sundays and an extended one on the fifteenth of the
+/// month, at night; a timer missed while the appliance was off runs at the next start. The panel writes the units at its
+/// start, replacing what differs
 /// </summary>
 public sealed class StorageMaintenance : IHostedService
 {
@@ -41,6 +41,11 @@ public sealed class StorageMaintenance : IHostedService
     private readonly PanelOptions _options;
 
     /// <summary>
+    /// The machine of the appliance
+    /// </summary>
+    private readonly HostPlatform _platform;
+
+    /// <summary>
     /// The log of the panel
     /// </summary>
     private readonly ILogger<StorageMaintenance> _log;
@@ -55,12 +60,14 @@ public sealed class StorageMaintenance : IHostedService
     /// <param name="shell">The programs of the host</param>
     /// <param name="units">The service manager of the host</param>
     /// <param name="options">The settings of the panel</param>
+    /// <param name="platform">The machine of the appliance</param>
     /// <param name="log">The log of the panel</param>
-    public StorageMaintenance(HostShell shell, IUnitManager units, IOptions<PanelOptions> options, ILogger<StorageMaintenance> log)
+    public StorageMaintenance(HostShell shell, IUnitManager units, IOptions<PanelOptions> options, HostPlatform platform, ILogger<StorageMaintenance> log)
     {
         this._shell = shell;
         this._units = units;
         this._options = options.Value;
+        this._platform = platform;
         this._log = log;
     }
 
@@ -79,10 +86,11 @@ public sealed class StorageMaintenance : IHostedService
         {
             try
             {
-                foreach ((string name, string text) in Units)
+                IReadOnlyList<(string Name, string Text)> units = Units(this._platform.Zfs);
+                foreach ((string name, string text) in units)
                     await this._shell.WriteFileAsync(Path.Combine(this._options.SystemdUnitFolder, name), text, "0644", CancellationToken.None);
                 await this._units.ReloadAsync();
-                foreach (string timer in Units.Select(unit => unit.Name).Where(name => name.EndsWith(".timer", StringComparison.Ordinal)))
+                foreach (string timer in units.Select(unit => unit.Name).Where(name => name.EndsWith(".timer", StringComparison.Ordinal)))
                 {
                     await this._units.EnableAsync(timer);
                     await this._units.RestartAsync(timer);
@@ -98,6 +106,26 @@ public sealed class StorageMaintenance : IHostedService
 
     /// <inheritdoc />
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    /// <summary>
+    /// The units of the maintenance, by file name
+    /// </summary>
+    /// <param name="zfs">Whether the host has ZFS, whose archives take a scrub</param>
+    /// <returns>The name and the text of each unit</returns>
+    internal static IReadOnlyList<(string Name, string Text)> Units(bool zfs) =>
+    [
+        .. zfs
+            ?
+            [
+                ("lux-scrub.service", Service("Lux OS scrub of the archives", "for pool in $$(zpool list -H -o name); do zpool scrub \"$$pool\"; done", null)),
+                ("lux-scrub.timer", Timer("Lux OS monthly scrub of the archives", "*-*-01 03:00")),
+            ]
+            : Array.Empty<(string, string)>(),
+        ("lux-smart-short.service", Service("Lux OS short SMART self-test of the disks", SelfTestScript, "short")),
+        ("lux-smart-short.timer", Timer("Lux OS weekly short SMART self-test of the disks", "Sun *-*-* 04:00")),
+        ("lux-smart-long.service", Service("Lux OS extended SMART self-test of the disks", SelfTestScript, "long")),
+        ("lux-smart-long.timer", Timer("Lux OS monthly extended SMART self-test of the disks", "*-*-15 02:00")),
+    ];
 
     #endregion
 
@@ -139,23 +167,6 @@ public sealed class StorageMaintenance : IHostedService
         WantedBy=timers.target
 
         """;
-
-    #endregion
-
-    #region Properties
-
-    /// <summary>
-    /// The units of the maintenance, by file name
-    /// </summary>
-    public static IReadOnlyList<(string Name, string Text)> Units { get; } =
-    [
-        ("lux-scrub.service", Service("Lux OS scrub of the archives", "for pool in $$(zpool list -H -o name); do zpool scrub \"$$pool\"; done", null)),
-        ("lux-scrub.timer", Timer("Lux OS monthly scrub of the archives", "*-*-01 03:00")),
-        ("lux-smart-short.service", Service("Lux OS short SMART self-test of the disks", SelfTestScript, "short")),
-        ("lux-smart-short.timer", Timer("Lux OS weekly short SMART self-test of the disks", "Sun *-*-* 04:00")),
-        ("lux-smart-long.service", Service("Lux OS extended SMART self-test of the disks", SelfTestScript, "long")),
-        ("lux-smart-long.timer", Timer("Lux OS monthly extended SMART self-test of the disks", "*-*-15 02:00")),
-    ];
 
     #endregion
 }

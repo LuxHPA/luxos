@@ -1,11 +1,14 @@
 @using LuxOs.Panel.Backup
+@using LuxOs.Panel.HostSystem
 @using LuxOs.Panel.Storage
+@inject HostPlatform Platform
 
-@* Where the backups are: a share on the network with its credentials, a USB disk by its volume, or a ZFS archive *@
+@* Where the backups are: a share on the network with its credentials, a USB disk by its volume, or an archive where
+    the host has ZFS *@
 <Yard TOption="BackupDestinationKind"
       TValue="BackupDestinationKind"
       Label="@L["backup.destination"]"
-      Items="s_kinds"
+      Items="Kinds"
       OptionText="@(kind => L["backup.kinds." + kind.ToString().ToLowerInvariant()])"
       Value="Value.Kind"
       ValueChanged="@(kind => ChangeAsync(Value with { Kind = kind }))"
@@ -79,11 +82,6 @@
     #region Static fields
 
     /// <summary>
-    /// The kinds of destination
-    /// </summary>
-    private static readonly BackupDestinationKind[] s_kinds = Enum.GetValues<BackupDestinationKind>();
-
-    /// <summary>
     /// The protocols of a share
     /// </summary>
     private static readonly ShareProtocol[] s_protocols = [ShareProtocol.Smb, ShareProtocol.Nfs];
@@ -132,6 +130,13 @@
     /// </summary>
     [Parameter]
     public bool Disabled { get; set; }
+
+    /// <summary>
+    /// The kinds of destination the host has
+    /// </summary>
+    private BackupDestinationKind[] Kinds => this.Platform.Zfs
+        ? [BackupDestinationKind.Share, BackupDestinationKind.Usb, BackupDestinationKind.Archive]
+        : [BackupDestinationKind.Share, BackupDestinationKind.Usb];
 
     /// <summary>
     /// The volumes of the USB disks

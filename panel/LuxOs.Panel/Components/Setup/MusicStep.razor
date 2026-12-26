@@ -1,14 +1,16 @@
 @using LuxOs.Panel.Backup
+@using LuxOs.Panel.HostSystem
 @using LuxOs.Panel.Storage
 @inject IDiskInventory DiskInventory
 @inject IMusicStorage Storage
 @inject IArchiveHost ArchiveHost
 @inject BackupService Backups
+@inject HostPlatform Platform
 
 @*
-    Where the music comes from: the disks of the appliance, used as they are or formatted into a new archive whose mode
-    the number of disks suggests, then shared on the home network or not; or a share on the network, tested before the
-    setup goes on
+    Where the music comes from: the disks of the appliance, used as they are or, where the host has ZFS, formatted into
+    a new archive whose mode the number of disks suggests, then shared on the home network or not; or a
+    share on the network, tested before the setup goes on
 *@
 <div class="card-header"><h2 data-marquee><span class="marquee-text">@L["setup.steps.music"]</span></h2></div>
 <Yard TOption="MusicSource"
@@ -27,12 +29,15 @@
     }
     else
     {
-        <Yard TOption="bool"
-              TValue="bool"
-              AriaLabel="@L["setup.music.disks"]"
-              Items="s_keepChoices"
-              OptionText="@(keep => L[keep ? "setup.music.keep" : "setup.music.archive"])"
-              @bind-Value="Answers.KeepDisks" />
+        @if (Platform.Zfs)
+        {
+            <Yard TOption="bool"
+                  TValue="bool"
+                  AriaLabel="@L["setup.music.disks"]"
+                  Items="s_keepChoices"
+                  OptionText="@(keep => L[keep ? "setup.music.keep" : "setup.music.archive"])"
+                  @bind-Value="Answers.KeepDisks" />
+        }
         @if (Answers.KeepDisks)
         {
             <div class="choice-list" role="group" aria-label="@L["setup.music.keep"]">

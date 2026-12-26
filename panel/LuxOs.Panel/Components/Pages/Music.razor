@@ -1,11 +1,13 @@
 @page "/music"
 @using LuxOs.Panel.Backup
 @using LuxOs.Panel.Components.Disks
+@using LuxOs.Panel.HostSystem
 @using LuxOs.Panel.Setup
 @using LuxOs.Panel.Storage
 @implements IDisposable
 @inject StorageOverview Overview
 @inject IArchiveHost Archives
+@inject HostPlatform Platform
 @inject MusicLibrary Library
 @inject IMusicStorage MusicStorage
 @inject MusicSpaces Spaces
@@ -16,8 +18,8 @@
 
 @*
     The music: its sources, each managed on the page of an archive or in a dialog with its details and its removal, and
-    a new one added as new storage, attached storage or a network share; then the share of the music on the home network,
-    turned on, managed and turned off
+    a new one added as new storage where the host has ZFS, attached storage or a network share; then the share of the
+    music on the home network, turned on, managed and turned off
 *@
 <PageHeader Title="@L["titles.music"]" DocumentTitle="@L["titles.music"]" />
 
@@ -93,7 +95,7 @@ else
             <Yard TOption="MusicLocationKind"
                   TValue="MusicLocationKind"
                   AriaLabel="@L["storage.addMusic"]"
-                  Items="s_sourceKinds"
+                  Items="SourceKinds"
                   OptionText="@(kind => L["storage.adds." + kind.ToString().ToLowerInvariant()])"
                   @bind-Value="_sourceKind"
                   Disabled="Busy" />
@@ -260,11 +262,6 @@ else
     #region Static fields
 
     /// <summary>
-    /// The kinds of source that can be added: new storage, attached storage, a network share
-    /// </summary>
-    private static readonly MusicLocationKind[] s_sourceKinds = [MusicLocationKind.Archive, MusicLocationKind.Volume, MusicLocationKind.Share];
-
-    /// <summary>
     /// The protocols of a share
     /// </summary>
     private static readonly ShareProtocol[] s_protocols = [ShareProtocol.Smb, ShareProtocol.Nfs];
@@ -301,7 +298,7 @@ else
     /// <summary>
     /// The kind of source to add
     /// </summary>
-    private MusicLocationKind _sourceKind = MusicLocationKind.Archive;
+    private MusicLocationKind _sourceKind;
 
     /// <summary>
     /// The key of the filesystem or of the archive found on the disks to add
@@ -461,6 +458,7 @@ else
     /// <inheritdoc />
     protected override async Task OnInitializedAsync()
     {
+        this._sourceKind = this.SourceKinds[0];
         await this.ReadAsync(false);
     }
 
@@ -849,6 +847,13 @@ else
     #endregion
 
     #region Properties
+
+    /// <summary>
+    /// The kinds of source that can be added: new storage, which takes ZFS, attached storage, a network share
+    /// </summary>
+    private MusicLocationKind[] SourceKinds => this.Platform.Zfs
+        ? [MusicLocationKind.Archive, MusicLocationKind.Volume, MusicLocationKind.Share]
+        : [MusicLocationKind.Volume, MusicLocationKind.Share];
 
     /// <summary>
     /// The archives

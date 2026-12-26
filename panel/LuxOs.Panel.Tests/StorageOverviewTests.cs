@@ -1,5 +1,7 @@
+using System.Runtime.InteropServices;
 using LuxOs.Panel.Alerts;
 using LuxOs.Panel.Configuration;
+using LuxOs.Panel.HostSystem;
 using LuxOs.Panel.Setup;
 using LuxOs.Panel.Storage;
 using Microsoft.Extensions.Options;
@@ -7,10 +9,28 @@ using Microsoft.Extensions.Options;
 namespace LuxOs.Panel.Tests;
 
 /// <summary>
-/// What the overview of the storage keeps of an archive beyond what its pool tells
+/// What the overview of the storage keeps of an archive beyond what its pool tells, and what it reads without archives
 /// </summary>
 public sealed class StorageOverviewTests : IDisposable
 {
+    #region Static fields
+
+    /// <summary>
+    /// An archive on the disk of the host
+    /// </summary>
+    private static readonly Archive s_vault = new Archive(
+        "vault",
+        "9002",
+        Archive.Online,
+        [new ArchiveGroup("ata-a", "disk", Archive.Online, [new ArchiveMember("a", "1", "/dev/disk/by-id/ata-a-part1", Archive.Online, 4, 0, false)])],
+        null,
+        null,
+        0,
+        4,
+        8);
+
+    #endregion
+
     #region Fields
 
     /// <summary>
@@ -56,8 +76,7 @@ public sealed class StorageOverviewTests : IDisposable
     [Fact]
     public async Task AFrozenPageHoldsNoReading()
     {
-        ArchiveMember works = new ArchiveMember("a", "1", "/dev/disk/by-id/ata-a-part1", Archive.Online, 4, 0, false);
-        StorageOverview overview = await this.OverviewAsync(new Archive("vault", "9002", Archive.Online, [new ArchiveGroup("ata-a", "disk", Archive.Online, [works])], null, null, 0, 4, 8));
+        StorageOverview overview = await this.OverviewAsync(s_vault);
 
         FrozenPage.Run(() => _ = overview.ReadAsync(true, CancellationToken.None));
         StorageSnapshot snapshot = await overview.ReadAsync(true, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5));
@@ -71,14 +90,29 @@ public sealed class StorageOverviewTests : IDisposable
     [Fact]
     public async Task UnopenedArchiveIsAnAlert()
     {
-        ArchiveMember works = new ArchiveMember("a", "1", "/dev/disk/by-id/ata-a-part1", Archive.Online, 4, 0, false);
-        StorageOverview overview = await this.OverviewAsync(new Archive("vault", "9002", Archive.Online, [new ArchiveGroup("ata-a", "disk", Archive.Online, [works])], null, null, 0, 4, 8), "vault", "attic");
+        StorageOverview overview = await this.OverviewAsync(s_vault, "vault", "attic");
 
         StorageSnapshot snapshot = await overview.ReadAsync(true, CancellationToken.None);
         IReadOnlyList<Alert> alerts = await ((IAlertSource)overview).ReadAsync(CancellationToken.None);
 
         Assert.Equal(["attic"], snapshot.Unopened);
         Assert.Contains(alerts, alert => alert.Code == AlertCode.ArchiveFaulted && alert.Values.SequenceEqual(["attic"]));
+    }
+
+    /// <summary>
+    /// A host without ZFS has its disks with their health, and no archives
+    /// </summary>
+    [Fact]
+    public async Task DisksAreReadWithoutZfs()
+    {
+        ZfsArchiveHost archives = new ZfsArchiveHost(new HostShell(), Options.Create(new PanelOptions()), new HostPlatform("luxos-rpi", Architecture.Arm64, false, true));
+        StorageOverview overview = await this.OverviewAsync(archives, new OneArchive(s_vault), []);
+
+        StorageSnapshot snapshot = await overview.ReadAsync(true, CancellationToken.None);
+
+        Assert.Empty(snapshot.Archives);
+        Assert.Empty(await archives.ImportableAsync(CancellationToken.None));
+        Assert.NotNull(Assert.Single(snapshot.Disks).Health);
     }
 
     #endregion
@@ -91,13 +125,25 @@ public sealed class StorageOverviewTests : IDisposable
     /// <param name="archive">The archive</param>
     /// <param name="used">The names of the archives its music is on</param>
     /// <returns>The overview</returns>
-    private async Task<StorageOverview> OverviewAsync(Archive archive, params string[] used)
+    private Task<StorageOverview> OverviewAsync(Archive archive, params string[] used)
     {
         OneArchive host = new OneArchive(archive);
+        return this.OverviewAsync(host, host, used);
+    }
+
+    /// <summary>
+    /// The overview of a panel just started on a host
+    /// </summary>
+    /// <param name="archives">The archives of the host</param>
+    /// <param name="disks">The disks of the host</param>
+    /// <param name="used">The names of the archives its music is on</param>
+    /// <returns>The overview</returns>
+    private async Task<StorageOverview> OverviewAsync(IArchiveHost archives, OneArchive disks, string[] used)
+    {
         IOptions<PanelOptions> options = Options.Create(new PanelOptions { DataRoot = this._folder });
         ApplianceStore store = new ApplianceStore(options);
         await store.UpdateAsync(settings => settings with { Music = used.Select(name => new MusicLocation(MusicLocationKind.Archive, name, $"/srv/music/{name}")).ToList() });
-        return new StorageOverview(host, host, host, store, options);
+        return new StorageOverview(archives, disks, disks, store, options);
     }
 
     #endregion

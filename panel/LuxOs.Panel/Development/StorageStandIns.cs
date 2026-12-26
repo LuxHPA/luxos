@@ -1,5 +1,6 @@
 using LuxOs.Panel.Backup;
 using LuxOs.Panel.Configuration;
+using LuxOs.Panel.HostSystem;
 using LuxOs.Panel.Player;
 using LuxOs.Panel.RemoteAccess;
 using LuxOs.Panel.Storage;
@@ -9,8 +10,8 @@ namespace LuxOs.Panel.Development;
 
 /// <summary>
 /// Stand-ins of the storage, the remote access and the backups of the host for a development run: a RAIDZ1 archive
-/// that lost a disk and a mirror, whose replacements and additions rebuild over ten minutes; disks with their SMART
-/// data; DNS providers; and the backups in a folder next to the data of the run
+/// that lost a disk and a mirror where the host has ZFS, whose replacements and additions rebuild over ten minutes;
+/// disks with their SMART data; DNS providers; and the backups in a folder next to the data of the run
 /// </summary>
 public static class StorageStandIns
 {
@@ -59,9 +60,10 @@ public static class StorageStandIns
 
     /// <summary>
     /// The archives <c>music</c>, a RAIDZ1 group of three disks with one gone, and <c>vault</c>, a mirror of two disks,
-    /// with the SMART data of every disk
+    /// with the SMART data of every disk; a host without ZFS has the disks alone
     /// </summary>
-    private sealed class SampleArchives : IArchiveHost, IDiskHealthReader
+    /// <param name="platform">The machine of the appliance</param>
+    private sealed class SampleArchives(HostPlatform platform) : IArchiveHost, IDiskHealthReader
     {
         /// <summary>
         /// How long a rebuild or an expansion takes
@@ -85,7 +87,7 @@ public static class StorageStandIns
 
         /// <inheritdoc />
         public Task<IReadOnlyList<Archive>> ArchivesAsync(CancellationToken cancellation) =>
-            Task.FromResult<IReadOnlyList<Archive>>([this.Music(), this.Vault()]);
+            Task.FromResult<IReadOnlyList<Archive>>(platform.Zfs ? [this.Music(), this.Vault()] : []);
 
         /// <inheritdoc />
         public Task<(long Used, long Available)> SpaceAsync(string name, CancellationToken cancellation) =>

@@ -465,11 +465,22 @@ public sealed class StorageTests
     [Fact]
     public void MaintenanceTimers()
     {
-        Dictionary<string, string> units = StorageMaintenance.Units.ToDictionary(unit => unit.Name, unit => unit.Text);
+        Dictionary<string, string> units = StorageMaintenance.Units(true).ToDictionary(unit => unit.Name, unit => unit.Text);
 
         Assert.Contains("OnCalendar=*-*-01 03:00", units["lux-scrub.timer"]);
         Assert.All(units.Where(unit => unit.Key.EndsWith(".timer", StringComparison.Ordinal)), unit => Assert.Contains("Persistent=true", unit.Value));
         Assert.All(units.Where(unit => unit.Key.EndsWith(".timer", StringComparison.Ordinal)), unit => Assert.True(units.ContainsKey(unit.Key.Replace(".timer", ".service", StringComparison.Ordinal))));
+    }
+
+    /// <summary>
+    /// A host without ZFS keeps the SMART tests and goes without the scrub
+    /// </summary>
+    [Fact]
+    public void MaintenanceWithoutZfs()
+    {
+        Assert.Equal(
+            ["lux-smart-short.service", "lux-smart-short.timer", "lux-smart-long.service", "lux-smart-long.timer"],
+            StorageMaintenance.Units(false).Select(unit => unit.Name));
     }
 
     /// <summary>
