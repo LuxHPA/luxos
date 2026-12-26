@@ -85,6 +85,15 @@ public sealed class ContainerServices
     }
 
     /// <summary>
+    /// Restarts the container of a service, or starts it when it does not run
+    /// </summary>
+    /// <param name="blueprint">The container of the service</param>
+    /// <param name="cancellation">Cancels the request</param>
+    /// <returns>A task that completes when the container started</returns>
+    public Task RestartAsync(ContainerBlueprint blueprint, CancellationToken cancellation) =>
+        this._docker.RestartAsync(blueprint.ContainerName, cancellation);
+
+    /// <summary>
     /// Creates the container of a service again from the image it runs, already on the host, with the settings its
     /// blueprint gives now
     /// </summary>

@@ -8,8 +8,8 @@ using LuxOs.Panel.Setup;
 namespace LuxOs.Panel.Operations;
 
 /// <summary>
-/// The operations on the services, one at a time for the whole panel: install, uninstall and update. An operation goes
-/// on when the page that asked for it closes; the outcome of an update is recorded among the alerts
+/// The operations on the services, one at a time for the whole panel: install, uninstall, update and restart. An operation
+/// goes on when the page that asked for it closes; the outcome of an update is recorded among the alerts
 /// </summary>
 public sealed class ServiceOperations
 {
@@ -236,6 +236,15 @@ public sealed class ServiceOperations
     });
 
     /// <summary>
+    /// Restarts a service, or starts it when it does not run
+    /// </summary>
+    /// <param name="id">The service, LuxPlayer or one in a container</param>
+    /// <returns>A task that completes when the container started, or for LuxPlayer when its restart is asked</returns>
+    public Task RestartAsync(ServiceId id) => this.RunAsync(id, OperationKind.Restart, cancellation => id == ServiceId.LuxPlayer
+        ? this._player.RestartAsync()
+        : this._containers!.RestartAsync(this._catalog[id].Container!, cancellation));
+
+    /// <summary>
     /// Creates the container of a service again at the version it runs, with the settings its blueprint gives now, as
     /// the graphics card of LuxDSP
     /// </summary>
@@ -356,4 +365,9 @@ public enum OperationKind
     /// Updates a service
     /// </summary>
     Update,
+
+    /// <summary>
+    /// Restarts a service
+    /// </summary>
+    Restart,
 }

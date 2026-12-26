@@ -134,6 +134,15 @@ public sealed class DockerHost : IDisposable
         this._client.Containers.StopContainerAsync(id, new ContainerStopParameters(), cancellation);
 
     /// <summary>
+    /// Stops a container and starts it again; one that does not run starts
+    /// </summary>
+    /// <param name="id">The id or name of the container</param>
+    /// <param name="cancellation">Cancels the request</param>
+    /// <returns>A task that completes when the container started</returns>
+    public Task RestartAsync(string id, CancellationToken cancellation) =>
+        this._client.Containers.RestartContainerAsync(id, new ContainerRestartParameters(), cancellation);
+
+    /// <summary>
     /// Stops a container and removes it with its anonymous volumes
     /// </summary>
     /// <param name="id">The id or name of the container</param>

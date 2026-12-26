@@ -204,14 +204,17 @@
   <data name="updates.restarting" xml:space="preserve">
     <value>Riavvio…</value>
   </data>
-  <data name="updates.system.restartTitle" xml:space="preserve">
-    <value>Riavviare Lux OS ora?</value>
+  <data name="updates.restartTitle" xml:space="preserve">
+    <value>Riavviare {0} ora?</value>
   </data>
   <data name="updates.later" xml:space="preserve">
     <value>Più tardi</value>
   </data>
-  <data name="updates.system.restartFailed" xml:space="preserve">
-    <value>Lux OS non riavviato</value>
+  <data name="updates.restarted" xml:space="preserve">
+    <value>{0} riavviato</value>
+  </data>
+  <data name="updates.restartFailed" xml:space="preserve">
+    <value>{0} non riavviato</value>
   </data>
   <data name="updates.system.upload" xml:space="preserve">
     <value>Carica aggiornamento</value>

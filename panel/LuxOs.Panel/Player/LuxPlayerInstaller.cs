@@ -112,13 +112,19 @@ public sealed class LuxPlayerInstaller : ILuxComponent
             if (Directory.Exists(this.Folder))
                 Directory.Delete(this.Folder, true);
             Directory.Move(staged, this.Folder);
-            await this._units.RestartAsync(this._options.LuxPlayerUnit);
+            await this.RestartAsync();
         }
         finally
         {
             Directory.Delete(work, true);
         }
     }
+
+    /// <summary>
+    /// Restarts the player, or starts it when it does not run
+    /// </summary>
+    /// <returns>A task that completes when the restart is asked</returns>
+    public Task RestartAsync() => this._units.RestartAsync(this._options.LuxPlayerUnit);
 
     /// <summary>
     /// Stops the player and deletes its folder

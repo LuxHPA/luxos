@@ -12,10 +12,11 @@
 @inject Toasts Toasts
 
 @*
-    Every component of the appliance, Lux OS first: its state, the version installed and the one available, its update
-    when a newer version is out, its installation or uninstallation after a confirmation. The update of Lux OS, from its
-    latest release or from a bundle uploaded from the computer, shows its progress on its command and asks to restart
-    when it ends; its card offers the restart until the system runs the new slot
+    Every component of the appliance, Lux OS first: its state, the version installed and the one available, its
+    update when a newer version is out, its restart, but for Admin, its installation or uninstallation after a
+    confirmation. The update of Lux OS, from its latest
+    release or from a bundle uploaded from the computer, shows its progress on its command and asks to restart when
+    it ends; its card offers the restart until the system runs the new slot
 *@
 <PageHeader Title="@L["titles.services"]" DocumentTitle="@L["titles.services"]">
     <Actions>
@@ -75,6 +76,7 @@
         SemanticVersion? update = ServiceUpdates.Update(Check.Result, status);
         bool install = status.State == ServiceState.NotInstalled && entry.Removable;
         bool uninstall = status.Installed && entry.Removable;
+        bool restart = status.Installed && id != ServiceId.Panel;
         <section @key="id" class="card widget" aria-labelledby="@($"service-{id}")">
             <div class="card-header">
                 <h2 id="@($"service-{id}")" data-marquee><span class="marquee-text">@entry.Name</span></h2>
@@ -84,7 +86,7 @@
                 <KeyValue Key="@L["services.version"]">@(status.Version ?? "—")</KeyValue>
                 <KeyValue Key="@L["services.available"]">@AvailableText(available, error)</KeyValue>
             </dl>
-            @if (update is not null || install || uninstall)
+            @if (update is not null || install || uninstall || restart)
             {
                 bool running = Operations.Running?.Service == id;
                 <div class="actions widget-actions">
@@ -95,6 +97,13 @@
                                    Loading="@(running && Operations.Running?.Kind == OperationKind.Update)"
                                    LoadingLabel="@L["updates.updating"]"
                                    OnClick="@(() => AskUpdateAsync(id, version))">@L["updates.update"]</LuxButton>
+                    }
+                    @if (restart)
+                    {
+                        <LuxButton Disabled="@Busy"
+                                   Loading="@(running && Operations.Running?.Kind == OperationKind.Restart)"
+                                   LoadingLabel="@L["updates.restarting"]"
+                                   OnClick="@(() => AskRestartAsync(entry))">@L["updates.restart"]</LuxButton>
                     }
                     @if (install)
                     {
@@ -149,6 +158,13 @@
                Loading="@(Operations.Running is not null)"
                LoadingLabel="@L["updates.updating"]"
                Confirmed="UpdateAsync" />
+<ConfirmDialog @ref="_restartDialog"
+               Title="@L["updates.restartTitle", _chosen?.Name ?? string.Empty]"
+               CancelLabel="@L["common.cancel"]"
+               ConfirmLabel="@L["updates.restart"]"
+               Loading="@(Operations.Running is not null)"
+               LoadingLabel="@L["updates.restarting"]"
+               Confirmed="RestartAsync" />
 <ConfirmDialog @ref="_systemDialog"
                Title="@L["updates.confirmTitle", SystemUpdate.Name, _systemRelease?.Version.ToString() ?? string.Empty]"
                CancelLabel="@L["common.cancel"]"
@@ -176,6 +192,11 @@
     private ConfirmDialog? _updateDialog;
 
     /// <summary>
+    /// The confirmation of the restart of a service
+    /// </summary>
+    private ConfirmDialog? _restartDialog;
+
+    /// <summary>
     /// The confirmation of the update of Lux OS
     /// </summary>
     private ConfirmDialog? _systemDialog;
@@ -186,7 +207,7 @@
     private BundleUploadDialog? _uploadDialog;
 
     /// <summary>
-    /// The confirmation of the restart
+    /// The confirmation of the restart of the appliance
     /// </summary>
     private HostPowerDialog? _powerDialog;
 
@@ -345,6 +366,17 @@
     }
 
     /// <summary>
+    /// Opens the confirmation of the restart of a service
+    /// </summary>
+    /// <param name="entry">The service</param>
+    /// <returns>A task that completes when the confirmation is open</returns>
+    private async Task AskRestartAsync(CatalogEntry entry)
+    {
+        this._chosen = entry;
+        await this._restartDialog!.ShowAsync();
+    }
+
+    /// <summary>
     /// Installs the chosen service
     /// </summary>
     /// <returns>A task that completes when the installation ended</returns>
@@ -379,6 +411,16 @@
             ? () => this.Operations.UpdateLuxAsync(entry.Id, lux!)
             : () => this.Operations.UpdateImageAsync(entry.Id, version);
         await this.RunAsync(this._updateDialog!, update, L["updates.updated", entry.Name, version.ToString()], L["updates.failed", entry.Name]);
+    }
+
+    /// <summary>
+    /// Restarts the chosen service
+    /// </summary>
+    /// <returns>A task that completes when the restart ended</returns>
+    private async Task RestartAsync()
+    {
+        CatalogEntry entry = this._chosen!;
+        await this.RunAsync(this._restartDialog!, () => this.Operations.RestartAsync(entry.Id), L["updates.restarted", entry.Name], L["updates.restartFailed", entry.Name]);
     }
 
     /// <summary>
@@ -445,7 +487,7 @@
     }
 
     /// <summary>
-    /// Opens the confirmation of the restart
+    /// Opens the confirmation of the restart of the appliance
     /// </summary>
     /// <returns>A task that completes when the confirmation is open</returns>
     private async Task AskRestartAsync()

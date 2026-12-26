@@ -6,7 +6,7 @@
 
 @* The confirmation of the restart or of the shutdown of the host, which stays open while it runs: the page then loses its connection *@
 <ConfirmDialog @ref="_dialog"
-               Title="@L[_shutDown ? "power.shutDownTitle" : "updates.system.restartTitle"]"
+               Title="@(_shutDown ? L["power.shutDownTitle"] : L["updates.restartTitle", SystemUpdate.Name])"
                Text="@(Operations.Busy || OsUpdate.Step is not null ? L["power.interrupts"] : string.Empty)"
                CancelLabel="@CancelLabel"
                ConfirmLabel="@L[_shutDown ? "power.shutDown" : "updates.restart"]"
@@ -90,7 +90,7 @@
             return;
         await this.TryAsync(
             this._shutDown ? this.OsUpdate.ShutDownAsync : this.OsUpdate.RebootAsync,
-            L[this._shutDown ? "power.shutDownFailed" : "updates.system.restartFailed"]);
+            this._shutDown ? L["power.shutDownFailed"] : L["updates.restartFailed", SystemUpdate.Name]);
     }
 
     /// <summary>
