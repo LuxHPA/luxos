@@ -18,6 +18,15 @@ public abstract class ContainerBlueprint
 
     #endregion
 
+    #region Static fields
+
+    /// <summary>
+    /// The time a container has to stop before it is killed, when the panel stops it and when the host shuts down
+    /// </summary>
+    private static readonly TimeSpan s_stopTimeout = TimeSpan.FromSeconds(30);
+
+    #endregion
+
     #region Constructor
 
     /// <summary>
@@ -57,6 +66,7 @@ public abstract class ContainerBlueprint
             Labels = new Dictionary<string, string> { [ServiceLabel] = service.ToString() },
             Env = this.Environment().Select(variable => $"{variable.Key}={variable.Value}").ToList(),
             HostConfig = host,
+            StopTimeout = s_stopTimeout,
         };
     }
 

@@ -30,7 +30,7 @@ docker image inspect "$image" >/dev/null 2>&1 || docker load --quiet --input "$f
 docker rm --force "$container" >/dev/null 2>&1 || true
 # The host network gives the panel port 80 and the addresses of the appliance, the host PID namespace the /proc of the
 # host and nsenter into its init, the privileges /sys, the disks and the namespaces of init
-docker run --detach --name "$container" --restart unless-stopped --privileged --pid host --network host \
+docker run --detach --name "$container" --restart unless-stopped --stop-timeout 30 --privileged --pid host --network host \
     --volume /var/run/docker.sock:/var/run/docker.sock \
     --volume /run/dbus:/run/dbus \
     --volume /var/lib/lux:/var/lib/lux \

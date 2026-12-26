@@ -12,15 +12,6 @@ namespace LuxOs.Panel.Containers;
 /// </summary>
 public sealed class DockerHost : IDisposable
 {
-    #region Static fields
-
-    /// <summary>
-    /// The time a container has to stop before it is killed
-    /// </summary>
-    private static readonly uint s_stopSeconds = 30;
-
-    #endregion
-
     #region Fields
 
     /// <summary>
@@ -140,7 +131,7 @@ public sealed class DockerHost : IDisposable
     /// <param name="cancellation">Cancels the request</param>
     /// <returns>A task that completes when the container stopped</returns>
     public Task StopAsync(string id, CancellationToken cancellation) =>
-        this._client.Containers.StopContainerAsync(id, new ContainerStopParameters { WaitBeforeKillSeconds = s_stopSeconds }, cancellation);
+        this._client.Containers.StopContainerAsync(id, new ContainerStopParameters(), cancellation);
 
     /// <summary>
     /// Stops a container and removes it with its anonymous volumes
