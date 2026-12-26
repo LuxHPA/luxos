@@ -25,22 +25,8 @@ COPY luxos/installer luxos/installer
 COPY luxapi luxapi
 COPY luxdesign luxdesign
 
-# The symbols go inside the assemblies, so the stack traces keep their line numbers.
-RUN case "$TARGETARCH" in \
-        amd64) rid=linux-x64 ;; \
-        arm64) rid=linux-arm64 ;; \
-        *) echo "unknown architecture: $TARGETARCH" >&2; exit 2 ;; \
-    esac \
-    && dotnet publish luxos/panel/LuxOs.Panel/LuxOs.Panel.csproj -c Release -r "$rid" --self-contained \
-        -p:Version="$VERSION" -p:DebugType=embedded -o /out
-
-# The licenses of the .NET runtime inside the executable, of the Geist fonts and of the Lucide icons.
-RUN mkdir -p /doc/licenses/dotnet /doc/licenses/geist /doc/licenses/lucide \
-    && cp /src/luxdesign/LuxHPA.Design/Fonts/OFL.txt /doc/licenses/geist/ \
-    && cp /src/luxdesign/LuxHPA.Design/Icons/lucide/LICENSE /doc/licenses/lucide/ \
-    && cp /usr/share/dotnet/LICENSE.txt /usr/share/dotnet/ThirdPartyNotices.txt /doc/licenses/dotnet/ \
-    && find /doc -type d -exec chmod 0755 {} + \
-    && find /doc -type f -exec chmod 0644 {} +
+# The program goes in /out and the licenses of what it carries in /doc.
+RUN bash luxdesign/packaging/container.sh luxos/panel /src "$TARGETARCH" "$VERSION"
 
 FROM debian:13-slim
 
