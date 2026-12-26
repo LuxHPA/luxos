@@ -17,7 +17,7 @@ typedef struct {
     int prefix;
 } address_t;
 
-enum { SERVICE_ADMIN, SERVICE_LUXDSP, SERVICE_LMS, SERVICE_ROON, SERVICE_COUNT };
+enum { SERVICE_ADMIN, SERVICE_LUXDSP, SERVICE_LUXCONTROLLER, SERVICE_LMS, SERVICE_ROON, SERVICE_COUNT };
 
 typedef struct {
     const char *label;
@@ -44,8 +44,8 @@ void status_read(status_t *status);
 int status_equal(const status_t *a, const status_t *b);
 /* All the addresses of the connected LAN interfaces, IPv4 first, without IPv6 link-local ones. */
 int addresses_all(address_t *out, int max);
-/* Reads the services file, the installed ones as Admin wrote them: {"services": ["luxdsp", "lms", "roon"]}. A missing
- * file means Admin alone. */
+/* Reads the services file, the installed ones as Admin wrote them: {"services": ["luxdsp", "luxcontroller", "lms"]}. A
+ * missing file means Admin alone. */
 void services_read(const char *path, status_t *status);
 /* What a service in the given state shows in place of its web address, or NULL when it shows the address. */
 const char *service_note(const service_t *service, service_state_t state);

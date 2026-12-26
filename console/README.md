@@ -6,7 +6,7 @@ What the PC and the Raspberry Pi show on their own screen, and the access that d
 |---|---|
 | `src/` | `lux-console`, in C: the screen with the state and the addresses of the services (tty1) and the recovery menu (tty2) |
 | `bin/luxos-ssh` | Turns SSH on and off, for the menu and for Admin |
-| `bin/luxos-lan-firewall` | Keeps Admin, LMS, LuxDSP and SSH reachable from private addresses only: every network and VPN of the home, not the internet |
+| `bin/luxos-lan-firewall` | Keeps Admin, LMS, LuxDSP, LuxController and SSH reachable from private addresses only: every network and VPN of the home, not the internet |
 | `bin/ethernet-dhcp` | Sets Ethernet back to DHCP |
 | `units/`, `config/` | The systemd units and the configuration |
 | `plymouth/`, `fonts/` | The boot splash and the Geist fonts |
