@@ -9,15 +9,6 @@ namespace LuxOs.Panel.SystemImage;
 /// </summary>
 public sealed class RaucSystemImage : ISystemImage
 {
-    #region Constants
-
-    /// <summary>
-    /// The release file of the host
-    /// </summary>
-    private const string OsReleaseFile = "/etc/os-release";
-
-    #endregion
-
     #region Fields
 
     /// <summary>
@@ -44,7 +35,7 @@ public sealed class RaucSystemImage : ISystemImage
 
     /// <inheritdoc />
     public async Task<SemanticVersion?> InstalledVersionAsync(CancellationToken cancellation) =>
-        OsRelease.ImageVersion(await this._shell.RunAsync("cat", [OsReleaseFile], null, cancellation));
+        OsRelease.ImageVersion(await this._shell.RunAsync("cat", [OsRelease.HostFile], null, cancellation));
 
     /// <inheritdoc />
     public async Task<SlotOverview> SlotsAsync(CancellationToken cancellation) =>

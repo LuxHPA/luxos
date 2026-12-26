@@ -13,7 +13,7 @@ public sealed class HostSoundCard(HostShell shell) : ISoundCardHost
     /// <summary>
     /// The command of the host
     /// </summary>
-    private const string Command = "/usr/lib/lux/lux-sound-card";
+    internal const string Command = "/usr/lib/lux/lux-sound-card";
 
     /// <summary>
     /// The device tree the firmware hands over

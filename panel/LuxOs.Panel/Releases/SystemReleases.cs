@@ -1,5 +1,4 @@
-using LuxOs.Panel.Configuration;
-using Microsoft.Extensions.Options;
+using LuxOs.Panel.HostSystem;
 
 namespace LuxOs.Panel.Releases;
 
@@ -55,11 +54,11 @@ public sealed class LuxOsReleases : ISystemReleases
     /// Creates the reader
     /// </summary>
     /// <param name="github">The releases on GitHub</param>
-    /// <param name="options">The settings of the panel, with what the appliance runs</param>
-    public LuxOsReleases(GitHubReleases github, IOptions<PanelOptions> options)
+    /// <param name="platform">The machine of the appliance, with the name of its image</param>
+    public LuxOsReleases(GitHubReleases github, HostPlatform platform)
     {
         this._github = github;
-        this._bundle = options.Value.PlayerOnly ? "luxos-rpi" : "luxos";
+        this._bundle = platform.ImageId;
     }
 
     #endregion

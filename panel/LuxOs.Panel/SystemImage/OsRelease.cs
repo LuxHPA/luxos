@@ -11,6 +11,11 @@ public static class OsRelease
     #region Constants
 
     /// <summary>
+    /// The path of the file on the host
+    /// </summary>
+    internal const string HostFile = "/etc/os-release";
+
+    /// <summary>
     /// The field of the version of the image
     /// </summary>
     private const string ImageVersionField = "IMAGE_VERSION";

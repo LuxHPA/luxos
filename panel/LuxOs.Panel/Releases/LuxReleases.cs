@@ -1,6 +1,5 @@
 using LuxOs.Panel.Catalog;
-using LuxOs.Panel.Configuration;
-using Microsoft.Extensions.Options;
+using LuxOs.Panel.HostSystem;
 
 namespace LuxOs.Panel.Releases;
 
@@ -38,11 +37,11 @@ public sealed class LuxReleases
     /// Creates the reader
     /// </summary>
     /// <param name="github">The releases on GitHub</param>
-    /// <param name="options">The settings of the panel</param>
-    public LuxReleases(GitHubReleases github, IOptions<PanelOptions> options)
+    /// <param name="platform">The machine of the appliance, with its LuxPlayer archive</param>
+    public LuxReleases(GitHubReleases github, HostPlatform platform)
     {
         this._github = github;
-        this._playerAsset = options.Value.LuxPlayerAsset;
+        this._playerAsset = platform.LuxPlayerArchive;
     }
 
     #endregion

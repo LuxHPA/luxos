@@ -1,5 +1,7 @@
+using System.Runtime.InteropServices;
 using LuxOs.Panel.Configuration;
 using LuxOs.Panel.Containers;
+using LuxOs.Panel.HostSystem;
 using LuxOs.Panel.Operations;
 using LuxOs.Panel.Setup;
 using LuxOs.Panel.Stats;
@@ -105,6 +107,8 @@ public sealed class PanelServicesTests : IDisposable
             options.PlayerOnly = playerOnly;
         });
         PanelServices.Add(builder.Services, playerOnly, false);
+        // The machine that runs the tests is not an appliance
+        builder.Services.AddSingleton(new HostPlatform("luxos", Architecture.X64, true, false));
         return builder.Build();
     }
 

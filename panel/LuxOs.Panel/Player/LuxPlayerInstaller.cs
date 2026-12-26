@@ -2,6 +2,7 @@ using System.Formats.Tar;
 using System.IO.Compression;
 using LuxOs.Panel.Catalog;
 using LuxOs.Panel.Configuration;
+using LuxOs.Panel.HostSystem;
 using LuxOs.Panel.Releases;
 using Microsoft.Extensions.Options;
 
@@ -50,6 +51,11 @@ public sealed class LuxPlayerInstaller : ILuxComponent
     /// </summary>
     private readonly PanelOptions _options;
 
+    /// <summary>
+    /// The LuxPlayer archive of this system
+    /// </summary>
+    private readonly string _asset;
+
     #endregion
 
     #region Constructor
@@ -60,11 +66,13 @@ public sealed class LuxPlayerInstaller : ILuxComponent
     /// <param name="http">The client that downloads the release</param>
     /// <param name="units">The service manager of the host</param>
     /// <param name="options">The settings of the panel</param>
-    public LuxPlayerInstaller(HttpClient http, IUnitManager units, IOptions<PanelOptions> options)
+    /// <param name="platform">The machine of the appliance, with its LuxPlayer archive</param>
+    public LuxPlayerInstaller(HttpClient http, IUnitManager units, IOptions<PanelOptions> options, HostPlatform platform)
     {
         this._http = http;
         this._units = units;
         this._options = options.Value;
+        this._asset = platform.LuxPlayerArchive;
     }
 
     #endregion
@@ -87,7 +95,7 @@ public sealed class LuxPlayerInstaller : ILuxComponent
     {
         SemanticVersion version = release.PlayerVersion ?? throw new InvalidOperationException("LuxPlayer is not released");
         if (release.PlayerArchive is null || release.PlayerChecksums is null)
-            throw new InvalidOperationException($"LuxPlayer {version} has no {this._options.LuxPlayerAsset} with {LuxReleases.ChecksumsAsset}");
+            throw new InvalidOperationException($"LuxPlayer {version} has no {this._asset} with {LuxReleases.ChecksumsAsset}");
 
         string work = Path.Combine(this._options.DataRoot, "luxplayer.download");
         if (Directory.Exists(work))
@@ -96,16 +104,16 @@ public sealed class LuxPlayerInstaller : ILuxComponent
         try
         {
             ChecksumList checksums = ChecksumList.Parse(await this._http.GetStringAsync(release.PlayerChecksums, cancellation));
-            string archive = Path.Combine(work, this._options.LuxPlayerAsset);
+            string archive = Path.Combine(work, this._asset);
             await new FileDownload(this._http).DownloadAsync(release.PlayerArchive, archive, _ => { }, cancellation);
             await using (FileStream file = File.OpenRead(archive))
-                await checksums.VerifyAsync(this._options.LuxPlayerAsset, file, cancellation);
+                await checksums.VerifyAsync(this._asset, file, cancellation);
 
             string unpacked = Path.Combine(work, "unpacked");
             await Unpack(archive, unpacked, cancellation);
             string staged = Path.Combine(unpacked, ArchiveFolder);
             if (!File.Exists(Path.Combine(staged, Executable)))
-                throw new InvalidDataException($"{this._options.LuxPlayerAsset} has no {ArchiveFolder}/{Executable}");
+                throw new InvalidDataException($"{this._asset} has no {ArchiveFolder}/{Executable}");
             await File.WriteAllTextAsync(Path.Combine(staged, VersionFile), version.ToString(), cancellation);
 
             await this._units.StopAsync(this._options.LuxPlayerUnit);

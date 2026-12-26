@@ -1,4 +1,5 @@
 using System.Net;
+using System.Runtime.InteropServices;
 using System.Text;
 using LuxOs.Panel.Configuration;
 using LuxOs.Panel.Graphics;
@@ -15,8 +16,8 @@ namespace LuxOs.Panel.Development;
 
 /// <summary>
 /// Stand-ins of the host for a development run on a system that is not the appliance: a sample host with three network
-/// interfaces, Lux OS in two slots and no SSH access, with four disks and two graphics cards, or a Raspberry Pi 4 with a sound
-/// card when it runs LuxPlayer alone; its changes take a moment and change nothing.
+/// interfaces, Lux OS in two slots and no SSH access, with four disks and two graphics cards on a PC or on a Raspberry Pi, or
+/// a Raspberry Pi 4 with a sound card when it runs LuxPlayer alone; its changes take a moment and change nothing.
 /// A release build does not contain them
 /// </summary>
 public static class HostStandIns
@@ -30,6 +31,9 @@ public static class HostStandIns
     /// <param name="playerOnly">Whether the appliance runs LuxPlayer alone</param>
     public static void Add(IServiceCollection services, bool playerOnly)
     {
+        services.AddSingleton(provider => playerOnly || provider.GetRequiredService<IOptions<PanelOptions>>().Value.SampleRaspberryPi
+            ? new HostPlatform("luxos-rpi", Architecture.Arm64, false, true)
+            : new HostPlatform("luxos", Architecture.X64, true, false));
         services.AddSingleton<INetworkSettings, SampleNetwork>();
         services.AddSingleton<IHostIdentity, SampleIdentity>();
         services.AddSingleton<ISystemImage, SampleSystemImage>();
@@ -233,13 +237,13 @@ public static class HostStandIns
     /// Lux OS of the version written on the rest of its first line, or 0.4.0, any other is refused as RAUC refuses it; an installation reports the steps of RAUC over a few
     /// seconds, after which the next boot starts slot B
     /// </summary>
-    /// <param name="options">The settings of the panel, with what the appliance runs</param>
-    private sealed class SampleSystemImage(IOptions<PanelOptions> options) : ISystemImage
+    /// <param name="platform">The machine of the appliance</param>
+    private sealed class SampleSystemImage(HostPlatform platform) : ISystemImage
     {
         /// <summary>
         /// The compatible string of the system and of its bundles
         /// </summary>
-        private readonly string _compatible = options.Value.PlayerOnly ? "luxos-rpi-arm64" : "luxos-x86-64";
+        private readonly string _compatible = platform.Architecture == Architecture.Arm64 ? "luxos-rpi-arm64" : "luxos-x86-64";
 
         /// <summary>
         /// The steps of an installation, as <c>rauc install</c> prints them
@@ -261,7 +265,7 @@ public static class HostStandIns
 
         /// <inheritdoc />
         public Task<SemanticVersion?> InstalledVersionAsync(CancellationToken cancellation) =>
-            Task.FromResult(OsRelease.ImageVersion("NAME=\"Lux OS\"\nID=luxos\nIMAGE_ID=luxos\nIMAGE_VERSION=0.3.0\n"));
+            Task.FromResult(OsRelease.ImageVersion("IMAGE_VERSION=0.3.0"));
 
         /// <inheritdoc />
         public Task<SlotOverview> SlotsAsync(CancellationToken cancellation) => Task.FromResult(SlotOverview.Parse(
@@ -306,17 +310,15 @@ public static class HostStandIns
     /// The latest release of LuxPlayer in place of one of Lux OS, with the LuxPlayer archive of this system as its bundle:
     /// a real download, resumable and checked against real checksums
     /// </summary>
-    /// <param name="github">The releases on GitHub</param>
-    /// <param name="options">The settings of the panel, with the LuxPlayer archive of this system</param>
-    private sealed class SampleSystemReleases(GitHubReleases github, IOptions<PanelOptions> options) : ISystemReleases
+    /// <param name="lux">The releases of Lux</param>
+    /// <param name="platform">The machine of the appliance, with its LuxPlayer archive</param>
+    private sealed class SampleSystemReleases(LuxReleases lux, HostPlatform platform) : ISystemReleases
     {
         /// <inheritdoc />
-        public async Task<SystemRelease?> LatestAsync(CancellationToken cancellation)
-        {
-            GitHubRelease? latest = (await github.ListAsync("luxplayer", cancellation)).MaxBy(release => release.Version);
-            string asset = options.Value.LuxPlayerAsset;
-            return latest is null ? null : new SystemRelease(latest.Version, asset, latest.Assets[asset], latest.Assets[LuxReleases.ChecksumsAsset]);
-        }
+        public async Task<SystemRelease?> LatestAsync(CancellationToken cancellation) =>
+            await lux.LatestAsync(cancellation) is { PlayerVersion: SemanticVersion version, PlayerArchive: Uri archive, PlayerChecksums: Uri checksums }
+                ? new SystemRelease(version, platform.LuxPlayerArchive, archive, checksums)
+                : null;
     }
 
     #endregion

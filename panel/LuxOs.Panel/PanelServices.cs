@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using LuxOs.Panel.Alerts;
 using LuxOs.Panel.Backup;
 using LuxOs.Panel.Catalog;
@@ -139,11 +140,12 @@ public static class PanelServices
     }
 
     /// <summary>
-    /// The host of every appliance: its programs, its network, its name, its slots and its SSH access
+    /// The host of every appliance: its machine, its programs, its network, its name, its slots and its SSH access
     /// </summary>
     /// <param name="services">The services of the panel</param>
     private static void AddHost(IServiceCollection services)
     {
+        services.AddSingleton(_ => HostPlatform.Read(HostPlatform.HostRoot, RuntimeInformation.ProcessArchitecture));
         services.AddSingleton<HostShell>();
         services.AddSingleton<SystemBus>();
         services.AddSingleton<INetworkSettings, NetworkManagerSettings>();

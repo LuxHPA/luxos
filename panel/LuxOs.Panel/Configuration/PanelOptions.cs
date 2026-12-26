@@ -22,6 +22,13 @@ public sealed class PanelOptions
     /// </summary>
     public bool PlayerOnly { get; set; }
 
+#if DEBUG
+    /// <summary>
+    /// Whether the sample host of a development run is a Raspberry Pi rather than a PC
+    /// </summary>
+    public bool SampleRaspberryPi { get; set; }
+#endif
+
     /// <summary>
     /// The folder of the persistent data: one folder per service, the native player included
     /// </summary>
@@ -46,11 +53,6 @@ public sealed class PanelOptions
     /// The image repository of the panel
     /// </summary>
     public string PanelImage { get; set; } = "ghcr.io/luxhpa/luxos-panel";
-
-    /// <summary>
-    /// The archive of LuxPlayer in its releases
-    /// </summary>
-    public string LuxPlayerAsset { get; set; } = "luxplayer-linux-x64.tar.gz";
 
     /// <summary>
     /// The systemd unit of LuxPlayer
