@@ -88,6 +88,11 @@ public sealed class ServiceCatalog
     public IReadOnlyList<CatalogEntry> Entries { get; }
 
     /// <summary>
+    /// The folders of the data of the services this appliance cannot run
+    /// </summary>
+    public IReadOnlyList<string> UnusableData => this._all.Except(this.Entries).Select(entry => entry.Container?.DataFolder).OfType<string>().ToList();
+
+    /// <summary>
     /// The services in the order the pages show them, after Lux OS
     /// </summary>
     public IEnumerable<ServiceId> Shown => s_shown.Where(id => this.Entries.Any(entry => entry.Id == id));

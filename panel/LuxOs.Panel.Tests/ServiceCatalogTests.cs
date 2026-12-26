@@ -97,6 +97,8 @@ public sealed class ServiceCatalogTests
 
         Assert.Equal(this._catalog.Shown.Except([ServiceId.Roon]), raspberryPi.Shown);
         Assert.Equal("Roon Server", raspberryPi[ServiceId.Roon].Name);
+        Assert.Equal([raspberryPi[ServiceId.Roon].Container!.DataFolder], raspberryPi.UnusableData);
+        Assert.Empty(this._catalog.UnusableData);
     }
 
     [Fact]

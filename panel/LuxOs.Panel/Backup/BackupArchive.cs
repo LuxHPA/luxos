@@ -97,10 +97,11 @@ public static class BackupArchive
     /// </summary>
     /// <param name="input">The archive</param>
     /// <param name="dataRoot">The folder of the data</param>
+    /// <param name="skipped">The folders of the data that stay in the archive</param>
     /// <param name="cancellation">Cancels the restore</param>
     /// <returns>The manifest of the archive</returns>
     /// <exception cref="InvalidDataException">The archive is not a backup of Lux OS, or an entry leads outside the folder</exception>
-    public static async Task<BackupManifest> ExtractAsync(Stream input, string dataRoot, CancellationToken cancellation)
+    public static async Task<BackupManifest> ExtractAsync(Stream input, string dataRoot, IReadOnlyList<string> skipped, CancellationToken cancellation)
     {
         await using DecompressionStream decompressed = new DecompressionStream(input, leaveOpen: true);
         await using TarReader reader = new TarReader(decompressed, leaveOpen: true);
@@ -111,6 +112,7 @@ public static class BackupArchive
         string configuration = Path.Combine(root, ApplianceStore.FileName);
         string restored = Path.Combine(root, BackupSelection.RestoredConfiguration);
         File.Delete(restored);
+        List<string> left = skipped.Select(Path.GetFullPath).ToList();
         List<(string Path, TarEntry Entry)> folders = [];
         while (await reader.GetNextEntryAsync(true, cancellation) is TarEntry entry)
         {
@@ -119,6 +121,8 @@ public static class BackupArchive
             string target = Path.GetFullPath(Path.Combine(root, entry.Name[DataFolder.Length..].TrimEnd('/')));
             if (!target.StartsWith(root, StringComparison.Ordinal) || ThroughLink(root, Path.GetDirectoryName(target)!))
                 throw new InvalidDataException($"{entry.Name} leads outside the data");
+            if (left.Any(folder => BackupSelection.Within(target, folder)))
+                continue;
 
             if (target == configuration)
                 target = restored;

@@ -78,17 +78,13 @@ public static class BackupSelection
     public static bool Excluded(string relative) =>
         s_excluded.Any(excluded => Within(relative, excluded)) && !s_kept.Any(kept => Within(relative, kept) || Within(kept, relative));
 
-    #endregion
-
-    #region Private methods
-
     /// <summary>
     /// Whether a path is a folder or lies in it
     /// </summary>
-    /// <param name="relative">The path</param>
+    /// <param name="path">The path</param>
     /// <param name="folder">The folder</param>
     /// <returns>Whether it is</returns>
-    private static bool Within(string relative, string folder) => relative == folder || relative.StartsWith(folder + "/", StringComparison.Ordinal);
+    public static bool Within(string path, string folder) => path == folder || path.StartsWith(folder + "/", StringComparison.Ordinal);
 
     #endregion
 }

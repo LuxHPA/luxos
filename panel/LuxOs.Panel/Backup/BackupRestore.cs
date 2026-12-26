@@ -1,3 +1,4 @@
+using LuxOs.Panel.Catalog;
 using LuxOs.Panel.Configuration;
 using LuxOs.Panel.Operations;
 using LuxOs.Panel.Player;
@@ -48,6 +49,11 @@ public sealed class BackupRestore
     private readonly LuxPlayerServer _server;
 
     /// <summary>
+    /// The services of the appliance
+    /// </summary>
+    private readonly ServiceCatalog _catalog;
+
+    /// <summary>
     /// The settings of the panel
     /// </summary>
     private readonly PanelOptions _options;
@@ -65,6 +71,7 @@ public sealed class BackupRestore
     /// <param name="backups">The backups</param>
     /// <param name="remote">The remote access</param>
     /// <param name="server">The LuxDSP server of LuxPlayer</param>
+    /// <param name="catalog">The services of the appliance</param>
     /// <param name="options">The settings of the panel</param>
     public BackupRestore(
         IBackupStorage storage,
@@ -73,6 +80,7 @@ public sealed class BackupRestore
         BackupService backups,
         RemoteAccessService remote,
         LuxPlayerServer server,
+        ServiceCatalog catalog,
         IOptions<PanelOptions> options)
     {
         this._storage = storage;
@@ -81,6 +89,7 @@ public sealed class BackupRestore
         this._backups = backups;
         this._remote = remote;
         this._server = server;
+        this._catalog = catalog;
         this._options = options.Value;
     }
 
@@ -114,9 +123,10 @@ public sealed class BackupRestore
     }
 
     /// <summary>
-    /// Puts the data of a backup in place, once its manifest shows a version of Lux OS this one restores; the
-    /// configuration, the backups and the remote access read their settings again, the graphics card and the sound card
-    /// are left to be detected again on this hardware, and the first setup stays to complete
+    /// Puts the data of a backup in place, once its manifest shows a version of Lux OS this one restores, without those
+    /// of the services this appliance cannot run; the configuration, the backups and the remote access read their
+    /// settings again, the graphics card and the sound card are left to be detected again on this hardware, and the
+    /// first setup stays to complete
     /// </summary>
     /// <param name="destination">The destination</param>
     /// <param name="file">The backup</param>
@@ -135,7 +145,7 @@ public sealed class BackupRestore
         // A backup without an address leaves the one of a restore before it in place
         this._server.Clear();
         await using (Stream input = folder.OpenRead(file.FileName))
-            await BackupArchive.ExtractAsync(input, this._options.DataRoot, cancellation);
+            await BackupArchive.ExtractAsync(input, this._options.DataRoot, this._catalog.UnusableData, cancellation);
 
         await this._store.ReloadAsync(settings => settings with { SetupComplete = false, Graphics = null, SoundCard = null });
         this._backups.Resume(manifest.Created);

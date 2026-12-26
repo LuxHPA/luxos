@@ -69,7 +69,7 @@ public sealed class BackupTests : IDisposable
 
     /// <summary>
     /// A backup written from a data folder and restored into an empty one gives back its files, folders, links and
-    /// modes, without what the backup leaves out, and its manifest reads before the data
+    /// modes, without what the backup leaves out, and its manifest reads before the data; a folder skipped stays in it
     /// </summary>
     [Fact]
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
@@ -101,7 +101,7 @@ public sealed class BackupTests : IDisposable
 
         string target = Directory.CreateDirectory(Path.Combine(this._folder, "target")).FullName;
         await using (FileStream input = File.OpenRead(file))
-            await BackupArchive.ExtractAsync(input, target, CancellationToken.None);
+            await BackupArchive.ExtractAsync(input, target, [], CancellationToken.None);
 
         Assert.Equal("{\"hostName\":\"lux-salotto\"}", File.ReadAllText(Path.Combine(target, "appliance.json")));
         Assert.Equal("#EXTM3U\n/srv/music/a.flac\n", File.ReadAllText(Path.Combine(target, "lms/playlist/Sera.m3u")));
@@ -114,6 +114,11 @@ public sealed class BackupTests : IDisposable
         Assert.Equal("playlist/Sera.m3u", new FileInfo(Path.Combine(target, "lms/current.m3u")).LinkTarget);
         Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(Path.Combine(target, "panel/credentials/srv-music-nas.mount")));
         Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute, File.GetUnixFileMode(Path.Combine(target, "panel/credentials")));
+
+        string board = Directory.CreateDirectory(Path.Combine(this._folder, "board")).FullName;
+        await using (FileStream input = File.OpenRead(file))
+            await BackupArchive.ExtractAsync(input, board, [Path.Combine(board, "roon")], CancellationToken.None);
+        Assert.Equal(["appliance.json", "lms", "luxdsp", "panel"], Directory.EnumerateFileSystemEntries(board).Select(Path.GetFileName).Order());
     }
 
     /// <summary>
@@ -132,11 +137,11 @@ public sealed class BackupTests : IDisposable
         Write(target, "appliance.json", "setup");
 
         await using MemoryStream half = new MemoryStream(archive.ToArray()[..(int)(archive.Length / 2)]);
-        await Assert.ThrowsAnyAsync<Exception>(() => BackupArchive.ExtractAsync(half, target, CancellationToken.None));
+        await Assert.ThrowsAnyAsync<Exception>(() => BackupArchive.ExtractAsync(half, target, [], CancellationToken.None));
         Assert.Equal("setup", await File.ReadAllTextAsync(Path.Combine(target, "appliance.json")));
 
         archive.Position = 0;
-        await BackupArchive.ExtractAsync(archive, target, CancellationToken.None);
+        await BackupArchive.ExtractAsync(archive, target, [], CancellationToken.None);
         Assert.Equal("backup", await File.ReadAllTextAsync(Path.Combine(target, "appliance.json")));
         Assert.Equal(["appliance.json", "lms"], Directory.EnumerateFileSystemEntries(target).Select(Path.GetFileName).Order());
     }
@@ -282,7 +287,7 @@ public sealed class BackupTests : IDisposable
                 await writer.WriteEntryAsync(entry);
         }
         archive.Position = 0;
-        await BackupArchive.ExtractAsync(archive, target, CancellationToken.None);
+        await BackupArchive.ExtractAsync(archive, target, [], CancellationToken.None);
     }
 
     #endregion
