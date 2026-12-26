@@ -1,7 +1,0 @@
-/data/docker      /var/lib/docker      none  bind,x-systemd.requires=lux-storage.service  0  0
-/data/containerd  /var/lib/containerd  none  bind,x-systemd.requires=lux-storage.service  0  0
-/data/samba       /var/lib/samba       none  bind,x-systemd.requires=lux-storage.service  0  0
-
-# The music, with the disks and shares mounted under it; its own shared peer group carries those mounts into the
-# containers that bind it.
-/data/music       /srv/music           none  bind,private,shared,x-systemd.requires=lux-storage.service  0  0

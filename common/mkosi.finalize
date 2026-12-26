@@ -1,7 +1,7 @@
 #!/bin/bash
 # Prepares the slot: an initrd with the modules of the kernels of the image; an empty machine ID, which the initrd fills
 # on the data partition; resolv.conf managed by NetworkManager in /run; the users and groups of the image for
-# systemd-sysusers; the mount point of the data partition.
+# systemd-sysusers; the mount points of the data partition and of the music.
 set -euo pipefail
 
 kernels=$(ls "$BUILDROOT/usr/lib/modules")
@@ -28,7 +28,7 @@ ln -sf /run/NetworkManager/resolv.conf "$BUILDROOT/etc/resolv.conf"
     done <"$BUILDROOT/etc/group"
 } >"$BUILDROOT/usr/lib/sysusers.d/00-lux-image.conf"
 
-mkdir -p "$BUILDROOT/data"
+mkdir -p "$BUILDROOT/data" "$BUILDROOT/srv/music"
 
 # NetworkManager reads only keyfiles that root alone can read
 chmod 0600 "$BUILDROOT"/usr/lib/NetworkManager/system-connections/*.nmconnection

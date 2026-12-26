@@ -11,3 +11,14 @@ enable lux-panel.service
 enable luxplayer.service
 disable ssh.service
 disable ssh.socket
+enable docker.service
+enable containerd.service
+disable smartmontools.service
+disable smbd.service
+disable nmbd.service
+disable samba-ad-dc.service
+disable ddclient.service
+disable nfs-client.target
+disable rpc-statd.service
+disable rpcbind.service
+disable rpcbind.socket

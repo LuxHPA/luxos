@@ -1,12 +1,9 @@
 #!/bin/bash
 # Prepares the slot of a PC: the kernel under a fixed name in /boot, where GRUB reads it with the kernel command line of
-# kernel.cfg; the mounts of the containers, of the file shares and of the music.
+# kernel.cfg.
 set -euo pipefail
 
 kver=$(ls "$BUILDROOT/usr/lib/modules")
 mv "$BUILDROOT/boot/vmlinuz-$kver" "$BUILDROOT/boot/vmlinuz"
 cmdline=$(python3 -c 'import json, os; print(" ".join(json.load(open(os.environ["MKOSI_CONFIG"]))["KernelCommandLine"]))')
 echo "set lux_cmdline=\"$cmdline\"" >"$BUILDROOT/boot/kernel.cfg"
-
-cat "$SRCDIR/fstab" >>"$BUILDROOT/etc/fstab"
-mkdir -p "$BUILDROOT/srv/music"
