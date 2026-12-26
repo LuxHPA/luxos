@@ -1,6 +1,6 @@
 // Lux OS panel
 //
-// The admin panel of the appliance, on the home network only and without a login: until the first setup is complete
+// The admin panel of the appliance, on private networks only and without a login: until the first setup is complete
 // it runs the setup, which names the appliance, sets its network, its layout, its music, its media server and the
 // graphics card of LuxDSP, or restores a backup; then it installs, uninstalls and updates the services of the catalog
 // through the Docker Engine of the host and systemd, looks after the archives, the disks and the sources of music, the

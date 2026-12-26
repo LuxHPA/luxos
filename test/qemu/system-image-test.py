@@ -1,7 +1,7 @@
 """Boot test of the Lux OS system image under SeaBIOS or OVMF, built with a version.
 
 Besides the system, it checks the appliance on it: the panel with its setup wizard on port 80, reached from the LAN and
-dropped from outside it, the console with its screen and recovery menu and no shell, the support SSH access and the
+dropped from the internet, the console with its screen and recovery menu and no shell, the support SSH access and the
 state of LuxPlayer across a reboot.
 
 Usage: system-image-test.py <image.raw> <bios|uefi> <workdir>
@@ -46,11 +46,19 @@ def foreground(vm):
     return vm.run("cat /sys/class/tty/tty0/active")[1].strip()
 
 
-# A network namespace with a prefix outside the LAN, on a veth pair the firewall never counts as LAN
+# A network namespace with a public address (192.0.2.2 and 2001:db8:2::2) and with a private one of another network of the
+# home (172.31.0.2 and fd00:2::2), all reached through its end of a veth pair as through a router. The addresses of the
+# machine on the pair stay out of the /64 prefixes the firewall lets in.
 OUTSIDE = ("ip netns add luxout && ip link add luxout0 type veth peer name luxout1 netns luxout && "
-           "ip address add 192.0.2.1/24 dev luxout0 && ip link set luxout0 up && "
-           "ip -n luxout address add 192.0.2.2/24 dev luxout1 && ip -n luxout link set luxout1 up && "
-           "ip -n luxout link set lo up")
+           "ip address add 192.0.2.1/24 dev luxout0 && ip address add fd00:1::1/64 dev luxout0 nodad && "
+           "ip link set luxout0 up && ip -n luxout link set luxout1 up && ip -n luxout link set lo up && "
+           "ip -n luxout address add 192.0.2.2/24 dev luxout1 && ip -n luxout address add fd00:1::2/64 dev luxout1 nodad && "
+           "for a in 172.31.0.2/32 2001:db8:2::2/128 fd00:2::2/128; do ip -n luxout address add $a dev lo; done && "
+           "ip route add 172.31.0.2 via 192.0.2.2 && ip route add 2001:db8:2::2 via fd00:1::2 && "
+           "ip route add fd00:2::2 via fd00:1::2")
+# reach <source> <address of the machine> <port>: the exit code of curl, 28 when the connection is dropped
+REACH = ("reach() { ip netns exec luxout curl -s -o /dev/null --max-time 5 --interface $1 http://$2:$3/; code=$?; "
+         "echo \"$1 port $3: $code\"; return $code; }")
 KEY = "/var/lib/lux/luxtest-key"
 # A stand-in of LuxPlayer that keeps its ID as the player does: made once in the state directory systemd gives it
 PLAYER = base64.b64encode(b"""#!/bin/sh
@@ -115,19 +123,22 @@ def appliance(vm, workdir, firmware):
     results.append(check(vm, "Ctrl+Alt+Del does nothing", f"test \"$(cat /proc/sys/kernel/random/boot_id)\" = {boot}"))
 
     results += [
-        check(vm, "ports 80, 9000 and 8790 go through the LAN chain",
+        check(vm, "ports 80, 9000 and 8790 go through the chain of the private sources",
               "guarded=yes; for tool in iptables ip6tables; do for rule in 'tcp 80' 'tcp 9000' 'tcp 8790' 'udp 8790'; do "
               "$tool -S INPUT | grep -- \"-p ${rule% *} -m ${rule% *} --dport ${rule#* } -j LUX-LAN\" || guarded=no; "
-              "done; done; test $guarded = yes && iptables -S LUX-LAN && luxos-lan-firewall prefixes | grep -x 10.0.2.0/24"),
-        check(vm, "ports 80, 9000 and 8790 dropped from outside the LAN, other ports open",
-              f"{OUTSIDE}; dropped=yes; for port in 80 9000 8790; do ip netns exec luxout curl -s -o /dev/null "
-              "--max-time 5 http://192.0.2.1:$port/; code=$?; echo \"port $port: $code\"; test $code = 28 || dropped=no; "
-              "done; ip netns exec luxout curl -s -o /dev/null --max-time 5 http://192.0.2.1:443/; open=$?; "
-              "echo \"port 443: $open\"; test $dropped = yes && test $open = 7"),
+              "done; done; test $guarded = yes && iptables -S LUX-LAN && ip6tables -S LUX-LAN"),
+        check(vm, "ports 80, 9000 and 8790 dropped from the internet, other ports open",
+              f"{OUTSIDE}; {REACH}; dropped=yes; for port in 80 9000 8790; do "
+              "reach 192.0.2.2 192.0.2.1 $port; test $? = 28 || dropped=no; "
+              "reach 2001:db8:2::2 [fd00:1::1] $port; test $? = 28 || dropped=no; done; "
+              "reach 192.0.2.2 192.0.2.1 443; open=$?; test $dropped = yes && test $open = 7"),
+        # Admin listens on IPv4: over IPv6 the refusal, which is not a drop, tells that the chain let the source in
+        check(vm, "another private network of the home gets through to port 80",
+              f"{REACH}; reach 172.31.0.2 192.0.2.1 80 && {{ reach fd00:2::2 [fd00:1::1] 80; test $? = 7; }}"),
         check(vm, "SSH refuses a short password", "printf 'short\\n' | luxos-ssh enable --password-stdin; test $? = 3"),
         check(vm, "SSH with a password", "printf 'correct horse\\n' | luxos-ssh enable --password-stdin && "
               "luxos-ssh status && test -s /var/lib/lux/ssh/password"),
-        check(vm, "SSH with a key, from the LAN only",
+        check(vm, "SSH with a key, closed to the internet",
               f"rm -f {KEY} {KEY}.pub && ssh-keygen -q -t ed25519 -N '' -f {KEY} && "
               f"luxos-ssh enable --authorized-key \"$(cat {KEY}.pub)\" && luxos-ssh status && "
               f"test ! -e /var/lib/lux/ssh/password && {SSH} sudo -n id -u | grep -x 0 && "

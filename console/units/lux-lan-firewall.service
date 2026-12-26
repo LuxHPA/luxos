@@ -1,20 +1,23 @@
 [Unit]
-Description=Lux LAN-only access to the control panel, the media server and LuxDSP
-# Closed until the network is up: the chain starts with loopback only and NetworkManager adds the LAN prefixes.
+Description=Lux access to Admin, the media server and LuxDSP from private addresses only
+# In place before the network is up, so that the ports are never open to the internet; the service then follows the IPv6
+# prefixes of the machine.
 # nftables.service flushes the whole rule set when it loads, so the chain comes after it.
 DefaultDependencies=no
 After=local-fs.target nftables.service
-Before=network-pre.target docker.service lux-sshd.service
+Before=network-pre.target docker.service lux-sshd.service shutdown.target
 Wants=network-pre.target
+Conflicts=shutdown.target
 
 [Service]
-Type=oneshot
-RemainAfterExit=yes
-ExecStart=/usr/sbin/luxos-lan-firewall refresh
-ExecStart=/usr/sbin/luxos-lan-firewall guard 80
-ExecStart=/usr/sbin/luxos-lan-firewall guard 9000
-ExecStart=/usr/sbin/luxos-lan-firewall guard 8790
-ExecStart=/usr/sbin/luxos-lan-firewall guard 8790 udp
+Type=exec
+ExecStartPre=/usr/sbin/luxos-lan-firewall guard 80
+ExecStartPre=/usr/sbin/luxos-lan-firewall guard 9000
+ExecStartPre=/usr/sbin/luxos-lan-firewall guard 8790
+ExecStartPre=/usr/sbin/luxos-lan-firewall guard 8790 udp
+ExecStart=/usr/sbin/luxos-lan-firewall follow
+Restart=always
+RestartSec=1
 
 [Install]
 WantedBy=multi-user.target

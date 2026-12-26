@@ -7,9 +7,9 @@
 #   luxos-ssh disable
 #       Turns SSH off, closes the open sessions and forgets the credentials.
 #   luxos-ssh status
-#       Prints state, active, user, port and the LAN prefixes allowed to connect, one key=value per line.
+#       Prints state, active, user and port, one key=value per line.
 #
-# lux-sshd.service keeps port 22 reachable from the LAN only, through luxos-lan-firewall.
+# lux-sshd.service keeps port 22 closed to the internet, through luxos-lan-firewall.
 #
 # Exit codes: 0 done, 1 failed, 2 wrong usage, 3 credentials refused (no credentials, password shorter than 8
 # characters or with control characters, malformed key).
@@ -100,7 +100,6 @@ status() {
     echo "active=$active"
     echo "user=$SUPPORT_USER"
     echo "port=$PORT"
-    echo "lan=$(/usr/sbin/luxos-lan-firewall prefixes | paste -sd ' ')"
 }
 
 ((EUID == 0)) || fail "needs root"

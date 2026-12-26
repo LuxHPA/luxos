@@ -2,7 +2,7 @@ namespace LuxOs.Panel.Support;
 
 /// <summary>
 /// The SSH access for assistance: off by default, turned on from the panel with a public key or a password set at that
-/// moment, reachable from the home network only, turned off from the panel
+/// moment, reachable from private networks only, turned off from the panel
 /// </summary>
 public interface ISupportAccess
 {

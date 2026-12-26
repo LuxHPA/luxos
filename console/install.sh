@@ -10,7 +10,6 @@ root=$1
 binary=${2:-}
 
 install -D -m 0755 "$here/bin/luxos-lan-firewall" "$root/usr/sbin/luxos-lan-firewall"
-install -D -m 0755 "$here/bin/nm-dispatcher-lux-lan" "$root/usr/lib/NetworkManager/dispatcher.d/90-lux-lan"
 install -D -m 0755 "$here/bin/luxos-ssh" "$root/usr/sbin/luxos-ssh"
 install -D -m 0644 "$here/config/sshd_config" "$root/etc/ssh/sshd_config.d/lux.conf"
 install -D -m 0644 "$here/config/pam-sshd" "$root/etc/pam.d/sshd"

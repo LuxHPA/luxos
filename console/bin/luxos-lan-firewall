@@ -1,62 +1,74 @@
 #!/bin/bash
-# Keeps TCP and UDP ports of Lux OS reachable from the LAN only: loopback and the prefixes reachable without a router on the
-# Ethernet and Wi-Fi interfaces. One chain, LUX-LAN, holds the allowed sources for IPv4 and IPv6; every guarded port
-# jumps to it from INPUT, which sees the services on the host network.
+# Keeps TCP and UDP ports of Lux OS closed to the internet: every private source reaches them, whatever network or VPN of
+# the home it is on. One chain, LUX-LAN, holds the allowed sources for IPv4 and IPv6; every guarded port jumps to it from
+# INPUT, which sees the services on the host network.
 #
-#   luxos-lan-firewall refresh
-#       Rewrites the allowed sources from the current routes, in one transaction per family.
+# The allowed sources are the private networks LuxDSP counts as local: those of RFC 1918, loopback, link-local, the
+# unique local IPv6 addresses, and the /64 prefixes of the global IPv6 addresses of this machine.
+#
+#   luxos-lan-firewall follow
+#       Adds the prefixes of this machine and keeps them current: the router can give or change them at any time.
 #   luxos-lan-firewall guard PORT [tcp|udp]
-#       Sends PORT of the protocol, TCP by default, through the chain; the chain is created first, with the current
-#       prefixes.
+#       Sends PORT of the protocol, TCP by default, through the chain; the chain is created first, without the
+#       prefixes of this machine.
 #   luxos-lan-firewall unguard PORT [tcp|udp]
 #       Takes PORT of the protocol, TCP by default, out of the chain.
-#   luxos-lan-firewall prefixes
-#       Prints the allowed prefixes, one per line.
 #
 # Exit codes: 0 done, 1 failed, 2 wrong usage.
 set -euo pipefail
 
 readonly CHAIN=LUX-LAN
+readonly PRIVATE_4=(10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0.0/16)
+readonly PRIVATE_6=(fe80::/10 fc00::/7)
 
 usage() {
-    echo "usage: luxos-lan-firewall refresh | guard PORT [tcp|udp] | unguard PORT [tcp|udp] | prefixes" >&2
+    echo "usage: luxos-lan-firewall follow | guard PORT [tcp|udp] | unguard PORT [tcp|udp]" >&2
     exit 2
 }
 
-# The prefixes reachable without a router on the LAN interfaces: Ethernet and Wi-Fi, not containers or bridges.
-lan_prefixes() {
-    ip -o "-$1" route show table main 2>/dev/null |
-        awk '$1 != "default" && $0 !~ / via / {
-                 dev = ""
-                 for (i = 2; i < NF; i++) if ($i == "dev") dev = $(i + 1)
-                 if (dev !~ /^(lo|docker|br-|veth|virbr|vnet|tun|tap|wg)/) print $1
-             }' |
-        sort -u
+# The /64 prefixes of the IPv6 addresses of this machine beyond the loopback and the link
+own_prefixes() {
+    ip -6 -o address show up |
+        awk '!/ scope (host|link) / { sub("/.*", "", $4); print $4 "/64" }' |
+        sort
 }
 
-refresh() {
-    local family tool prefix
-    for family in 4 6; do
-        tool=iptables
-        [[ $family == 6 ]] && tool=ip6tables
-        # Declaring the chain in a restore flushes it: the new list replaces the old one in one transaction
-        {
-            echo "*filter"
-            echo ":$CHAIN - [0:0]"
-            echo "-A $CHAIN -i lo -j RETURN"
-            for prefix in $(lan_prefixes "$family"); do
-                echo "-A $CHAIN -s $prefix -j RETURN"
-            done
-            echo "-A $CHAIN -j DROP"
-            echo "COMMIT"
-        } | "$tool-restore" -w --noflush
-    done
+# write_chain <restore command> <source>...
+write_chain() {
+    local restore=$1
+    shift
+    # Declaring the chain in a restore flushes it: the new list replaces the old one in one transaction
+    {
+        echo "*filter"
+        echo ":$CHAIN - [0:0]"
+        echo "-A $CHAIN -i lo -j RETURN"
+        printf -- "-A $CHAIN -s %s -j RETURN\n" "$@"
+        echo "-A $CHAIN -j DROP"
+        echo "COMMIT"
+    } | "$restore" -w --noflush
+}
+
+follow() {
+    ip -6 -o monitor address | {
+        written=unknown
+        while
+            prefixes=$(own_prefixes)
+            if [[ $prefixes != "$written" ]]; then
+                write_chain ip6tables-restore "${PRIVATE_6[@]}" $prefixes
+                written=$prefixes
+            fi
+            read -r _
+        do :; done
+    }
 }
 
 guard() {
     local tool
     for tool in iptables ip6tables; do
-        "$tool" -w -n -L "$CHAIN" >/dev/null 2>&1 || refresh
+        "$tool" -w -n -L "$CHAIN" >/dev/null 2>&1 || {
+            write_chain iptables-restore "${PRIVATE_4[@]}"
+            write_chain ip6tables-restore "${PRIVATE_6[@]}"
+        }
         "$tool" -w -C INPUT -p "$2" --dport "$1" -j "$CHAIN" 2>/dev/null ||
             "$tool" -w -I INPUT -p "$2" --dport "$1" -j "$CHAIN"
     done
@@ -80,9 +92,8 @@ protocol() {
 ((EUID == 0)) || { echo "luxos-lan-firewall: needs root" >&2; exit 1; }
 (($# >= 1)) || usage
 case $1 in
-refresh) (($# == 1)) || usage; refresh ;;
+follow) (($# == 1)) || usage; follow ;;
 guard) (($# == 2 || $# == 3)) || usage; port "$2"; protocol "${3:-tcp}"; guard "$2" "${3:-tcp}" ;;
 unguard) (($# == 2 || $# == 3)) || usage; port "$2"; protocol "${3:-tcp}"; unguard "$2" "${3:-tcp}" ;;
-prefixes) (($# == 1)) || usage; { lan_prefixes 4; lan_prefixes 6; } ;;
 *) usage ;;
 esac
