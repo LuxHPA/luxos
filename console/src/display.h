@@ -38,7 +38,6 @@ typedef struct {
     int width, height, stride, bits;
     int red, green, blue; /* bit offsets */
     int active;
-    int graphics;
     struct termios saved;
     unsigned char pending[64];
     int pending_length;
@@ -47,7 +46,8 @@ typedef struct {
 /* Takes the terminal on standard input. Without a framebuffer, `framebuffer` is -1 and the console writes text. */
 int display_open(display_t *display);
 void display_close(display_t *display);
-/* Makes the canvas match the framebuffer size; returns 1 when it was resized. */
+/* Follows the framebuffer, which can come, change and go while the console runs, and makes the canvas match its size;
+ * returns 1 when the screen has to be drawn again. */
 int display_fit(display_t *display, canvas_t *canvas);
 void display_present(display_t *display, const canvas_t *canvas);
 void display_text(display_t *display, const char *text);

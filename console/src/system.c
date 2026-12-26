@@ -89,19 +89,25 @@ int addresses_all(address_t *out, int max)
     return collect(out, max, 1);
 }
 
+const service_t services[SERVICE_COUNT] = {
+    [SERVICE_ADMIN] = {"Admin", NULL, "luxos-panel", 80, NULL},
+    [SERVICE_LUXDSP] = {"LuxDSP", "luxdsp", "luxdsp", 8790, NULL},
+    [SERVICE_LMS] = {"LMS", "lms", "lms", 9000, NULL},
+    /* The port the Roon app connects to */
+    [SERVICE_ROON] = {"Roon", "roon", "roonserver", 9332, "Roon app"},
+};
+
 static void mark_service(status_t *status, const char *name)
 {
-    if (strcmp(name, "luxdsp") == 0)
-        status->luxdsp = 1;
-    else if (strcmp(name, "lms") == 0)
-        status->lms = 1;
-    else if (strcmp(name, "roon") == 0)
-        status->roon = 1;
+    for (int i = 0; i < SERVICE_COUNT; i++)
+        if (services[i].name && strcmp(name, services[i].name) == 0)
+            status->service[i] = SERVICE_STARTING;
 }
 
 void services_read(const char *path, status_t *status)
 {
-    status->luxdsp = status->lms = status->roon = 0;
+    for (int i = 0; i < SERVICE_COUNT; i++)
+        status->service[i] = services[i].name ? SERVICE_ABSENT : SERVICE_STARTING;
     FILE *f = fopen(path, "r");
     if (!f)
         return;
@@ -140,7 +146,27 @@ int status_equal(const status_t *a, const status_t *b)
     return memcmp(a, b, sizeof(*a)) == 0;
 }
 
+const char *service_note(const service_t *service, service_state_t state)
+{
+    if (state == SERVICE_STOPPED)
+        return "Stopped";
+    return state == SERVICE_READY ? service->app : "Starting";
+}
+
+void service_url(char *out, size_t size, const service_t *service, const char *host)
+{
+    if (service->port == 80)
+        snprintf(out, size, "http://%s", host);
+    else
+        snprintf(out, size, "http://%s:%d", host, service->port);
+}
+
 int ssh_enabled(void)
 {
     return access(SSH_ENABLED_FILE, F_OK) == 0;
+}
+
+int docker_installed(void)
+{
+    return access(DOCKER_UNIT, F_OK) == 0;
 }

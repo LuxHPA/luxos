@@ -97,20 +97,20 @@ static void taper_title(canvas_t *canvas, const fonts_t *fonts, double x, double
 
 typedef struct {
     const char *label;
+    const char *note; /* shown in place of the addresses */
     char named[128];
     char numeric[MAX_ADDRESSES][96];
-    int numerics;
-    const char *plain;
 } service_row_t;
 
-static void service_row(service_row_t *row, const char *label, const status_t *status, const char *port)
+static void service_row(service_row_t *row, const service_t *service, service_state_t state, const status_t *status)
 {
-    memset(row, 0, sizeof(*row));
-    row->label = label;
-    snprintf(row->named, sizeof(row->named), "http://%s.local%s", status->hostname, port);
+    char host[80];
+    row->label = service->label;
+    row->note = service_note(service, state);
+    snprintf(host, sizeof(host), "%s.local", status->hostname);
+    service_url(row->named, sizeof(row->named), service, host);
     for (int i = 0; i < status->addresses; i++)
-        snprintf(row->numeric[row->numerics++], sizeof(row->numeric[0]), "http://%s%s", status->address[i].address,
-                 port);
+        service_url(row->numeric[i], sizeof(row->numeric[0]), service, status->address[i].address);
 }
 
 void view_screen(canvas_t *canvas, const fonts_t *fonts, const status_t *status)
@@ -138,18 +138,11 @@ void view_screen(canvas_t *canvas, const fonts_t *fonts, const status_t *status)
         return;
     }
 
-    service_row_t rows[4];
+    service_row_t rows[SERVICE_COUNT];
     int n = 0;
-    service_row(&rows[n++], "Admin", status, "");
-    if (status->luxdsp)
-        service_row(&rows[n++], "LuxDSP", status, ":8790");
-    if (status->lms)
-        service_row(&rows[n++], "LMS", status, ":9000");
-    if (status->roon) {
-        memset(&rows[n], 0, sizeof(rows[n]));
-        rows[n].label = "Roon";
-        rows[n++].plain = "Roon app";
-    }
+    for (int i = 0; i < SERVICE_COUNT; i++)
+        if (status->service[i] != SERVICE_ABSENT)
+            service_row(&rows[n++], &services[i], status->service[i], status);
 
     style_t label = label_style(fonts, u);
     style_t value = style(fonts->mono, 14 * u, 400);
@@ -157,22 +150,22 @@ void view_screen(canvas_t *canvas, const fonts_t *fonts, const status_t *status)
     double label_width = 0, named_width = 0;
     for (int i = 0; i < n; i++) {
         label_width = fmax(label_width, text_width(&label, rows[i].label));
-        if (!rows[i].plain)
+        if (!rows[i].note)
             named_width = fmax(named_width, text_width(&value, rows[i].named));
     }
     double column_a = x + label_width + 36 * u, column_b = column_a + named_width + 36 * u;
     double row_height = 44 * u, line_height = 24 * u;
     for (int i = 0; i < n; i++) {
         text_draw(canvas, &label, x, y, rows[i].label, rgb_hex(LUX_TEXT_2), 1);
-        if (rows[i].plain) {
-            text_draw(canvas, &plain, column_a, y, rows[i].plain, rgb_hex(LUX_TEXT_2), 1);
+        if (rows[i].note) {
+            text_draw(canvas, &plain, column_a, y, rows[i].note, rgb_hex(LUX_TEXT_2), 1);
             y += row_height;
             continue;
         }
         text_draw(canvas, &value, column_a, y, rows[i].named, rgb_hex(LUX_TEXT_1), 1);
-        for (int j = 0; j < rows[i].numerics; j++)
+        for (int j = 0; j < status->addresses; j++)
             text_draw(canvas, &value, column_b, y + j * line_height, rows[i].numeric[j], rgb_hex(LUX_TEXT_1), 1);
-        y += row_height + (rows[i].numerics > 1 ? (rows[i].numerics - 1) * line_height : 0);
+        y += row_height + (status->addresses - 1) * line_height;
     }
 }
 

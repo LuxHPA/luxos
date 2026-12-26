@@ -1,10 +1,11 @@
 /* lux-console: the local console of Lux OS.
  *
- *   lux-console screen        the screen with the mark, the name and the addresses (first terminal)
+ *   lux-console screen        the screen with the mark, the name and the services (first terminal)
  *   lux-console menu          the recovery menu (second terminal)
  *   lux-console splash DIR    writes the images of the boot splash into DIR
  */
 #include "display.h"
+#include "probe.h"
 #include "system.h"
 #include "views.h"
 
@@ -47,24 +48,20 @@ static void text_screen(display_t *d, const status_t *s)
     if (s->addresses == 0) {
         n += snprintf(buffer + n, sizeof(buffer) - n, "  Network not connected\r\n");
     } else {
-        n += snprintf(buffer + n, sizeof(buffer) - n, "  Admin          http://%s.local", s->hostname);
-        for (int i = 0; i < s->addresses; i++)
-            n += snprintf(buffer + n, sizeof(buffer) - n, "  http://%s", s->address[i].address);
-        n += snprintf(buffer + n, sizeof(buffer) - n, "\r\n");
-        if (s->luxdsp) {
-            n += snprintf(buffer + n, sizeof(buffer) - n, "  LuxDSP         http://%s.local:8790", s->hostname);
-            for (int i = 0; i < s->addresses; i++)
-                n += snprintf(buffer + n, sizeof(buffer) - n, "  http://%s:8790", s->address[i].address);
+        char host[80], url[128];
+        snprintf(host, sizeof(host), "%s.local", s->hostname);
+        for (int i = 0; i < SERVICE_COUNT; i++) {
+            if (s->service[i] == SERVICE_ABSENT)
+                continue;
+            const char *note = service_note(&services[i], s->service[i]);
+            service_url(url, sizeof(url), &services[i], host);
+            n += snprintf(buffer + n, sizeof(buffer) - n, "  %-14s %s", services[i].label, note ? note : url);
+            for (int j = 0; j < s->addresses && !note; j++) {
+                service_url(url, sizeof(url), &services[i], s->address[j].address);
+                n += snprintf(buffer + n, sizeof(buffer) - n, "  %s", url);
+            }
             n += snprintf(buffer + n, sizeof(buffer) - n, "\r\n");
         }
-        if (s->lms) {
-            n += snprintf(buffer + n, sizeof(buffer) - n, "  LMS            http://%s.local:9000", s->hostname);
-            for (int i = 0; i < s->addresses; i++)
-                n += snprintf(buffer + n, sizeof(buffer) - n, "  http://%s:9000", s->address[i].address);
-            n += snprintf(buffer + n, sizeof(buffer) - n, "\r\n");
-        }
-        if (s->roon)
-            snprintf(buffer + n, sizeof(buffer) - n, "  Roon           Roon app\r\n");
     }
     display_text(d, buffer);
 }
@@ -110,14 +107,21 @@ static int run_screen(void)
     fonts_t fonts;
     if (display_open(&d) != 0)
         return 1;
-    int graphics = d.framebuffer >= 0 && fonts_open(&fonts, FONT_DIR) == 0;
+    int drawable = fonts_open(&fonts, FONT_DIR) == 0;
     canvas_t canvas = {0};
-    status_t status, shown;
-    status_read(&status);
+    status_t status, shown = {0};
+    probe_t probes[SERVICE_COUNT] = {0};
     int dirty = 1;
     for (;;) {
-        if (graphics && display_fit(&d, &canvas))
+        /* The signals and the keyboard, then the checks of the services */
+        struct pollfd p[2 + SERVICE_COUNT] = {{d.signals, POLLIN, 0}, {d.tty, POLLIN, 0}};
+        status_read(&status);
+        probes_start(probes, &status, p + 2, now_ms());
+        if (!status_equal(&status, &shown))
             dirty = 1;
+        if (display_fit(&d, &canvas))
+            dirty = 1;
+        int graphics = drawable && d.framebuffer >= 0;
         if (dirty && d.active) {
             if (graphics) {
                 view_screen(&canvas, &fonts, &status);
@@ -128,8 +132,7 @@ static int run_screen(void)
             shown = status;
             dirty = 0;
         }
-        struct pollfd p[2] = {{d.signals, POLLIN, 0}, {d.tty, POLLIN, 0}};
-        int ready = poll(p, 2, 2000);
+        int ready = poll(p, 2 + SERVICE_COUNT, 2000);
         if (ready < 0 && errno != EINTR)
             break;
         if (p[0].revents & POLLIN) {
@@ -148,9 +151,7 @@ static int run_screen(void)
             while (display_keys(&d, keys, 16) > 0)
                 ; /* The screen takes no keys */
         }
-        status_read(&status);
-        if (!status_equal(&status, &shown))
-            dirty = 1;
+        probes_advance(probes, p + 2, now_ms());
     }
     display_close(&d);
     return 0;
@@ -174,13 +175,15 @@ static const char *const item_names[ITEM_COUNT] = {
     "Configure network", "Reset Ethernet to DHCP", "Show addresses", "Restart Docker",
     "Enable SSH",        "Disable SSH",            "Reboot",         "Shut down",
 };
+_Static_assert(ITEM_COUNT <= MENU_MAX_ITEMS, "the view holds every item");
 
 typedef struct {
     display_t d;
     fonts_t fonts;
-    int graphics;
+    int drawable;
     canvas_t canvas;
     menu_view_t view;
+    int item[ITEM_COUNT]; /* the items this system has, in the order of the view */
     int action; /* the item whose dialog is open */
     char password[2][128];
     char lines[DIALOG_MAX_LINES][128];
@@ -190,20 +193,19 @@ typedef struct {
 
 static void menu_render(menu_t *m)
 {
-    m->view.items = ITEM_COUNT;
     int on = ssh_enabled();
-    for (int i = 0; i < ITEM_COUNT; i++) {
-        m->view.item[i] = item_names[i];
-        m->view.disabled[i] = (i == ITEM_SSH_ON && on) || (i == ITEM_SSH_OFF && !on);
+    for (int i = 0; i < m->view.items; i++) {
+        m->view.item[i] = item_names[m->item[i]];
+        m->view.disabled[i] = m->item[i] == (on ? ITEM_SSH_ON : ITEM_SSH_OFF);
     }
     if (m->view.disabled[m->view.selected]) {
-        /* The selection leaves an item that has just turned off */
-        m->view.selected = m->view.selected == ITEM_SSH_ON ? ITEM_SSH_OFF : ITEM_SSH_ON;
+        /* The selection leaves an item that has just turned off for the other of the pair */
+        m->view.selected += on ? 1 : -1;
     }
     if (!m->d.active)
         return;
-    if (m->graphics) {
-        display_fit(&m->d, &m->canvas);
+    display_fit(&m->d, &m->canvas);
+    if (m->drawable && m->d.framebuffer >= 0) {
         view_menu(&m->canvas, &m->fonts, &m->view);
         display_present(&m->d, &m->canvas);
     } else {
@@ -402,7 +404,7 @@ static void confirm(menu_t *m, int action, const char *title, const char *button
 
 static void activate(menu_t *m)
 {
-    switch (m->view.selected) {
+    switch (m->item[m->view.selected]) {
     case ITEM_NETWORK:
         configure_network(m);
         break;
@@ -488,7 +490,7 @@ static void move_selection(menu_t *m, int step)
     int i = m->view.selected;
     for (;;) {
         i += step;
-        if (i < 0 || i >= ITEM_COUNT)
+        if (i < 0 || i >= m->view.items)
             return;
         if (!m->view.disabled[i]) {
             m->view.selected = i;
@@ -558,7 +560,10 @@ static int run_menu(void)
     static menu_t m;
     if (display_open(&m.d) != 0)
         return 1;
-    m.graphics = m.d.framebuffer >= 0 && fonts_open(&m.fonts, FONT_DIR) == 0;
+    m.drawable = fonts_open(&m.fonts, FONT_DIR) == 0;
+    for (int i = 0; i < ITEM_COUNT; i++)
+        if (i != ITEM_DOCKER || docker_installed())
+            m.item[m.view.items++] = i;
     menu_render(&m);
     while (!m.quit) {
         int timeout = -1;

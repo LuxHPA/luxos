@@ -1,13 +1,13 @@
 #!/bin/bash
 # Installs into a root file system the access to Lux OS that does not need the browser: the support SSH access, the
-# LAN-only firewall and the choice of the Wi-Fi card. With the lux-console binary, also the console: the program, its
-# fonts and the boot splash. Each comes with its systemd units and configuration.
-# Usage: install.sh <root> [<lux-console binary>]
+# firewall that keeps the internet out, and the console with its program, its fonts and the boot splash. Each comes with
+# its systemd units and configuration.
+# Usage: install.sh <root> <lux-console binary>
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
 root=$1
-binary=${2:-}
+binary=$2
 
 install -D -m 0755 "$here/bin/luxos-lan-firewall" "$root/usr/sbin/luxos-lan-firewall"
 install -D -m 0755 "$here/bin/luxos-ssh" "$root/usr/sbin/luxos-ssh"
@@ -25,8 +25,6 @@ install -D -m 0644 "$here/config/logind.conf" "$root/usr/lib/systemd/logind.conf
 install -D -m 0644 "$here/config/system.conf" "$root/usr/lib/systemd/system.conf.d/lux-console.conf"
 install -d "$root/etc/systemd/system"
 ln -sfn /dev/null "$root/etc/systemd/system/ctrl-alt-del.target"
-
-[[ -n $binary ]] || exit 0
 
 install -D -m 0755 "$binary" "$root/usr/bin/lux-console"
 install -d "$root/usr/share/lux/console/fonts"

@@ -27,6 +27,7 @@ static void raw_mode(display_t *d)
     tcsetattr(d->tty, TCSANOW, &t);
 }
 
+/* Takes the switches between terminals, and with a framebuffer the drawing, from the kernel */
 static void process_mode(display_t *d)
 {
     struct vt_mode mode = {0};
@@ -34,7 +35,10 @@ static void process_mode(display_t *d)
     mode.relsig = SIGUSR1;
     mode.acqsig = SIGUSR2;
     ioctl(d->tty, VT_SETMODE, &mode);
-    d->graphics = ioctl(d->tty, KDSETMODE, KD_GRAPHICS) == 0;
+    ioctl(d->tty, KDSETMODE, d->framebuffer >= 0 ? KD_GRAPHICS : KD_TEXT);
+    if (d->framebuffer < 0)
+        /* Text: no cursor, the screen cleared */
+        display_text(d, "\033[?25l\033[2J\033[H");
     struct vt_stat state;
     d->active = ioctl(d->tty, VT_GETSTATE, &state) == 0 ? state.v_active == d->vt : 1;
 }
@@ -72,6 +76,25 @@ static int map_framebuffer(display_t *d)
     return 1;
 }
 
+/* Follows the framebuffer: it comes with the graphics driver, which can load after the console or take the place of the
+ * framebuffer of the firmware. Returns 1 when it came or went. */
+static int follow_framebuffer(display_t *d)
+{
+    int had = d->framebuffer >= 0;
+    if (had && map_framebuffer(d) >= 0)
+        return 0;
+    if (had) {
+        unmap(d);
+        close(d->framebuffer);
+    }
+    d->framebuffer = open(FRAMEBUFFER, O_RDWR | O_CLOEXEC);
+    if (d->framebuffer >= 0 && map_framebuffer(d) < 0) {
+        close(d->framebuffer);
+        d->framebuffer = -1;
+    }
+    return had || d->framebuffer >= 0;
+}
+
 int display_open(display_t *d)
 {
     memset(d, 0, sizeof(*d));
@@ -103,19 +126,8 @@ int display_open(display_t *d)
 
     tcgetattr(d->tty, &d->saved);
     raw_mode(d);
-    d->framebuffer = open(FRAMEBUFFER, O_RDWR | O_CLOEXEC);
-    if (d->framebuffer >= 0 && map_framebuffer(d) < 0) {
-        close(d->framebuffer);
-        d->framebuffer = -1;
-    }
-    if (d->framebuffer >= 0) {
-        process_mode(d);
-    } else {
-        struct vt_stat state;
-        d->active = ioctl(d->tty, VT_GETSTATE, &state) == 0 ? state.v_active == d->vt : 1;
-        /* Text: no cursor, the screen cleared */
-        display_text(d, "\033[?25l\033[2J\033[H");
-    }
+    follow_framebuffer(d);
+    process_mode(d);
     return 0;
 }
 
@@ -133,10 +145,12 @@ void display_close(display_t *d)
 
 int display_fit(display_t *d, canvas_t *canvas)
 {
+    int changed = follow_framebuffer(d);
+    if (changed)
+        process_mode(d);
     if (d->framebuffer < 0)
-        return 0;
-    map_framebuffer(d);
-    if (canvas->pixels && canvas->width == d->width && canvas->height == d->height)
+        return changed;
+    if (!changed && canvas->pixels && canvas->width == d->width && canvas->height == d->height)
         return 0;
     canvas_free(canvas);
     if (canvas_init(canvas, d->width, d->height) != 0)
@@ -297,14 +311,9 @@ void display_suspend(display_t *d)
 
 void display_resume(display_t *d)
 {
-    display_text(d, "\033]R\033[0m\033[2J\033[H\033[?25l");
+    display_text(d, "\033]R\033[0m\033[2J\033[H");
     raw_mode(d);
     tcflush(d->tty, TCIFLUSH);
     d->pending_length = 0;
-    if (d->framebuffer >= 0) {
-        process_mode(d);
-    } else {
-        struct vt_stat state;
-        d->active = ioctl(d->tty, VT_GETSTATE, &state) == 0 ? state.v_active == d->vt : 1;
-    }
+    process_mode(d);
 }

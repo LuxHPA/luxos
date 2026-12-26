@@ -1,5 +1,0 @@
-#!/bin/bash
-# Installs the SSH access, the LAN firewall and the choice of the Wi-Fi card, without the console on the screen.
-set -euo pipefail
-
-"$SRCDIR/console/install.sh" "$BUILDROOT"

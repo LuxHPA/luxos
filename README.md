@@ -14,7 +14,7 @@ To download, install and use Lux OS, see the [user guide](https://luxhpa.github.
 | `image/` | The system image for PCs, built with [mkosi](https://github.com/systemd/mkosi) |
 | `rpi/` | The system image for the Raspberry Pi |
 | `panel/` | Admin, the web interface of the appliance |
-| `console/` | The screen of the PC, the recovery menu, SSH and the LAN firewall ([README](console/README.md)) |
+| `console/` | The screen of the PC and of the Raspberry Pi, the recovery menu, SSH and the firewall ([README](console/README.md)) |
 | `stick/` | The live system of the installation stick |
 | `installer/` | The installation page of the stick |
 | `build/` | The build scripts |
