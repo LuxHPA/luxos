@@ -2,8 +2,8 @@ using Docker.DotNet.Models;
 using LuxOs.Panel.Catalog;
 using LuxOs.Panel.Configuration;
 using LuxOs.Panel.Graphics;
+using LuxOs.Panel.HostSystem;
 using LuxOs.Panel.Operations;
-using LuxOs.Panel.Releases;
 using LuxOs.Panel.Setup;
 using Microsoft.Extensions.Options;
 
@@ -17,14 +17,14 @@ public sealed class ServiceCatalogTests
     #region Fields
 
     /// <summary>
-    /// The catalog of an appliance
+    /// The catalog of a PC
     /// </summary>
     private readonly ServiceCatalog _catalog = Catalog(new PanelOptions
     {
         DataRoot = "/var/lib/lux",
         MusicPath = "/srv/music",
         TimeZone = "Europe/Rome",
-    });
+    }, Machines.Pc);
 
     #endregion
 
@@ -87,22 +87,15 @@ public sealed class ServiceCatalogTests
         Assert.Equal(UpdatePolicy.Image, this._catalog[ServiceId.Roon].Update);
     }
 
+    /// <summary>
+    /// A Raspberry Pi has the services of a PC but Roon Server
+    /// </summary>
     [Fact]
-    public void AdminOfThePlayerImageComesWithLuxOs()
+    public void RaspberryPiHasNoRoon()
     {
-        ServiceCatalog catalog = Catalog(new PanelOptions { PlayerOnly = true });
-        SemanticVersion version = new SemanticVersion(0, 2, 0);
-        Uri download = new Uri("http://localhost/");
-        UpdateResult result = new UpdateResult(
-            DateTimeOffset.UnixEpoch,
-            new Available<SystemRelease?>(new SystemRelease(version, "luxos-rpi-0.2.0.raucb", download, download), null),
-            new Available<LuxRelease?>(null, null),
-            new Dictionary<ServiceId, Available<SemanticVersion?>>());
-        CatalogEntry admin = catalog[ServiceId.Panel];
+        ServiceCatalog raspberryPi = Catalog(new PanelOptions(), Machines.RaspberryPi);
 
-        Assert.Equal([ServiceId.Panel, ServiceId.LuxPlayer], catalog.Shown);
-        Assert.Equal(version, ServiceUpdates.Available(result, admin).Version);
-        Assert.Null(ServiceUpdates.Update(result, new LuxOs.Panel.Operations.ServiceStatus(admin, ServiceState.Running, "0.1.0", null)));
+        Assert.Equal(this._catalog.Shown.Except([ServiceId.Roon]), raspberryPi.Shown);
     }
 
     [Fact]
@@ -145,9 +138,10 @@ public sealed class ServiceCatalogTests
     /// The catalog of an appliance with some settings
     /// </summary>
     /// <param name="options">The settings of the panel</param>
+    /// <param name="platform">The machine of the appliance</param>
     /// <returns>The catalog</returns>
-    private static ServiceCatalog Catalog(PanelOptions options) =>
-        new ServiceCatalog(Options.Create(options), new ApplianceStore(Options.Create(options)));
+    private static ServiceCatalog Catalog(PanelOptions options, HostPlatform platform) =>
+        new ServiceCatalog(Options.Create(options), new ApplianceStore(Options.Create(options)), platform);
 
     /// <summary>
     /// The settings of the container of LuxDSP on the host on an appliance that gives it a graphics card
@@ -162,7 +156,7 @@ public sealed class ServiceCatalogTests
             PanelOptions options = new PanelOptions { DataRoot = root };
             ApplianceStore store = new ApplianceStore(Options.Create(options));
             store.UpdateAsync(settings => settings with { Graphics = graphics }).GetAwaiter().GetResult();
-            ContainerBlueprint luxDsp = new ServiceCatalog(Options.Create(options), store)[ServiceId.LuxDsp].Container!;
+            ContainerBlueprint luxDsp = new ServiceCatalog(Options.Create(options), store, Machines.Pc)[ServiceId.LuxDsp].Container!;
             return luxDsp.Parameters(ServiceId.LuxDsp, "0.4.0").HostConfig!;
         }
         finally

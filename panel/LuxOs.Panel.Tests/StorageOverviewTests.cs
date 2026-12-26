@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using LuxOs.Panel.Alerts;
 using LuxOs.Panel.Configuration;
 using LuxOs.Panel.HostSystem;
@@ -105,7 +104,7 @@ public sealed class StorageOverviewTests : IDisposable
     [Fact]
     public async Task DisksAreReadWithoutZfs()
     {
-        ZfsArchiveHost archives = new ZfsArchiveHost(new HostShell(), Options.Create(new PanelOptions()), new HostPlatform("luxos-rpi", Architecture.Arm64, false, true));
+        ZfsArchiveHost archives = new ZfsArchiveHost(new HostShell(), Options.Create(new PanelOptions()), Machines.RaspberryPi);
         StorageOverview overview = await this.OverviewAsync(archives, new OneArchive(s_vault), []);
 
         StorageSnapshot snapshot = await overview.ReadAsync(true, CancellationToken.None);

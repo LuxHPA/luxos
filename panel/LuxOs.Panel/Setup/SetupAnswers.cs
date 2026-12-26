@@ -39,7 +39,8 @@ public sealed class SetupAnswers
     public IReadOnlyList<MusicLocation> RestoredMusic { get; set; } = [];
 
     /// <summary>
-    /// Whether a source of music of the restored configuration is missing on this host, which asks for the music again
+    /// Whether a source of music of the restored configuration is missing on this host, which asks for the music of the
+    /// media server again
     /// </summary>
     public bool MusicMissing { get; set; }
 

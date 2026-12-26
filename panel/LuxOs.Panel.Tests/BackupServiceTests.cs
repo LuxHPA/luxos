@@ -55,7 +55,7 @@ public sealed class BackupServiceTests : IDisposable
             options.DataRoot = Path.Combine(this._folder, "data");
             options.DockerEndpoint = this._engine.Endpoint;
         });
-        HostStandIns.Add(services, false);
+        HostStandIns.Add(services);
         services.AddSingleton<IHostApplicationLifetime, NoLifetime>();
         services.AddSingleton<IUnitManager, UnmanagedUnits>();
         services.AddSingleton<ApplianceStore>();

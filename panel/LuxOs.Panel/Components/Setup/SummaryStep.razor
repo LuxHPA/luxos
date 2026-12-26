@@ -8,8 +8,8 @@
 @inject NetworkChanges NetworkChanges
 
 @*
-    What the setup does, then doing it: the name and the addresses, the time zone of the browser, the sound card,
-    the music, the sources of a restored configuration first, and the services with their addresses; the tasks one under
+    What the setup does, then doing it: the name and the addresses, the time zone of the browser, the music, the
+    sources of a restored configuration first, the sound card and the services with their addresses; the tasks one under
     the other while they run, the failed one with its reason and the command to go on from it; while the host restarts,
     its new address
 *@
@@ -21,25 +21,22 @@
         <KeyValue Key="@L["setup.network.newAddress"]" Mono>@address</KeyValue>
     }
     <KeyValue Key="@L["setup.summary.timeZone"]">@(_timeZone ?? "—")</KeyValue>
-    @if (Answers.SoundCard is SoundChoice sound)
-    {
-        <KeyValue Key="@L["setup.steps.soundCard"]">@L.SoundOutput(sound)</KeyValue>
-    }
-    @if (Answers.MediaServer is not null)
+    @if (Answers.MediaServer is not null || Answers.RestoredMusic.Count > 0)
     {
         <MusicSummary />
     }
+    @if (Wizard.Steps.Contains(SetupStep.SoundCard) && Answers.SoundCard is SoundChoice sound)
+    {
+        <KeyValue Key="@L["setup.steps.soundCard"]">@L.SoundOutput(sound)</KeyValue>
+    }
 </dl>
-@if (Wizard.InstallsServices)
-{
-    <h3 class="data-rows-title">@L["setup.summary.services"]</h3>
-    <dl class="data-rows">
-        @foreach (ServiceAddress service in Addresses)
-        {
-            <KeyValue @key="service.Service" Key="@Catalog[service.Service].Name" Mono="@(service.Address is not null)">@(service.Address ?? (service.Service == ServiceId.Roon ? L["setup.summary.roonApp"] : "—"))</KeyValue>
-        }
-    </dl>
-}
+<h3 class="data-rows-title">@L["setup.summary.services"]</h3>
+<dl class="data-rows">
+    @foreach (ServiceAddress service in Addresses)
+    {
+        <KeyValue @key="service.Service" Key="@Catalog[service.Service].Name" Mono="@(service.Address is not null)">@(service.Address ?? (service.Service == ServiceId.Roon ? L["setup.summary.roonApp"] : "—"))</KeyValue>
+    }
+</dl>
 @if (Wizard.Tasks is IReadOnlyList<SetupTask> tasks)
 {
     <h3 class="data-rows-title">@L["setup.summary.progress"]</h3>
@@ -79,8 +76,8 @@
         <LuxButton Appearance="LuxButtonAppearance.Primary"
                    Disabled="@(_timeZone is null)"
                    Loading="@(Running || Restarting)"
-                   LoadingLabel="@L[Restarting ? "updates.restarting" : Wizard.InstallsServices ? "setup.installing" : "setup.applying"]"
-                   OnClick="InstallAsync">@L[Failed ? "setup.retry" : Wizard.InstallsServices ? "setup.install" : "storage.apply"]</LuxButton>
+                   LoadingLabel="@L[Restarting ? "updates.restarting" : "setup.installing"]"
+                   OnClick="InstallAsync">@L[Failed ? "setup.retry" : "setup.install"]</LuxButton>
     }
 </div>
 @if (ErasesDisks)

@@ -1,35 +1,33 @@
 using System.Diagnostics;
 using LuxOs.Commands;
+using LuxOs.Panel.Configuration;
 using LuxOs.Panel.HostSystem;
+using Microsoft.Extensions.Options;
 
 namespace LuxOs.Panel.Graphics;
 
 /// <summary>
-/// The graphics cards of the host from <c>/sys/class/drm</c>, named by <c>lspci</c> with its database of PCI ids
+/// The graphics cards of the host from <c>/sys/class/drm</c>, named by <c>lspci</c> with its database of PCI ids. The
+/// graphics of a Raspberry Pi has no PCI id and is not a card, so LuxDSP runs on the processor there
 /// </summary>
 /// <param name="shell">The programs of the host</param>
-public sealed class SysfsGraphicsCards(HostShell shell) : IGraphicsCards
+/// <param name="options">The settings of the panel, with the folder of the devices</param>
+public sealed class SysfsGraphicsCards(HostShell shell, IOptions<PanelOptions> options) : IGraphicsCards
 {
-    #region Constants
-
-    /// <summary>
-    /// The devices of the graphics drivers
-    /// </summary>
-    private const string DrmFolder = "/sys/class/drm";
-
-    #endregion
-
     #region Public methods
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<GraphicsCard>> CardsAsync(CancellationToken cancellation)
     {
         List<GraphicsCard> cards = [];
-        foreach (string node in Directory.EnumerateDirectories(DrmFolder, "renderD*"))
+        foreach (string node in Directory.EnumerateDirectories(options.Value.GraphicsDevices, "renderD*"))
         {
             string device = Path.Combine(node, "device");
+            string vendorFile = Path.Combine(device, "vendor");
+            if (!File.Exists(vendorFile))
+                continue;
             string slot = Path.GetFileName(new DirectoryInfo(device).ResolveLinkTarget(true)!.FullName);
-            int vendor = GraphicsCard.ParseId(await File.ReadAllTextAsync(Path.Combine(device, "vendor"), cancellation));
+            int vendor = GraphicsCard.ParseId(await File.ReadAllTextAsync(vendorFile, cancellation));
             int model = GraphicsCard.ParseId(await File.ReadAllTextAsync(Path.Combine(device, "device"), cancellation));
             string memory = Path.Combine(device, "mem_info_vram_total");
             long? video = File.Exists(memory) ? long.Parse(await File.ReadAllTextAsync(memory, cancellation)) : null;

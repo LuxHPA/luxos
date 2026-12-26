@@ -16,9 +16,8 @@ namespace LuxOs.Panel.Development;
 
 /// <summary>
 /// Stand-ins of the host for a development run on a system that is not the appliance: a sample host with three network
-/// interfaces, Lux OS in two slots and no SSH access, with four disks and two graphics cards on a PC or on a Raspberry Pi, or
-/// a Raspberry Pi 4 with a sound card when it runs LuxPlayer alone; its changes take a moment and change nothing.
-/// A release build does not contain them
+/// interfaces, four disks, Lux OS in two slots and no SSH access, as a PC with two graphics cards or as a Raspberry Pi 4
+/// with a sound card; its changes take a moment and change nothing. A release build does not contain them
 /// </summary>
 public static class HostStandIns
 {
@@ -28,10 +27,9 @@ public static class HostStandIns
     /// Registers the stand-ins in place of the host
     /// </summary>
     /// <param name="services">The services of the panel</param>
-    /// <param name="playerOnly">Whether the appliance runs LuxPlayer alone</param>
-    public static void Add(IServiceCollection services, bool playerOnly)
+    public static void Add(IServiceCollection services)
     {
-        services.AddSingleton(provider => playerOnly || provider.GetRequiredService<IOptions<PanelOptions>>().Value.SampleRaspberryPi
+        services.AddSingleton(provider => provider.GetRequiredService<IOptions<PanelOptions>>().Value.SampleRaspberryPi
             ? new HostPlatform("luxos-rpi", Architecture.Arm64, false, true)
             : new HostPlatform("luxos", Architecture.X64, true, false));
         services.AddSingleton<INetworkSettings, SampleNetwork>();
@@ -39,14 +37,10 @@ public static class HostStandIns
         services.AddSingleton<ISystemImage, SampleSystemImage>();
         services.AddSingleton<ISystemReleases, SampleSystemReleases>();
         services.AddSingleton<ISupportAccess, UnavailableSupportAccess>();
-        if (playerOnly)
-        {
-            services.AddSingleton<ISoundCardHost, SampleSoundCard>();
-            return;
-        }
         services.AddSingleton<IDiskInventory, SampleDisks>();
         services.AddSingleton<IMusicStorage, SampleStorage>();
         services.AddSingleton<IGraphicsCards, SampleGraphics>();
+        services.AddSingleton<ISoundCardHost, SampleSoundCard>();
         StorageStandIns.Add(services);
     }
 
@@ -192,12 +186,13 @@ public static class HostStandIns
     }
 
     /// <summary>
-    /// The graphics of an Intel processor and an NVIDIA card
+    /// The graphics of an Intel processor and an NVIDIA card on a PC, no card on a Raspberry Pi
     /// </summary>
-    private sealed class SampleGraphics : IGraphicsCards
+    /// <param name="platform">The machine of the appliance</param>
+    private sealed class SampleGraphics(HostPlatform platform) : IGraphicsCards
     {
         /// <inheritdoc />
-        public Task<IReadOnlyList<GraphicsCard>> CardsAsync(CancellationToken cancellation) => Task.FromResult<IReadOnlyList<GraphicsCard>>(
+        public Task<IReadOnlyList<GraphicsCard>> CardsAsync(CancellationToken cancellation) => Task.FromResult<IReadOnlyList<GraphicsCard>>(platform.Architecture == Architecture.Arm64 ? [] :
         [
             new GraphicsCard("0000:00:02.0", GraphicsCard.IntelVendor, 0x4680, "Intel AlderLake-S GT1", "/dev/dri/renderD128", null),
             new GraphicsCard("0000:01:00.0", GraphicsCard.NvidiaVendor, 0x2504, "NVIDIA GeForce RTX 3060", "/dev/dri/renderD129", null),

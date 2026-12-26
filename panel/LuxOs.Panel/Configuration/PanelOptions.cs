@@ -17,11 +17,6 @@ public sealed class PanelOptions
 
     #region Properties
 
-    /// <summary>
-    /// Whether the appliance runs LuxPlayer alone, on a board
-    /// </summary>
-    public bool PlayerOnly { get; set; }
-
 #if DEBUG
     /// <summary>
     /// Whether the sample host of a development run is a Raspberry Pi rather than a PC
@@ -78,6 +73,11 @@ public sealed class PanelOptions
     /// The folder of the hardware monitors of the host
     /// </summary>
     public string HardwareMonitors { get; set; } = "/sys/class/hwmon";
+
+    /// <summary>
+    /// The folder of the devices of the graphics drivers of the host
+    /// </summary>
+    public string GraphicsDevices { get; set; } = "/sys/class/drm";
 
     /// <summary>
     /// The configuration file of Samba on the host

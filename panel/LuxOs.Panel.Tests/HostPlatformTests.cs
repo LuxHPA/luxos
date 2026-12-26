@@ -36,7 +36,7 @@ public sealed class HostPlatformTests : IDisposable
 
         HostPlatform platform = HostPlatform.Read(this._root, Architecture.X64);
 
-        Assert.Equal(new HostPlatform("luxos", Architecture.X64, true, false), platform);
+        Assert.Equal(Machines.Pc, platform);
         Assert.Equal("luxplayer-linux-x64.tar.gz", platform.LuxPlayerArchive);
     }
 
@@ -51,7 +51,7 @@ public sealed class HostPlatformTests : IDisposable
 
         HostPlatform platform = HostPlatform.Read(this._root, Architecture.Arm64);
 
-        Assert.Equal(new HostPlatform("luxos-rpi", Architecture.Arm64, false, true), platform);
+        Assert.Equal(Machines.RaspberryPi, platform);
         Assert.Equal("luxplayer-linux-arm64.tar.gz", platform.LuxPlayerArchive);
     }
 

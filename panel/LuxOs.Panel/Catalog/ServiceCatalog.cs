@@ -1,12 +1,14 @@
+using System.Runtime.InteropServices;
 using LuxOs.Panel.Configuration;
+using LuxOs.Panel.HostSystem;
 using LuxOs.Panel.Setup;
 using Microsoft.Extensions.Options;
 
 namespace LuxOs.Panel.Catalog;
 
 /// <summary>
-/// The fixed catalog of the services of the appliance and its rules; an appliance that runs LuxPlayer alone has it with
-/// Admin, which there comes with Lux OS
+/// The fixed catalog of the services of the appliance and its rules, with Roon Server on x64 only, for which Roon Labs
+/// publishes its image
 /// </summary>
 public sealed class ServiceCatalog
 {
@@ -26,25 +28,18 @@ public sealed class ServiceCatalog
     /// </summary>
     /// <param name="options">The settings of the panel</param>
     /// <param name="appliance">The configuration of the appliance</param>
-    public ServiceCatalog(IOptions<PanelOptions> options, ApplianceStore appliance)
+    /// <param name="platform">The machine of the appliance</param>
+    public ServiceCatalog(IOptions<PanelOptions> options, ApplianceStore appliance, HostPlatform platform)
     {
         PanelOptions settings = options.Value;
-        if (settings.PlayerOnly)
-        {
-            this.Entries =
-            [
-                new CatalogEntry(ServiceId.LuxPlayer, "LuxPlayer", false, false, null, UpdatePolicy.Lux, null),
-                new CatalogEntry(ServiceId.Panel, "Admin", false, false, null, UpdatePolicy.System, null),
-            ];
-            return;
-        }
-
         this.Entries =
         [
             new CatalogEntry(ServiceId.LuxDsp, "LuxDSP", true, false, 8790, UpdatePolicy.Lux, new LuxDspBlueprint(settings, appliance)),
             new CatalogEntry(ServiceId.LuxPlayer, "LuxPlayer", true, false, null, UpdatePolicy.Lux, null),
             new CatalogEntry(ServiceId.Lms, "LMS", true, true, 9000, UpdatePolicy.Image, new LmsBlueprint(settings)),
-            new CatalogEntry(ServiceId.Roon, "Roon Server", true, true, null, UpdatePolicy.Image, new RoonBlueprint(settings)),
+            .. platform.Architecture == Architecture.X64
+                ? [new CatalogEntry(ServiceId.Roon, "Roon Server", true, true, null, UpdatePolicy.Image, new RoonBlueprint(settings))]
+                : Array.Empty<CatalogEntry>(),
             new CatalogEntry(ServiceId.Caddy, "Webserver", false, false, null, UpdatePolicy.Image, new CaddyBlueprint(settings)),
             new CatalogEntry(ServiceId.Panel, "Admin", false, false, null, UpdatePolicy.Image, null),
         ];

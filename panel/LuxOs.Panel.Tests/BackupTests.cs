@@ -29,8 +29,8 @@ public sealed class BackupTests : IDisposable
     }
 
     /// <summary>
-    /// The programs and the caches and logs of Roon Server and LMS, the working folders of the panel and the files of the
-    /// HTTP challenge stay out; the databases, the preferences, the playlists and the panel's own settings go in
+    /// The programs of Roon Server and LuxPlayer, the caches and logs of Roon Server and LMS, the sound card of the board and
+    /// the working folders of the panel stay out; the databases, the preferences, the playlists and the panel's own settings go in
     /// </summary>
     [Theory]
     [InlineData("roon/app", true)]
@@ -48,6 +48,8 @@ public sealed class BackupTests : IDisposable
     [InlineData("ssh/authorized_keys", true)]
     [InlineData("console/services.json", true)]
     [InlineData("panel/backup-stopped.json", true)]
+    [InlineData("luxplayer/luxplayer", true)]
+    [InlineData("sound-card", true)]
     [InlineData("roon/database/RoonServer/Database/Core/abc", false)]
     [InlineData("roon/application", false)]
     [InlineData("lms/config/prefs/server.prefs", false)]

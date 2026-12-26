@@ -108,14 +108,8 @@
     private RenderFragment Destinations => @<text>
         <NavItem Href="" Match="NavLinkMatch.All" Label="@L["titles.status"]" Icon="LuxIcons.SignalPath" />
         <NavItem Href="services" Label="@L["titles.services"]" Icon="LuxIcons.Services" />
-        @if (Pages.Has(AppliancePages.Music))
-        {
-            <NavItem Href="@AppliancePages.Music" Label="@L["titles.music"]" Icon="LuxIcons.Queue" />
-        }
-        @if (Pages.Has(AppliancePages.Backup))
-        {
-            <NavItem Href="@AppliancePages.Backup" Label="@L["titles.backup"]" Icon="LuxIcons.Save" />
-        }
+        <NavItem Href="music" Label="@L["titles.music"]" Icon="LuxIcons.Queue" />
+        <NavItem Href="backup" Label="@L["titles.backup"]" Icon="LuxIcons.Save" />
         <NavItem Href="settings" Label="@L["titles.settings"]" Icon="LuxIcons.Settings" />
     </text>;
 

@@ -2,7 +2,6 @@
 @using LuxOs.Panel.Graphics
 @implements IDisposable
 @inject IGraphicsCards Graphics
-@inject FullSetup Setup
 
 @*
     The graphics card of LuxDSP: the cards of the appliance by name, the discrete one chosen first, or the processor; the
@@ -121,7 +120,7 @@ else
         this._checking = true;
         try
         {
-            await this.Setup.CheckGraphicsAsync(this._cards!.FirstOrDefault(card => card.Slot == this.Wizard.Answers.GraphicsSlot), this._cards!);
+            await this.Wizard.CheckGraphicsAsync(this._cards!.FirstOrDefault(card => card.Slot == this.Wizard.Answers.GraphicsSlot), this._cards!);
         }
         catch (Exception error)
         {

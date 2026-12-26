@@ -21,8 +21,7 @@ using LuxOs.Panel.SystemImage;
 namespace LuxOs.Panel;
 
 /// <summary>
-/// The services of the panel: those of every appliance, then those of what it runs, LuxPlayer alone or the containers with
-/// their music
+/// The services of the panel: its own, the same on every machine, then the host it runs on
 /// </summary>
 public static class PanelServices
 {
@@ -32,27 +31,18 @@ public static class PanelServices
     /// Registers the services
     /// </summary>
     /// <param name="services">The services of the panel</param>
-    /// <param name="playerOnly">Whether the appliance runs LuxPlayer alone</param>
     /// <param name="sampleHost">Whether a sample host takes the place of the one the panel runs on, which a release build does not contain</param>
-    public static void Add(IServiceCollection services, bool playerOnly, bool sampleHost)
+    public static void Add(IServiceCollection services, bool sampleHost)
     {
-        AddCommon(services);
-        if (playerOnly)
-            AddPlayerOnly(services);
-        else
-            AddContainersAndMusic(services);
+        AddPanel(services);
 #if DEBUG
         if (sampleHost)
         {
-            Development.HostStandIns.Add(services, playerOnly);
+            Development.HostStandIns.Add(services);
             return;
         }
 #endif
         AddHost(services);
-        if (playerOnly)
-            services.AddSingleton<ISoundCardHost, HostSoundCard>();
-        else
-            AddContainersAndMusicHost(services);
     }
 
     #endregion
@@ -60,10 +50,11 @@ public static class PanelServices
     #region Private methods
 
     /// <summary>
-    /// The services of every appliance: its configuration, LuxPlayer, the updates, the alerts, the statistics and Lux OS
+    /// The services of the panel itself: the configuration of the appliance and its setup, its services, their updates and
+    /// those of Lux OS, the storage with its alerts, the remote access, the backups and the statistics
     /// </summary>
     /// <param name="services">The services of the panel</param>
-    private static void AddCommon(IServiceCollection services)
+    private static void AddPanel(IServiceCollection services)
     {
         // The clients of the web: GitHub for the releases of Lux and Lux OS, the registries of the images and the
         // downloads of LuxPlayer and of the system bundles
@@ -100,25 +91,6 @@ public static class PanelServices
         else
             services.AddSingleton<IHostMetrics, DiskOnlyMetrics>();
         services.AddSingleton<StatsMonitor>();
-    }
-
-    /// <summary>
-    /// What an appliance with LuxPlayer alone has: the sound card of its board
-    /// </summary>
-    /// <param name="services">The services of the panel</param>
-    private static void AddPlayerOnly(IServiceCollection services)
-    {
-        services.AddSingleton<SoundCards>();
-        services.AddSingleton<SetupWizard, PlayerSetup>();
-    }
-
-    /// <summary>
-    /// What an appliance with containers has: the services in Docker, the storage with its alerts, the remote access, the
-    /// backups on their schedule and their restore
-    /// </summary>
-    /// <param name="services">The services of the panel</param>
-    private static void AddContainersAndMusic(IServiceCollection services)
-    {
         services.AddSingleton<DockerHost>();
         services.AddSingleton<ContainerServices>();
         services.AddSingleton<PanelUpdate>();
@@ -135,12 +107,13 @@ public static class PanelServices
         services.AddSingleton<BackupService>();
         services.AddHostedService(provider => provider.GetRequiredService<BackupService>());
         services.AddSingleton<BackupRestore>();
-        services.AddSingleton<FullSetup>();
-        services.AddSingleton<SetupWizard>(provider => provider.GetRequiredService<FullSetup>());
+        services.AddSingleton<SoundCards>();
+        services.AddSingleton<SetupWizard>();
     }
 
     /// <summary>
-    /// The host of every appliance: its machine, its programs, its network, its name, its slots and its SSH access
+    /// The host: its machine, its programs, its network, its name, its slots, its SSH access, its disks, its archives, its
+    /// graphics and sound cards and the storage of its backups
     /// </summary>
     /// <param name="services">The services of the panel</param>
     private static void AddHost(IServiceCollection services)
@@ -153,17 +126,10 @@ public static class PanelServices
         services.AddSingleton<ISystemImage, RaucSystemImage>();
         services.AddSingleton<ISystemReleases, LuxOsReleases>();
         services.AddSingleton<ISupportAccess, HostSupportAccess>();
-    }
-
-    /// <summary>
-    /// The host of an appliance with containers: its disks, its archives, its graphics cards and the storage of its backups
-    /// </summary>
-    /// <param name="services">The services of the panel</param>
-    private static void AddContainersAndMusicHost(IServiceCollection services)
-    {
         services.AddSingleton<IDiskInventory, LsblkDiskInventory>();
         services.AddSingleton<IMusicStorage, HostMusicStorage>();
         services.AddSingleton<IGraphicsCards, SysfsGraphicsCards>();
+        services.AddSingleton<ISoundCardHost, HostSoundCard>();
         services.AddSingleton<ZfsArchiveHost>();
         services.AddSingleton<IArchiveHost>(provider => provider.GetRequiredService<ZfsArchiveHost>());
         services.AddSingleton<IDiskHealthReader>(provider => provider.GetRequiredService<ZfsArchiveHost>());

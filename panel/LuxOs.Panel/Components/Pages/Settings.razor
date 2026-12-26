@@ -5,7 +5,7 @@
 @inject AppliancePages Pages
 @inject NavigationManager Navigation
 
-@* The settings, one tab each: the network, the sound card or the remote access, the alerts, the SSH access, the time zone and the temperature of the processor *@
+@* The settings, one tab each: the network, the sound card of a board that sets one, the remote access, the alerts, the SSH access, the time zone and the temperature of the processor *@
 <PageHeader Title="@L["titles.settings"]" DocumentTitle="@L["titles.settings"]" />
 
 <LuxTabs Class="content-tabs" AriaLabel="@L["titles.settings"]" ActiveId="@Active" ActiveIdChanged="Choose">
@@ -14,10 +14,7 @@
     {
         <LuxTab Id="@SoundCardTab" Header="@L["titles.soundCard"]" />
     }
-    @if (Pages.Has(AppliancePages.RemoteAccess))
-    {
-        <LuxTab Id="@RemoteTab" Header="@L["titles.remote"]" />
-    }
+    <LuxTab Id="@RemoteTab" Header="@L["titles.remote"]" />
     <LuxTab Id="@AlertsTab" Header="@L["titles.alerts"]" />
     <LuxTab Id="@SshTab" Header="@L["titles.ssh"]" />
     <LuxTab Id="@TimeZoneTab" Header="@L["status.timeZone"]" />

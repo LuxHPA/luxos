@@ -14,9 +14,4 @@ public enum UpdatePolicy
     /// By the release tags of its image
     /// </summary>
     Image,
-
-    /// <summary>
-    /// With Lux OS, which carries it in its image
-    /// </summary>
-    System,
 }

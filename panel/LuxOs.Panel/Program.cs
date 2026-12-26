@@ -1,14 +1,13 @@
 // Lux OS panel
 //
-// The admin panel of the appliance, on private networks only and without a login: until the first setup is complete
-// it runs the setup, which names the appliance, sets its network, its layout, its music, its media server and the
-// graphics card of LuxDSP, or restores a backup; then it installs, uninstalls and updates the services of the catalog
-// through the Docker Engine of the host and systemd, looks after the archives, the disks and the sources of music, the
-// remote access to LuxDSP and the backups, updates Lux OS from its releases or from a bundle uploaded from a computer,
-// and shows the statistics, the alerts and the SSH access for assistance. With the arguments
+// The admin panel of the appliance, on private networks only and without a login: until the first setup is complete it
+// runs the setup, which names the appliance, sets its network, its layout, its music, its media server, the graphics
+// card of LuxDSP and the sound card of the board, or restores a backup; then it installs, uninstalls and updates the
+// services of the catalog through the Docker Engine of the host and systemd, looks after the archives, the disks and
+// the sources of music, the remote access to LuxDSP and the backups, updates Lux OS from its releases or from a bundle
+// uploaded from a computer, and shows the statistics, the alerts and the SSH access for assistance. With the arguments
 // "replace <container> <image>" it is instead the short-lived container that puts a new version of the panel in place
-// of the running one. On a Raspberry Pi, where the appliance runs LuxPlayer alone, the panel has the name, the network, the
-// sound card, LuxPlayer and Lux OS, and nothing of the other services and of the music
+// of the running one
 
 using LuxOs.Panel;
 using LuxOs.Panel.Components;
@@ -63,7 +62,7 @@ builder.Services.AddLuxPages();
 builder.Services.AddBrowserLanguage();
 builder.Services.AddScoped<PanelScript>();
 
-PanelServices.Add(builder.Services, settings.PlayerOnly, builder.Environment.IsDevelopment() && !OperatingSystem.IsLinux());
+PanelServices.Add(builder.Services, builder.Environment.IsDevelopment() && !OperatingSystem.IsLinux());
 
 WebApplication app = builder.Build();
 app.UseRequestLocalization();

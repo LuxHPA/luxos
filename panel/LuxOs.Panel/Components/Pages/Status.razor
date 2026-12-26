@@ -1,5 +1,4 @@
 @page "/"
-@using LuxOs.Panel.Configuration
 @using LuxOs.Panel.Releases
 @using LuxOs.Panel.SystemImage
 @implements IDisposable
@@ -8,11 +7,10 @@
 @inject UpdateCheck Check
 @inject SystemUpdate OsUpdate
 @inject ServiceCatalog Catalog
-@inject AppliancePages Pages
 
 @*
     The state of everything, to read only: the processors, the memory and the data of the system, read again every
-    second; the overview, on an appliance with music; the services with their use and their updates
+    second; the overview; the services with their use and their updates
 *@
 <PageHeader Title="@L["titles.status"]" DocumentTitle="@L["titles.status"]" />
 
@@ -44,10 +42,7 @@ else
     </div>
 }
 
-@if (Pages.Has(AppliancePages.Music))
-{
-    <StatusOverview />
-}
+<StatusOverview />
 
 <section class="page-section" aria-labelledby="services-title">
     <h2 id="services-title">@L["titles.services"]</h2>

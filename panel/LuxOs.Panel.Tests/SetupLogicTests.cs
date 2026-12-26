@@ -2,6 +2,7 @@ using System.Net;
 using LuxOs.Panel.Catalog;
 using LuxOs.Panel.Configuration;
 using LuxOs.Panel.Graphics;
+using LuxOs.Panel.HostSystem;
 using LuxOs.Panel.Network;
 using LuxOs.Panel.Setup;
 using LuxOs.Panel.Storage;
@@ -304,6 +305,29 @@ public sealed class SetupLogicTests
     }
 
     /// <summary>
+    /// The graphics of a Raspberry Pi, a render node of a device without a PCI id, is not a card for LuxDSP
+    /// </summary>
+    /// <returns>A task that completes with the test</returns>
+    [Fact]
+    public async Task RaspberryPiHasNoGraphicsCard()
+    {
+        string devices = Directory.CreateTempSubdirectory("lux-drm-").FullName;
+        try
+        {
+            string node = Directory.CreateDirectory(Path.Combine(devices, "renderD128")).FullName;
+            Directory.CreateSymbolicLink(Path.Combine(node, "device"), Directory.CreateDirectory(Path.Combine(devices, "fec00000.v3d")).FullName);
+
+            SysfsGraphicsCards cards = new SysfsGraphicsCards(new HostShell(), Options.Create(new PanelOptions { GraphicsDevices = devices }));
+
+            Assert.Empty(await cards.CardsAsync(CancellationToken.None));
+        }
+        finally
+        {
+            Directory.Delete(devices, true);
+        }
+    }
+
+    /// <summary>
     /// An NVIDIA card goes by its CDI index among the NVIDIA cards in PCI order; an Intel or AMD card by its render node
     /// and its group
     /// </summary>
@@ -330,7 +354,7 @@ public sealed class SetupLogicTests
     {
         string root = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
         IOptions<PanelOptions> options = Options.Create(new PanelOptions { DataRoot = root });
-        ServiceCatalog catalog = new ServiceCatalog(options, new ApplianceStore(options));
+        ServiceCatalog catalog = new ServiceCatalog(options, new ApplianceStore(options), Machines.Pc);
 
         IReadOnlyList<ServiceAddress> roon = ServiceAddress.Of([ServiceId.LuxDsp, ServiceId.Roon], "lux-studio.local", catalog);
         IReadOnlyList<ServiceAddress> lms = ServiceAddress.Of([ServiceId.LuxDsp, ServiceId.Lms], "lux-studio.local", catalog);
