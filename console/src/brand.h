@@ -1,5 +1,5 @@
 /* The Lux design system on a canvas: the colour tokens of the dark theme, the mark, the L frame with its stem and
- * foot, the chip and the loading thread. */
+ * foot, and the loading thread. */
 #ifndef LUX_BRAND_H
 #define LUX_BRAND_H
 
@@ -25,23 +25,22 @@
 /* rule: white at 9% */
 #define LUX_RULE_OPACITY 0.09
 
-typedef enum { CHIP_ON, CHIP_DEAD } chip_state_t;
+typedef enum { SQUARE_ON, SQUARE_DEAD } square_state_t;
 
 /* The geometry of the L frame for a screen: the stem on the left edge bends into the foot along the bottom, which
- * ends in the chip and its light. `unit` scales the measures of the design system to the screen. */
+ * ends in a rounded square and its light. `unit` scales the measures of the design system to the screen. */
 typedef struct {
     int width, height;
     double unit;
-    double stem_width, k, x0, x1, top, foot_y, foot_x, chip_size, chip_x;
+    double stem_width, k, x0, x1, top, foot_y, foot_x, square_size, square_x;
     double content_left, content_right, content_top, content_bottom;
 } frame_t;
 
 void frame_layout(frame_t *frame, int width, int height);
-void draw_frame(canvas_t *canvas, const frame_t *frame, chip_state_t chip);
+void draw_frame(canvas_t *canvas, const frame_t *frame, square_state_t square);
 /* The mark, `height` tall, with its top left corner at x, y; returns its width. */
 double draw_mark(canvas_t *canvas, double x, double y, double height);
 double mark_width(double height);
-void draw_chip(canvas_t *canvas, double cx, double cy, double size, chip_state_t state, double unit);
 /* The loading thread: the rule with the light that runs from left to right; phase goes from 0 to 1. */
 void draw_loading_thread(canvas_t *canvas, double x, double y, double width, double thickness, double phase,
                          rgb_t light);

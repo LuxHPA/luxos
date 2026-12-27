@@ -1,10 +1,16 @@
 @* The commands at the bottom of the stem: the theme, then the restart and the shutdown of the host *@
-<StemCommandBar ItemsAfter="@PowerItems">
-    <After>
+<StemCommandBar>
+    <ChildContent>
+        <ThemeCommand />
         <StemCommand Label="@L["power.title"]" AriaLabel="@L["power.title"]" Items="@PowerItems">
             <Icon><LuxIcon Icon="LuxIcons.Power" /></Icon>
         </StemCommand>
-    </After>
+    </ChildContent>
+    <Items>
+        <ThemeItems />
+        <LuxDivider />
+        @PowerItems
+    </Items>
 </StemCommandBar>
 <HostPowerDialog @ref="_powerDialog" CancelLabel="@L["common.cancel"]" />
 

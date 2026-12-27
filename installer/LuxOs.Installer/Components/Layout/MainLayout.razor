@@ -18,7 +18,10 @@
     /// <summary>
     /// The commands at the bottom of the stem
     /// </summary>
-    private static RenderFragment Commands => @<StemCommandBar />;
+    private static RenderFragment Commands => @<StemCommandBar>
+        <ChildContent><ThemeCommand /></ChildContent>
+        <Items><ThemeItems /></Items>
+    </StemCommandBar>;
 
     #endregion
 }

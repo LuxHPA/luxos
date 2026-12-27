@@ -56,7 +56,7 @@ typedef struct {
     rgb_t colour;
     double x1, y1, x2, y2;
     int stops;
-    stop_t stop[6];
+    stop_t stop[7];
     double opacity;
 } paint_t;
 
@@ -72,6 +72,8 @@ typedef struct {
 
 int mask_from_path(mask_t *mask, const path_t *path, double margin, int clip_width, int clip_height);
 void mask_blur(mask_t *mask, double sigma);
+/* Leaves of a mask the part that another one covers too. */
+void mask_intersect(mask_t *mask, const mask_t *other);
 void mask_free(mask_t *mask);
 void canvas_composite(canvas_t *canvas, const mask_t *mask, const paint_t *paint, double strength);
 

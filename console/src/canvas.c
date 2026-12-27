@@ -372,7 +372,7 @@ paint_t paint_linear(double x1, double y1, double x2, double y2)
 
 void paint_stop(paint_t *paint, double offset, rgb_t colour, double opacity)
 {
-    if (paint->stops < 6)
+    if (paint->stops < (int)(sizeof(paint->stop) / sizeof(paint->stop[0])))
         paint->stop[paint->stops++] = (stop_t){offset, colour, opacity};
 }
 
@@ -560,6 +560,17 @@ void mask_free(mask_t *mask)
 {
     free(mask->alpha);
     mask->alpha = NULL;
+}
+
+void mask_intersect(mask_t *mask, const mask_t *other)
+{
+    for (int y = 0; y < mask->height; y++) {
+        for (int x = 0; x < mask->width; x++) {
+            int ox = mask->x0 + x - other->x0, oy = mask->y0 + y - other->y0;
+            int inside = ox >= 0 && oy >= 0 && ox < other->width && oy < other->height;
+            mask->alpha[(size_t)y * mask->width + x] *= inside ? other->alpha[(size_t)oy * other->width + ox] : 0;
+        }
+    }
 }
 
 void canvas_composite(canvas_t *canvas, const mask_t *mask, const paint_t *paint, double strength)

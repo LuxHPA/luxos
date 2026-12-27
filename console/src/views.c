@@ -120,7 +120,7 @@ void view_screen(canvas_t *canvas, const fonts_t *fonts, const status_t *status)
     double u = f.unit;
     int connected = status->addresses > 0;
     canvas_clear(canvas, rgb_hex(LUX_SURFACE_BG));
-    draw_frame(canvas, &f, connected ? CHIP_ON : CHIP_DEAD);
+    draw_frame(canvas, &f, connected ? SQUARE_ON : SQUARE_DEAD);
 
     double x = f.content_left, width = f.content_right - x;
     double mark_height = 96 * u;
@@ -297,7 +297,7 @@ void view_menu(canvas_t *canvas, const fonts_t *fonts, const menu_view_t *m)
     frame_layout(&f, canvas->width, canvas->height);
     double u = f.unit;
     canvas_clear(canvas, rgb_hex(LUX_SURFACE_BG));
-    draw_frame(canvas, &f, CHIP_ON);
+    draw_frame(canvas, &f, SQUARE_ON);
 
     double x = f.content_left;
     double baseline = f.content_top + 40 * u * 0.75 + 8 * u;
