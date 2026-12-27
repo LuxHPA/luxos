@@ -16,7 +16,7 @@
     <value>Cancel</value>
   </data>
   <data name="shell.home" xml:space="preserve">
-    <value>Lux OS, go to the status</value>
+    <value>Lux OS, go to Status</value>
   </data>
   <data name="shell.navigation" xml:space="preserve">
     <value>Main navigation</value>
@@ -232,7 +232,7 @@
     <value>Installed</value>
   </data>
   <data name="updates.system.older" xml:space="preserve">
-    <value>Older than the installed one</value>
+    <value>Older than the installed version</value>
   </data>
   <data name="updates.system.same" xml:space="preserve">
     <value>Already installed</value>
@@ -283,7 +283,7 @@
     <value>On with password</value>
   </data>
   <data name="ssh.method" xml:space="preserve">
-    <value>Access with</value>
+    <value>Sign in with</value>
   </data>
   <data name="ssh.publicKey" xml:space="preserve">
     <value>Public key</value>
@@ -316,7 +316,7 @@
     <value>SSH access not turned off</value>
   </data>
   <data name="setup.title" xml:space="preserve">
-    <value>First setup of Lux OS</value>
+    <value>Lux OS setup</value>
   </data>
   <data name="setup.stepsLabel" xml:space="preserve">
     <value>Steps</value>
@@ -370,7 +370,7 @@
     <value>Name not applied</value>
   </data>
   <data name="setup.network.reload" xml:space="preserve">
-    <value>Read again</value>
+    <value>Reload</value>
   </data>
   <data name="setup.network.kinds.ethernet" xml:space="preserve">
     <value>Ethernet</value>
@@ -415,7 +415,7 @@
     <value>Interface</value>
   </data>
   <data name="setup.network.scan" xml:space="preserve">
-    <value>Search networks</value>
+    <value>Search for networks</value>
   </data>
   <data name="setup.network.scanning" xml:space="preserve">
     <value>Searching…</value>
@@ -487,13 +487,13 @@
     <value>Disks not read</value>
   </data>
   <data name="setup.music.keep" xml:space="preserve">
-    <value>Disks as they are</value>
+    <value>Keep disks as they are</value>
   </data>
   <data name="setup.music.archive" xml:space="preserve">
     <value>New archive</value>
   </data>
   <data name="setup.music.systemDisk" xml:space="preserve">
-    <value>Music folder of the system disk</value>
+    <value>Music folder on the system disk</value>
   </data>
   <data name="setup.music.noDisks" xml:space="preserve">
     <value>No disks available</value>
@@ -523,7 +523,7 @@
     <value>Disks that can fail</value>
   </data>
   <data name="setup.music.export" xml:space="preserve">
-    <value>Share the music on the home network</value>
+    <value>Share music on the home network</value>
   </data>
   <data name="setup.music.user" xml:space="preserve">
     <value>User</value>
@@ -553,22 +553,22 @@
     <value>Test not completed</value>
   </data>
   <data name="setup.music.reached" xml:space="preserve">
-    <value>Share reached</value>
+    <value>Share reachable</value>
   </data>
   <data name="setup.music.reachedSmb" xml:space="preserve">
-    <value>Share reached · SMB {0}</value>
+    <value>Share reachable · SMB {0}</value>
   </data>
   <data name="setup.music.errors.denied" xml:space="preserve">
     <value>Wrong user or password</value>
   </data>
   <data name="setup.music.errors.notFound" xml:space="preserve">
-    <value>The share is not on the server</value>
+    <value>The share does not exist on the server</value>
   </data>
   <data name="setup.music.errors.unreachable" xml:space="preserve">
-    <value>The server does not answer</value>
+    <value>The server is not responding</value>
   </data>
   <data name="setup.music.unreached" xml:space="preserve">
-    <value>Share not reached</value>
+    <value>Share not reachable</value>
   </data>
   <data name="setup.graphics.check" xml:space="preserve">
     <value>Check</value>
@@ -622,10 +622,10 @@
     <value>Music share</value>
   </data>
   <data name="setup.summary.keptVolumes" xml:space="preserve">
-    <value>{0} sources as they are</value>
+    <value>{0} sources kept as they are</value>
   </data>
   <data name="setup.summary.keptVolume" xml:space="preserve">
-    <value>1 source as it is</value>
+    <value>1 source kept as it is</value>
   </data>
   <data name="setup.summary.newArchive" xml:space="preserve">
     <value>Archive {0} · {1} · {2} disks</value>
@@ -673,10 +673,10 @@
     <value>Music share for {0}</value>
   </data>
   <data name="setup.tasks.graphics" xml:space="preserve">
-    <value>Graphics card of LuxDSP</value>
+    <value>Graphics card for LuxDSP</value>
   </data>
   <data name="setup.tasks.install" xml:space="preserve">
-    <value>Installation of {0}</value>
+    <value>Install {0}</value>
   </data>
   <data name="setup.tasks.luxDspSource" xml:space="preserve">
     <value>LuxDSP connected to {0}</value>
@@ -697,7 +697,7 @@
     <value>Disk {0} at {1} °C</value>
   </data>
   <data name="setup.tasks.systemFolder" xml:space="preserve">
-    <value>Music folder of the system disk</value>
+    <value>Music folder on the system disk</value>
   </data>
   <data name="setup.tasks.hostName" xml:space="preserve">
     <value>Name {0}</value>
@@ -724,7 +724,7 @@
     <value>Restored backup</value>
   </data>
   <data name="setup.start.tooNew" xml:space="preserve">
-    <value>This backup comes from Lux OS {0}, newer than this one</value>
+    <value>This backup was made with Lux OS {0}, which is newer than this version</value>
   </data>
   <data name="storage.states.protected" xml:space="preserve">
     <value>Protected</value>
@@ -760,7 +760,7 @@
     <value>{0} errors</value>
   </data>
   <data name="storage.restoringRisk" xml:space="preserve">
-    <value>Until it ends the archive is not protected. The music stays playable.</value>
+    <value>The archive is not protected until this finishes. Music remains playable.</value>
   </data>
   <data name="storage.restoring" xml:space="preserve">
     <value>Restoring protection</value>
@@ -784,7 +784,7 @@
     <value>Size</value>
   </data>
   <data name="storage.health.good" xml:space="preserve">
-    <value>Ok</value>
+    <value>OK</value>
   </data>
   <data name="storage.health.failing" xml:space="preserve">
     <value>Failing</value>
@@ -850,7 +850,7 @@
     <value>New disk</value>
   </data>
   <data name="storage.noNewDisk" xml:space="preserve">
-    <value>No free disk as large as this one</value>
+    <value>No free disk is large enough</value>
   </data>
   <data name="storage.addDisk" xml:space="preserve">
     <value>Add disk</value>
@@ -883,7 +883,7 @@
     <value>Storage not changed</value>
   </data>
   <data name="storage.unreachable" xml:space="preserve">
-    <value>Storage not readable</value>
+    <value>Storage could not be read</value>
   </data>
   <data name="storage.musicShare" xml:space="preserve">
     <value>Home share</value>
@@ -955,7 +955,7 @@
     <value>Saved</value>
   </data>
   <data name="remote.challenge" xml:space="preserve">
-    <value>Certificate check</value>
+    <value>Certificate validation</value>
   </data>
   <data name="remote.challenges.dns" xml:space="preserve">
     <value>DNS</value>
@@ -1000,7 +1000,7 @@
     <value>Failed</value>
   </data>
   <data name="backup.lastRun" xml:space="preserve">
-    <value>Ended</value>
+    <value>Finished</value>
   </data>
   <data name="backup.nextRun" xml:space="preserve">
     <value>Next</value>
@@ -1066,10 +1066,10 @@
     <value>Settings not saved</value>
   </data>
   <data name="backup.list" xml:space="preserve">
-    <value>Backups made</value>
+    <value>Backups</value>
   </data>
   <data name="backup.created" xml:space="preserve">
-    <value>Made</value>
+    <value>Created</value>
   </data>
   <data name="backup.none" xml:space="preserve">
     <value>No backups</value>
@@ -1111,7 +1111,7 @@
     <value>{0} available</value>
   </data>
   <data name="status.disksGood" xml:space="preserve">
-    <value>Ok</value>
+    <value>OK</value>
   </data>
   <data name="status.disksFaulty" xml:space="preserve">
     <value>{0} to check</value>
@@ -1201,7 +1201,7 @@
     <value>Starting the check…</value>
   </data>
   <data name="storage.archiveDisks" xml:space="preserve">
-    <value>Disks of the archive</value>
+    <value>Archive disks</value>
   </data>
   <data name="backup.destinationTitle" xml:space="preserve">
     <value>Backup destination</value>

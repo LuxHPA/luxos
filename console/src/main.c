@@ -337,7 +337,7 @@ static void configure_network(menu_t *m)
     }
     display_resume(&m->d);
     if (pid < 0)
-        snackbar(m, "The network settings did not open", 1);
+        snackbar(m, "Could not open the network settings", 1);
 }
 
 static void show_addresses(menu_t *m)
@@ -462,7 +462,7 @@ static void perform(menu_t *m)
             m->view.dialog = DIALOG_WAIT;
             m->view.dialog_title = action == ITEM_REBOOT ? "Rebooting" : "Shutting down";
         } else {
-            snackbar(m, action == ITEM_REBOOT ? "Reboot failed" : "Shut down failed", 1);
+            snackbar(m, action == ITEM_REBOOT ? "Reboot failed" : "Shutdown failed", 1);
         }
     }
 }
@@ -476,7 +476,7 @@ static int validate_password(menu_t *m)
     else if (length < 8)
         m->view.field_error[0] = "At least 8 characters";
     else if (strcmp(m->password[0], m->password[1]) != 0)
-        m->view.field_error[1] = "The passwords differ";
+        m->view.field_error[1] = "The passwords do not match";
     if (m->view.field_error[0])
         m->view.focus = 0;
     else if (m->view.field_error[1])

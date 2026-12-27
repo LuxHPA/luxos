@@ -82,7 +82,7 @@ def appliance(vm, workdir, firmware):
           "--net --pid -- luxos-ssh status | tee /dev/stderr | grep -qx state=disabled")
     check(vm, "panel reads the name of the system image", "docker exec luxadmin sh -c "
           f"'. /proc/1/root/etc/os-release; echo $IMAGE_ID; test \"$IMAGE_ID\" = {'luxos-rpi' if firmware == 'rpi' else 'luxos'}'")
-    outcome("setup wizard in a browser on the LAN", "First setup of Lux OS" in page_from_lan("First setup of Lux OS"))
+    outcome("setup wizard in a browser on the LAN", "Lux OS setup" in page_from_lan("Lux OS setup"))
 
     check(vm, "boot splash", "plymouth-set-default-theme; grep -wq splash /proc/cmdline && "
           "test \"$(systemctl show -P ExecMainStartTimestampMonotonic plymouth-start.service)\" -gt 0")

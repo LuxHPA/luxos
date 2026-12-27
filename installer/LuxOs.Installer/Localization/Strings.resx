@@ -19,7 +19,7 @@
     <value>Retry</value>
   </data>
   <data name="shell.home" xml:space="preserve">
-    <value>Lux OS, go to the installation</value>
+    <value>Lux OS, go to installation</value>
   </data>
   <data name="shell.disconnected" xml:space="preserve">
     <value>Connection to the stick lost</value>
@@ -37,7 +37,7 @@
     <value>Installation failed</value>
   </data>
   <data name="disks.refresh" xml:space="preserve">
-    <value>Read the disks again</value>
+    <value>Reload disks</value>
   </data>
   <data name="disks.none" xml:space="preserve">
     <value>No disks</value>
@@ -133,6 +133,6 @@
     <value>Restart failed</value>
   </data>
   <data name="failed.back" xml:space="preserve">
-    <value>Back to the disks</value>
+    <value>Back to disks</value>
   </data>
 </root>
