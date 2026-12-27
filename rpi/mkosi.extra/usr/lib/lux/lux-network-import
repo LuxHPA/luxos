@@ -1,6 +1,6 @@
 #!/bin/bash
 # Makes the network of network.txt, on the partition of the card that computers show, the network of the machine in place
-# of the one set in Admin, when the file is new or changed since the last time. A file with a mistake changes nothing.
+# of the one set in LuxAdmin, when the file is new or changed since the last time. A file with a mistake changes nothing.
 set -euo pipefail
 
 work=$RUNTIME_DIRECTORY

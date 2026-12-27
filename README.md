@@ -13,10 +13,10 @@ To download, install and use Lux OS, see the [user guide](https://luxhpa.github.
 | `common/` | What the two system images share |
 | `image/` | The system image for PCs, built with [mkosi](https://github.com/systemd/mkosi) |
 | `rpi/` | The system image for the Raspberry Pi |
-| `panel/` | Admin, the web interface of the appliance |
+| `panel/` | LuxAdmin, the web interface of the appliance |
 | `console/` | The screen of the PC and of the Raspberry Pi, the recovery menu, SSH and the firewall ([README](console/README.md)) |
 | `stick/` | The live system of the installation stick |
-| `installer/` | The installation page of the stick, with the libraries Admin and the image for the Raspberry Pi share with it |
+| `installer/` | The installation page of the stick, with the libraries LuxAdmin and the image for the Raspberry Pi share with it |
 | `build/` | The build scripts |
 | `test/` | The installation, boot and update tests in QEMU |
 
@@ -25,7 +25,7 @@ To download, install and use Lux OS, see the [user guide](https://luxhpa.github.
 - The system is a read-only image in one of two slots, A and B. [RAUC](https://rauc.io) writes a signed update into
   the other slot; on a PC, GRUB goes back to the previous one when the new one fails to start three times.
 - Settings and containers are on a separate data partition, which updates leave alone.
-- Admin, LuxDSP, LuxController, LMS, Roon Server (on PCs) and the web server run in Docker containers, LuxPlayer as a
+- LuxAdmin, LuxDSP, LuxController, LMS, Roon Server (on PCs) and the web server run in Docker containers, LuxPlayer as a
   systemd service.
 
 ## Raspberry Pi
@@ -37,7 +37,7 @@ To download, install and use Lux OS, see the [user guide](https://luxhpa.github.
   as the slot to start; with any other restart the firmware goes back to the confirmed one.
 - `network.txt`, made from `network.txt.example` on the same partition, sets the network. The system reads it at every
   start and applies it when it changed.
-- The sound card chosen in Admin is kept in `config.txt`, and the updates carry it over.
+- The sound card chosen in LuxAdmin is kept in `config.txt`, and the updates carry it over.
 
 ## Build
 

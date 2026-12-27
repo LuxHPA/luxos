@@ -1,5 +1,5 @@
 [Unit]
-Description=Lux access to Admin, the media server, LuxDSP and LuxController from private addresses only
+Description=Lux access to LuxAdmin, the media server, LuxDSP and LuxController from private addresses only
 # In place before the network is up, so that the ports are never open to the internet; the service then follows the IPv6
 # prefixes of the machine.
 # nftables.service flushes the whole rule set when it loads, so the chain comes after it.

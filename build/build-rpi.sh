@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds Lux OS for the Raspberry Pi in the luxos-build container. The output holds luxos-rpi.img.xz, the image
 # of the card, and the images of its system slot and of its boot partition, luxos-rpi-system.img and luxos-rpi-boot.img,
-# for build-bundle.sh. The system carries Admin and the CA certificate that verifies the update bundles,
+# for build-bundle.sh. The system carries LuxAdmin and the CA certificate that verifies the update bundles,
 # $LUXOS_KEYS/ca.cert.pem (keys/ of the repository by default). The library repositories luxdesign and luxapi are cloned
 # next to this one. $LUXOS_CACHE is explained in common.sh.
 # Usage: build/build-rpi.sh <version> <output dir> [extra mkosi arguments of the system...]

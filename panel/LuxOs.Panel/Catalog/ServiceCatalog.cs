@@ -49,7 +49,7 @@ public sealed class ServiceCatalog
             new CatalogEntry(ServiceId.Lms, "LMS", true, true, 9000, UpdatePolicy.Image, new LmsBlueprint(settings)),
             new CatalogEntry(ServiceId.Roon, "Roon Server", true, true, null, UpdatePolicy.Image, new RoonBlueprint(settings)),
             new CatalogEntry(ServiceId.Caddy, "Webserver", false, false, null, UpdatePolicy.Image, new CaddyBlueprint(settings)),
-            new CatalogEntry(ServiceId.Panel, "Admin", false, false, null, UpdatePolicy.Image, null),
+            new CatalogEntry(ServiceId.Panel, "LuxAdmin", false, false, null, UpdatePolicy.Image, null),
         ];
         this.Entries = this._all.Where(entry => entry.Id != ServiceId.Roon || platform.Architecture == Architecture.X64).ToList();
     }

@@ -124,7 +124,7 @@ def appliance(vm, workdir, firmware):
           "reach 192.0.2.2 192.0.2.1 $port; test $? = 28 || dropped=no; "
           "reach 2001:db8:2::2 [fd00:1::1] $port; test $? = 28 || dropped=no; done; "
           "reach 192.0.2.2 192.0.2.1 443; open=$?; test $dropped = yes && test $open = 7")
-    # Admin listens on IPv4: over IPv6 the refusal, which is not a drop, tells that the chain let the source in
+    # LuxAdmin listens on IPv4: over IPv6 the refusal, which is not a drop, tells that the chain let the source in
     check(vm, "another private network of the home gets through to port 80",
           f"{REACH}; reach 172.31.0.2 192.0.2.1 80 && {{ reach fd00:2::2 [fd00:1::1] 80; test $? = 7; }}")
     check(vm, "SSH refuses a short password", "printf 'short\\n' | luxos-ssh enable --password-stdin; test $? = 3")

@@ -3,7 +3,7 @@
 # Copy this file as network.txt next to it, on the installation stick or on
 # the card of the Raspberry Pi, and fill it in. Both read it at every start.
 # The installation copies the network onto the installed system; on the
-# Raspberry Pi a changed file replaces the network set in Admin.
+# Raspberry Pi a changed file replaces the network set in LuxAdmin.
 #
 # The Ethernet port always works: with DHCP, unless [ethernet] gives it a
 # static address. Fill in [wifi] to join a Wi-Fi network as well.

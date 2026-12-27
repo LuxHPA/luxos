@@ -20,7 +20,7 @@ enum { SERVICE_ADMIN, SERVICE_LUXDSP, SERVICE_LUXCONTROLLER, SERVICE_LMS, SERVIC
 
 typedef struct {
     const char *label;
-    const char *name;      /* in the services file; Admin is always installed */
+    const char *name;      /* in the services file; LuxAdmin is always installed */
     const char *container; /* in Docker, where the system has it */
     int port;
     const char *app; /* what opens a service without a web page */
@@ -43,8 +43,8 @@ void status_read(status_t *status);
 int status_equal(const status_t *a, const status_t *b);
 /* All the addresses of the connected LAN interfaces, IPv4 first, without IPv6 link-local ones. */
 int addresses_all(address_t *out, int max);
-/* Reads the services file, the installed ones as Admin wrote them: {"services": ["luxdsp", "luxcontroller", "lms"]}. A
- * missing file means Admin alone. */
+/* Reads the services file, the installed ones as LuxAdmin wrote them:
+ * {"services": ["luxdsp", "luxcontroller", "lms"]}. A missing file means LuxAdmin alone. */
 void services_read(const char *path, status_t *status);
 /* What a service in the given state shows in place of its web address, or NULL when it shows the address. */
 const char *service_note(const service_t *service, service_state_t state);
