@@ -150,7 +150,7 @@ public sealed class ServiceOperations
         if (entry.Update == UpdatePolicy.Lux)
         {
             LuxRelease latest = await this._releases.LatestAsync(cancellation)
-                ?? throw new InvalidOperationException("no version of Lux is released");
+                ?? throw new InvalidOperationException("no version of Lux has been released");
             await this._lux[id].InstallAsync(latest, cancellation);
         }
         else
@@ -304,7 +304,7 @@ public sealed class ServiceOperations
     private async Task RunAsync(RunningOperation? running, Func<CancellationToken, Task> work)
     {
         if (!await this._running.WaitAsync(0))
-            throw new InvalidOperationException("another operation is running");
+            throw new InvalidOperationException("another operation is in progress");
 
         try
         {

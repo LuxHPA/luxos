@@ -172,9 +172,9 @@ public sealed class BackupService : BackgroundService
     {
         BackupDestination destination = this.Settings.Destination ?? throw new InvalidOperationException("no destination");
         if (this._operations.Busy)
-            throw new InvalidOperationException("another operation is running");
+            throw new InvalidOperationException("another operation is in progress");
         if (!await this._running.WaitAsync(0))
-            throw new InvalidOperationException("a backup is running");
+            throw new InvalidOperationException("a backup is in progress");
 
         try
         {

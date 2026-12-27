@@ -82,7 +82,7 @@ public static class NetworkFile
                 if (!s_keys.ContainsKey(name))
                     throw new NetworkFileException(number, $"unknown section [{name}]; the sections are [wifi] and [ethernet]");
                 if (sections.ContainsKey(name))
-                    throw new NetworkFileException(number, $"section [{name}] repeated");
+                    throw new NetworkFileException(number, $"section [{name}] is repeated");
                 section = new Section(name, number);
                 sections.Add(name, section);
                 continue;
@@ -97,7 +97,7 @@ public static class NetworkFile
             if (!s_keys[section.Name].Contains(key))
                 throw new NetworkFileException(number, $"unknown key \"{key}\" in [{section.Name}]; the keys are {string.Join(", ", s_keys[section.Name])}");
             if (section.Values.ContainsKey(key))
-                throw new NetworkFileException(number, $"key \"{key}\" repeated");
+                throw new NetworkFileException(number, $"key \"{key}\" is repeated");
             string value = text[(equals + 1)..].Trim();
             if (value.Length >= 2 && value.StartsWith('"') && value.EndsWith('"'))
                 value = value[1..^1];
@@ -150,7 +150,7 @@ public static class NetworkFile
             if (this.Values.Count == 0)
                 return null;
             if (!this.Values.TryGetValue("ssid", out (string Value, int Line) ssid))
-                throw new NetworkFileException(this.Line, "[wifi] needs the ssid of the network");
+                throw new NetworkFileException(this.Line, "[wifi] requires the ssid of the network");
             if (Encoding.UTF8.GetByteCount(ssid.Value) > 32)
                 throw new NetworkFileException(ssid.Line, "the ssid is longer than 32 bytes");
 
@@ -170,11 +170,11 @@ public static class NetworkFile
             }
 
             if (security == WifiSecurity.Open && password is not null)
-                throw new NetworkFileException(securityLine, "an open network takes no password");
+                throw new NetworkFileException(securityLine, "an open network does not use a password");
             if (security != WifiSecurity.Open)
             {
                 if (password is not { } entry)
-                    throw new NetworkFileException(securityLine, $"security {security.ToString().ToLowerInvariant()} needs the password of the network");
+                    throw new NetworkFileException(securityLine, $"security {security.ToString().ToLowerInvariant()} requires the network password");
                 bool passphrase = entry.Value.Length is >= 8 and <= 63 && entry.Value.All(c => c is >= ' ' and <= '~');
                 bool hexKey = security == WifiSecurity.Auto && entry.Value.Length == 64 && entry.Value.All(char.IsAsciiHexDigit);
                 if (!passphrase && !hexKey)
@@ -188,7 +188,7 @@ public static class NetworkFile
                 {
                     "yes" => true,
                     "no" => false,
-                    _ => throw new NetworkFileException(hiddenEntry.Line, $"hidden is \"{hiddenEntry.Value}\"; it takes yes or no"),
+                    _ => throw new NetworkFileException(hiddenEntry.Line, $"hidden is \"{hiddenEntry.Value}\"; the values are yes and no"),
                 };
             }
             return new WifiNetwork(ssid.Value, security, password?.Value, hidden, this.Addressing());
@@ -204,13 +204,13 @@ public static class NetworkFile
             if (string.Equals(address.Value, DhcpValue, StringComparison.OrdinalIgnoreCase))
             {
                 foreach (string key in new[] { "gateway", "dns" }.Where(this.Values.ContainsKey))
-                    throw new NetworkFileException(this.Values[key].Line, $"{key} needs a static address");
+                    throw new NetworkFileException(this.Values[key].Line, $"{key} requires a static address");
                 return Network.Addressing.Dhcp;
             }
 
             string[] parts = address.Value.Split('/');
             if (parts.Length != 2 || !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out int prefix) || prefix is < 1 or > 32)
-                throw new NetworkFileException(address.Line, $"\"{address.Value}\" is neither dhcp nor an address with its prefix, as 192.168.1.50/24");
+                throw new NetworkFileException(address.Line, $"\"{address.Value}\" is neither dhcp nor an address with its prefix length, such as 192.168.1.50/24");
             return new Addressing(
                 new StaticAddress(Ipv4(parts[0], address.Line), prefix),
                 this.Values.TryGetValue("gateway", out (string Value, int Line) gateway) ? Ipv4(gateway.Value, gateway.Line) : null,

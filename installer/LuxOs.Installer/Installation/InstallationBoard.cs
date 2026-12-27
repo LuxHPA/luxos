@@ -88,7 +88,7 @@ public sealed class InstallationBoard : IInstallProgress
         lock (this._lock)
         {
             if (this.State != InstallState.Choosing)
-                throw new InvalidOperationException("An installation already took place");
+                throw new InvalidOperationException("An installation has already been run");
             this.State = InstallState.Installing;
             this.Disk = disk;
             this.Step = InstallStep.Prepare;

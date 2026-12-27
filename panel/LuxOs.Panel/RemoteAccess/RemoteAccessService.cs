@@ -198,7 +198,7 @@ public sealed class RemoteAccessService
     private async Task ChangeAsync(RemoteAccessChange kind, Func<Task> change)
     {
         if (!await this._changing.WaitAsync(0))
-            throw new InvalidOperationException("the remote access is already changing");
+            throw new InvalidOperationException("remote access is already being changed");
         try
         {
             this.Running = kind;

@@ -28,7 +28,7 @@ public sealed class LuxContainerComponent(ContainerServices containers, CatalogE
     /// <inheritdoc />
     public async Task InstallAsync(LuxRelease release, CancellationToken cancellation)
     {
-        SemanticVersion version = release.VersionOf(this.Id) ?? throw new InvalidOperationException($"{entry.Name} is not released");
+        SemanticVersion version = release.VersionOf(this.Id) ?? throw new InvalidOperationException($"{entry.Name} has not been released");
         if (await containers.InstalledTagAsync(this._blueprint, cancellation) is null)
             await containers.InstallAsync(this.Id, this._blueprint, version.ToString(), cancellation);
         else

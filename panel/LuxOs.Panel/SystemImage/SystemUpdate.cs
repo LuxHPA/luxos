@@ -172,7 +172,7 @@ public sealed class SystemUpdate
     private async Task RunAsync(string version, Func<CancellationToken, Task> work)
     {
         if (!await this._running.WaitAsync(0))
-            throw new InvalidOperationException("the system is updating");
+            throw new InvalidOperationException("the system is being updated");
 
         try
         {

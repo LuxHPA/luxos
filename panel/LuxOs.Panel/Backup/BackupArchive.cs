@@ -183,13 +183,13 @@ public static class BackupArchive
         try
         {
             if (await reader.GetNextEntryAsync(true, cancellation) is not { Name: ManifestEntry, DataStream: Stream data })
-                throw new InvalidDataException("the archive is not a backup of Lux OS");
+                throw new InvalidDataException("the archive is not a Lux OS backup");
             return await JsonSerializer.DeserializeAsync<BackupManifest>(data, s_json, cancellation)
-                   ?? throw new InvalidDataException("the archive is not a backup of Lux OS");
+                   ?? throw new InvalidDataException("the archive is not a Lux OS backup");
         }
         catch (Exception error) when (error is ZstdException or FormatException or JsonException)
         {
-            throw new InvalidDataException("the archive is not a backup of Lux OS", error);
+            throw new InvalidDataException("the archive is not a Lux OS backup", error);
         }
     }
 

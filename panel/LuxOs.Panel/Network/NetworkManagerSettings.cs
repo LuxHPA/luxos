@@ -534,7 +534,7 @@ public sealed class NetworkManagerSettings(SystemBus bus, HostShell shell) : INe
         while (!Answered(await File.ReadAllLinesAsync("/proc/net/arp", cancellation), interfaceName, gateway))
         {
             if (Environment.TickCount64 - start > s_gateway.TotalMilliseconds)
-                throw new InvalidOperationException($"the gateway {gateway} does not answer");
+                throw new InvalidOperationException($"the gateway {gateway} is not responding");
             try
             {
                 await socket.SendToAsync(ReadOnlyMemory<byte>.Empty, new IPEndPoint(gateway, DiscardPort), cancellation);

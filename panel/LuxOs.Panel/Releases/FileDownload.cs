@@ -132,7 +132,7 @@ public sealed class FileDownload
             have = 0;
         long free = new DriveInfo(Path.GetDirectoryName(path)!).AvailableFreeSpace;
         if (length is long size && !Fits(size - have, free))
-            throw new InvalidOperationException($"no space for the download: it takes {Quantities.Bytes(size - have)}, {Quantities.Bytes(free)} are free");
+            throw new InvalidOperationException($"no space for the download: {Quantities.Bytes(size - have)} needed, {Quantities.Bytes(free)} free");
 
         await using Stream body = await response.Content.ReadAsStreamAsync(cancellation);
         await using FileStream file = new FileStream(path, resumed ? FileMode.Append : FileMode.Create, FileAccess.Write, FileShare.None, BufferSize, true);

@@ -56,7 +56,7 @@ public sealed class NetworkChanges(INetworkSettings network)
     private async Task RunAsync(Func<Task<IPAddress?>> change)
     {
         if (Interlocked.Exchange(ref this._running, 1) == 1)
-            throw new InvalidOperationException("another change of the network is running");
+            throw new InvalidOperationException("another network change is in progress");
         this.Changed?.Invoke();
         try
         {

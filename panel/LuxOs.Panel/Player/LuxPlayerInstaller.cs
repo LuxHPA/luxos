@@ -94,7 +94,7 @@ public sealed class LuxPlayerInstaller : ILuxComponent
     /// <inheritdoc />
     public async Task InstallAsync(LuxRelease release, CancellationToken cancellation)
     {
-        SemanticVersion version = release.VersionOf(this.Id) ?? throw new InvalidOperationException("LuxPlayer is not released");
+        SemanticVersion version = release.VersionOf(this.Id) ?? throw new InvalidOperationException("LuxPlayer has not been released");
         if (release.PlayerArchive is null || release.PlayerChecksums is null)
             throw new InvalidOperationException($"LuxPlayer {version} has no {this._asset} with {LuxReleases.ChecksumsAsset}");
 

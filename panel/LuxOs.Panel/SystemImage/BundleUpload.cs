@@ -116,7 +116,7 @@ public sealed class BundleUpload : BackgroundService
         lock (this._gate)
         {
             if (this.State?.Phase is UploadPhase.Receiving or UploadPhase.Inspecting or UploadPhase.Installing)
-                throw new InvalidOperationException("a bundle is uploading");
+                throw new InvalidOperationException("a bundle is being uploaded");
 
             Directory.CreateDirectory(this._folder);
             foreach (string file in Directory.GetFiles(this._folder))

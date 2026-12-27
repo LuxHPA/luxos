@@ -112,7 +112,7 @@ public sealed class HostMusicStorage : IMusicStorage
         while (await this._units.StateAsync(mount.Unit) is UnitState state and not UnitState.Active)
         {
             if (state == UnitState.Failed)
-                throw new InvalidOperationException($"{mount.What} did not mount");
+                throw new InvalidOperationException($"{mount.What} could not be mounted");
             await Task.Delay(500, limit.Token);
         }
     }
