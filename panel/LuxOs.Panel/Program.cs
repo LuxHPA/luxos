@@ -16,8 +16,8 @@ using LuxOs.Panel.Containers;
 using LuxOs.Panel.Interface;
 using LuxOs.Panel.Setup;
 using LuxOs.Panel.SystemImage;
-using Microsoft.AspNetCore.DataProtection;
 using LuxHPA.Design.Web.Services;
+using LuxHPA.Web.Hosting;
 using Microsoft.Extensions.Options;
 
 if (args is [PanelUpdate.ReplaceCommand, string container, string image])
@@ -28,9 +28,7 @@ if (args is [PanelUpdate.ReplaceCommand, string container, string image])
     return 0;
 }
 
-// The files of the interface are found next to the executable, whatever the working directory
-WebApplicationBuilder builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = args, ContentRootPath = AppContext.BaseDirectory });
-builder.WebHost.UseStaticWebAssets();
+WebApplicationBuilder builder = PageServer.CreateBuilder(args);
 IConfigurationSection section = builder.Configuration.GetSection(PanelOptions.Section);
 PanelOptions settings = section.Get<PanelOptions>() ?? new PanelOptions();
 builder.Services.Configure<PanelOptions>(section);
@@ -50,11 +48,8 @@ builder.Services.PostConfigure<PanelOptions>(options =>
     }
 });
 
-// The keys that protect the circuits and the forms stay in the data of the panel, so a new container of the panel reads
-// what the previous one wrote
-builder.Services.AddDataProtection()
-    .SetApplicationName("luxos-panel")
-    .PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(Path.GetFullPath(settings.DataRoot), "panel", "keys")));
+// The keys stay in the data of the panel, so a new container of the panel reads what the previous one wrote
+builder.Services.AddPageKeys(Path.Combine(Path.GetFullPath(settings.DataRoot), "panel"), "luxos-panel");
 
 // The pages, in English or Italian as the browser prefers
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
