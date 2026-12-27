@@ -1,5 +1,6 @@
 using System.Formats.Tar;
 using System.IO.Compression;
+using LuxOs.Commands;
 using LuxOs.Panel.Catalog;
 using LuxOs.Panel.Configuration;
 using LuxOs.Panel.HostSystem;
@@ -115,6 +116,8 @@ public sealed class LuxPlayerInstaller : ILuxComponent
             if (!File.Exists(Path.Combine(staged, Executable)))
                 throw new InvalidDataException($"{this._asset} has no {ArchiveFolder}/{Executable}");
             await File.WriteAllTextAsync(Path.Combine(staged, VersionFile), version.ToString(), cancellation);
+            // The new player is on the disk before the old one goes
+            await HostShell.CompleteAsync("sync", Programs.Start("sync", ["-f", staged]), null, cancellation);
 
             await this._units.StopAsync(this._options.LuxPlayerUnit);
             if (Directory.Exists(this.Folder))

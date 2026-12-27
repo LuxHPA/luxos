@@ -10,6 +10,15 @@ namespace LuxOs.Panel.HostSystem;
 /// </summary>
 public sealed class HostShell
 {
+    #region Constants
+
+    /// <summary>
+    /// The shell command that writes its standard input in the file of its first argument and waits for the disk
+    /// </summary>
+    private const string Store = "cat > \"$1\" && sync \"$1\"";
+
+    #endregion
+
     #region Public methods
 
     /// <summary>
@@ -21,9 +30,21 @@ public sealed class HostShell
     /// <param name="cancellation">Cancels the run, which kills the program</param>
     /// <returns>What it wrote on its standard output</returns>
     /// <exception cref="HostCommandException">The program ended with an error</exception>
-    public async Task<string> RunAsync(string program, IReadOnlyList<string> arguments, string? input, CancellationToken cancellation)
+    public Task<string> RunAsync(string program, IReadOnlyList<string> arguments, string? input, CancellationToken cancellation) =>
+        CompleteAsync(program, Start(program, arguments), input, cancellation);
+
+    /// <summary>
+    /// Waits for the end of a program just started
+    /// </summary>
+    /// <param name="program">The program, as <c>sync</c></param>
+    /// <param name="started">Its process, disposed at its end</param>
+    /// <param name="input">What it reads on its standard input, or <see langword="null"/> for nothing</param>
+    /// <param name="cancellation">Cancels the run, which kills the program</param>
+    /// <returns>What it wrote on its standard output</returns>
+    /// <exception cref="HostCommandException">The program ended with an error</exception>
+    public static async Task<string> CompleteAsync(string program, Process started, string? input, CancellationToken cancellation)
     {
-        using Process process = Start(program, arguments);
+        using Process process = started;
         ProgramOutcome outcome;
         try
         {
@@ -69,7 +90,7 @@ public sealed class HostShell
     }
 
     /// <summary>
-    /// Writes a file of the host, with its folders, and gives it a mode
+    /// Writes a file of the host, with its folders, and gives it a mode; a power cut leaves the file as it was or whole
     /// </summary>
     /// <param name="path">The path on the host</param>
     /// <param name="content">The content</param>
@@ -77,7 +98,7 @@ public sealed class HostShell
     /// <param name="cancellation">Cancels the writing</param>
     /// <returns>A task that completes when the file is written</returns>
     public Task WriteFileAsync(string path, string content, string mode, CancellationToken cancellation) =>
-        this.RunAsync("sh", ["-c", "umask 077 && mkdir -p \"$(dirname \"$1\")\" && cat > \"$1\" && chmod \"$2\" \"$1\"", "sh", path, mode], content, cancellation);
+        this.RunAsync("sh", WriteArguments(path, mode), content, cancellation);
 
     /// <summary>
     /// Opens a file of the host for reading, through a program of the host that writes it out
@@ -92,7 +113,7 @@ public sealed class HostShell
     /// </summary>
     /// <param name="path">The path on the host</param>
     /// <returns>The content, a stream that reports when it is closed a file that could not be written</returns>
-    public Stream OpenWrite(string path) => new HostFileStream(Start("sh", ["-c", "umask 077 && cat > \"$1\" && sync \"$1\"", "sh", path]), true);
+    public Stream OpenWrite(string path) => new HostFileStream(Start("sh", ["-c", $"umask 077 && {Store}", "sh", path]), true);
 
     /// <summary>
     /// The arguments of <c>nsenter</c> that run a program in the namespaces of the first process of the host
@@ -102,6 +123,15 @@ public sealed class HostShell
     /// <returns>The arguments</returns>
     internal static IReadOnlyList<string> HostArguments(string program, IReadOnlyList<string> arguments) =>
         ["--target", "1", "--mount", "--uts", "--ipc", "--net", "--pid", "--", program, .. arguments];
+
+    /// <summary>
+    /// The arguments of <c>sh</c> that write its standard input next to a file and put it in the place of the file
+    /// </summary>
+    /// <param name="path">The file</param>
+    /// <param name="mode">Its mode, in octal</param>
+    /// <returns>The arguments</returns>
+    internal static IReadOnlyList<string> WriteArguments(string path, string mode) =>
+        ["-c", $"umask 077 && mkdir -p \"$(dirname \"$1\")\" && {Store} && chmod \"$2\" \"$1\" && mv -f \"$1\" \"$3\"", "sh", $"{path}.new", mode, path];
 
     #endregion
 
