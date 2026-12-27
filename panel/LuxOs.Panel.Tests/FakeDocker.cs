@@ -99,7 +99,7 @@ public sealed class FakeDocker : IDisposable
             switch (path)
             {
                 case [_, _, "json"]:
-                    return Results.Json(new JsonObject { ["Id"] = target.Id, ["Name"] = "/" + target.Name, ["Image"] = "image", ["Config"] = new JsonObject { ["Image"] = target.Image }, ["State"] = new JsonObject { ["Status"] = target.Status } });
+                    return Results.Json(new JsonObject { ["Id"] = target.Id, ["Name"] = "/" + target.Name, ["Image"] = "image", ["Config"] = new JsonObject { ["Image"] = target.Image, ["Env"] = new JsonArray(target.Environment.Select(variable => (JsonNode)variable).ToArray()) }, ["State"] = new JsonObject { ["Status"] = target.Status } });
                 case [_, _, "start"] when this.Refuses(target):
                     return Results.Json(new JsonObject { ["message"] = "port is already allocated" }, statusCode: StatusCodes.Status500InternalServerError);
                 case [_, _, "start"]:

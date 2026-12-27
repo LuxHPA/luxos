@@ -55,6 +55,15 @@ public sealed class ContainerServices
     }
 
     /// <summary>
+    /// The variables of the container of a service
+    /// </summary>
+    /// <param name="blueprint">The container of the service</param>
+    /// <param name="cancellation">Cancels the request</param>
+    /// <returns>The variables, as <c>NAME=value</c>, or <see langword="null"/> when the service has no container</returns>
+    public async Task<IList<string>?> VariablesAsync(ContainerBlueprint blueprint, CancellationToken cancellation) =>
+        (await this._docker.InspectAsync(blueprint.ContainerName, cancellation))?.Config!.Env;
+
+    /// <summary>
     /// Installs a service: its data folders, its image and its running container
     /// </summary>
     /// <param name="service">The service</param>

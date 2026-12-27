@@ -260,12 +260,16 @@ public sealed class ServiceOperations
         this._containers.ReconfigureAsync(id, this._catalog[id].Container!, cancellation));
 
     /// <summary>
-    /// Gives LuxController the address LuxDSP has now, when it changed and no other operation runs
+    /// Gives LuxController the address LuxDSP has now, when it has another and no other operation runs
     /// </summary>
     /// <returns>A task that completes when LuxController has the address</returns>
     public async Task FollowLuxDspAsync()
     {
-        if (!this.Busy && (await this.LuxDspAddressAsync(this._stopping)) != this._appliance.Current.LuxDspAddress)
+        if (this.Busy)
+            return;
+
+        string? address = await this.LuxDspAddressAsync(this._stopping);
+        if (address != this._appliance.Current.LuxDspAddress || !await this.ControllerHasAsync(address, this._stopping))
             await this.RunAsync(null, this.LinkControllerAsync);
     }
 
@@ -321,20 +325,28 @@ public sealed class ServiceOperations
 
     /// <summary>
     /// Keeps the address of the LuxDSP of the appliance in its configuration, and creates the container of LuxController
-    /// again with it when it changed
+    /// again with it when it has another
     /// </summary>
     /// <param name="cancellation">Cancels the requests</param>
     /// <returns>A task that completes when LuxController has the address</returns>
     private async Task LinkControllerAsync(CancellationToken cancellation)
     {
         string? address = await this.LuxDspAddressAsync(cancellation);
-        if (address == this._appliance.Current.LuxDspAddress)
-            return;
-
-        await this._appliance.UpdateAsync(settings => settings with { LuxDspAddress = address });
-        if (this._board[ServiceId.LuxController].Installed)
+        if (address != this._appliance.Current.LuxDspAddress)
+            await this._appliance.UpdateAsync(settings => settings with { LuxDspAddress = address });
+        if (!await this.ControllerHasAsync(address, cancellation))
             await this._containers.ReconfigureAsync(ServiceId.LuxController, this._catalog[ServiceId.LuxController].Container!, cancellation);
     }
+
+    /// <summary>
+    /// Whether the container of LuxController, when there is one, has an address of LuxDSP
+    /// </summary>
+    /// <param name="address">The address, or <see langword="null"/> for none</param>
+    /// <param name="cancellation">Cancels the request</param>
+    /// <returns>Whether nothing is left to give it</returns>
+    private async Task<bool> ControllerHasAsync(string? address, CancellationToken cancellation) =>
+        await this._containers.VariablesAsync(this._catalog[ServiceId.LuxController].Container!, cancellation) is not IList<string> variables
+        || LuxControllerBlueprint.LuxDspAddressOf(variables) == address;
 
     /// <summary>
     /// The address of the LuxDSP of the appliance on the home network, the last known while no network is connected

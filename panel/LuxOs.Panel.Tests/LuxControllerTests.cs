@@ -1,3 +1,4 @@
+using Docker.DotNet;
 using LuxOs.Panel.Catalog;
 using LuxOs.Panel.Operations;
 using LuxOs.Panel.Setup;
@@ -77,6 +78,27 @@ public sealed class LuxControllerTests : IDisposable
 
         await operations.UninstallAsync(ServiceId.LuxDsp, false);
         Assert.Equal(["LUXCONTROLLER_BIND=0.0.0.0:8791", "LUXCONTROLLER_DATA_DIR=/data"], this.Controller.Environment);
+    }
+
+    /// <summary>
+    /// LuxController gets the address from the first reading of the services on, and again after a failure left its container
+    /// without it
+    /// </summary>
+    /// <returns>A task that completes with the test</returns>
+    [Fact]
+    public async Task GetsTheAddressAfterAFailure()
+    {
+        ServiceOperations operations = this._host.Services.GetRequiredService<ServiceOperations>();
+        await this._host.Services.GetRequiredService<ApplianceStore>().UpdateAsync(settings => settings with { Services = [ServiceId.LuxDsp, ServiceId.LuxController] });
+        FakeContainer old = this.Controller;
+        this._engine.Refuses = container => container.Id != old.Id;
+
+        await Assert.ThrowsAsync<DockerApiException>(operations.FollowLuxDspAsync);
+        Assert.Same(old, this.Controller);
+
+        this._engine.Refuses = _ => false;
+        await operations.FollowLuxDspAsync();
+        Assert.Contains("LUXCONTROLLER_LUXDSP=192.168.1.50:8790", this.Controller.Environment);
     }
 
     #endregion
