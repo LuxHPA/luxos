@@ -1,3 +1,5 @@
+using LuxHPA.Api.Client;
+
 namespace LuxOs.Panel.Configuration;
 
 /// <summary>
@@ -87,7 +89,7 @@ public sealed class PanelOptions
     /// <summary>
     /// The port of LuxDSP on the host
     /// </summary>
-    public int LuxDspPort { get; set; } = 8790;
+    public int LuxDspPort { get; set; } = LuxDspAddress.DefaultPort;
 
     /// <summary>
     /// The port of LuxController on the host

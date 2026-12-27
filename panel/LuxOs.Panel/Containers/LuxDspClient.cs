@@ -130,8 +130,16 @@ public sealed class LuxDspClient
     private async Task<LocalSession> OpenAsync(CancellationToken cancellation)
     {
         LocalSession session = new LocalSession(await this.AddressAsync(cancellation) ?? throw new InvalidOperationException("no network is connected"));
-        await session.OpenAsync(cancellation);
-        return session;
+        try
+        {
+            await session.OpenAsync(cancellation);
+            return session;
+        }
+        catch
+        {
+            session.Dispose();
+            throw;
+        }
     }
 
     #endregion
