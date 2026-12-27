@@ -2,10 +2,12 @@
 @page "/settings/{Tab}"
 @using LuxOs.Panel.Components.Settings
 @using LuxOs.Panel.Configuration
+@using LuxHPA.Api.Presentation
 @inject AppliancePages Pages
 @inject NavigationManager Navigation
+@inject IStringLocalizer<PresentationTexts> P
 
-@* The settings, one tab each: the network, the sound card of a board that sets one, the remote access, the alerts, the SSH access, the time zone and the temperature of the processor *@
+@* The settings, one tab each: the network, the sound card of a board that sets one, the remote access, the alerts, the SSH access, the time zone, the temperature of the processor and the donations *@
 <PageHeader Title="@L["titles.settings"]" DocumentTitle="@L["titles.settings"]" />
 
 <LuxTabs Class="content-tabs" AriaLabel="@L["titles.settings"]" ActiveId="@Active" ActiveIdChanged="Choose">
@@ -19,6 +21,7 @@
     <LuxTab Id="@SshTab" Header="@L["titles.ssh"]" />
     <LuxTab Id="@TimeZoneTab" Header="@L["status.timeZone"]" />
     <LuxTab Id="@TemperatureTab" Header="@L["settings.temperature"]" />
+    <LuxTab Id="@SupportTab" Header="@P["settings.support"]" />
 </LuxTabs>
 
 @switch (Active)
@@ -34,6 +37,9 @@
         break;
     case TemperatureTab:
         <TemperatureSetting />
+        break;
+    case SupportTab:
+        <SupportSetting />
         break;
     case SoundCardTab:
         <SoundCardSetting />
@@ -84,6 +90,11 @@
     /// </summary>
     public const string TemperatureTab = "temperature";
 
+    /// <summary>
+    /// The tab of the donations
+    /// </summary>
+    public const string SupportTab = "support";
+
     #endregion
 
     #region Private methods
@@ -110,7 +121,7 @@
     /// <summary>
     /// The tab shown: the one of the address, the network otherwise
     /// </summary>
-    private string Active => this.Tab is SoundCardTab or RemoteTab or AlertsTab or SshTab or TimeZoneTab or TemperatureTab ? this.Tab : NetworkTab;
+    private string Active => this.Tab is SoundCardTab or RemoteTab or AlertsTab or SshTab or TimeZoneTab or TemperatureTab or SupportTab ? this.Tab : NetworkTab;
 
     #endregion
 }

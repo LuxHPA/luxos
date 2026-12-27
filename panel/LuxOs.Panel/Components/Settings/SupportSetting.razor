@@ -1,0 +1,14 @@
+@using LuxHPA.Api.Presentation
+@inject IStringLocalizer<PresentationTexts> P
+
+@* The page of the donations, opened outside *@
+<div class="card-grid">
+    <section class="card widget" aria-labelledby="support-title">
+        <div class="card-header">
+            <h2 id="support-title" data-marquee><span class="marquee-text">@P["settings.support"]</span></h2>
+        </div>
+        <div class="actions widget-actions">
+            <LuxButton Href="@WebPages.SUPPORT" target="_blank" rel="noopener noreferrer">@L["common.open"]</LuxButton>
+        </div>
+    </section>
+</div>
