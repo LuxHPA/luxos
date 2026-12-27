@@ -20,7 +20,7 @@ until run-parts --exit-on-error "$health"; do
     if grep -qx "$slot" <<<"$trials" && (( ${uptime%.*} >= LUX_HEALTH_TIMEOUT )); then
         echo "Slot $slot is not healthy ${LUX_HEALTH_TIMEOUT}s after boot: restarting"
         # The panel goes with the slot, for the next one to start its own
-        timeout 60 docker rm --force luxos-panel >/dev/null 2>&1 || true
+        timeout 60 docker rm --force luxadmin >/dev/null 2>&1 || true
         systemctl reboot
         exit 1
     fi

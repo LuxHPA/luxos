@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
-    <AssemblyName>luxos-panel</AssemblyName>
+    <AssemblyName>luxadmin</AssemblyName>
     <RootNamespace>LuxOs.Panel</RootNamespace>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>

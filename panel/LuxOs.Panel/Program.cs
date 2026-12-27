@@ -1,6 +1,6 @@
-// Lux OS panel
+// LuxAdmin
 //
-// The admin panel of the appliance, on private networks only and without a login: until the first setup is complete it
+// The panel of the appliance, on private networks only and without a login: until the first setup is complete it
 // runs the setup, which names the appliance, sets its network, its layout, its music, its media server, the graphics
 // card of LuxDSP and the sound card of the board, or restores a backup; then it installs, uninstalls and updates the
 // services of the catalog through the Docker Engine of the host and systemd, looks after the archives, the disks and
@@ -49,7 +49,7 @@ builder.Services.PostConfigure<PanelOptions>(options =>
 });
 
 // The keys stay in the data of the panel, so a new container of the panel reads what the previous one wrote
-builder.Services.AddPageKeys(Path.Combine(Path.GetFullPath(settings.DataRoot), "panel"), "luxos-panel");
+builder.Services.AddPageKeys(Path.Combine(Path.GetFullPath(settings.DataRoot), "panel"), "luxadmin");
 
 // The pages, in English or Italian as the browser prefers
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();

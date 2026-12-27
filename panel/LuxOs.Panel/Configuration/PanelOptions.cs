@@ -44,12 +44,12 @@ public sealed class PanelOptions
     /// <summary>
     /// The name of the container the panel runs in
     /// </summary>
-    public string PanelContainer { get; set; } = "luxos-panel";
+    public string PanelContainer { get; set; } = "luxadmin";
 
     /// <summary>
     /// The image repository of the panel
     /// </summary>
-    public string PanelImage { get; set; } = "ghcr.io/luxhpa/luxos-panel";
+    public string PanelImage { get; set; } = "ghcr.io/luxhpa/luxadmin";
 
     /// <summary>
     /// The systemd unit of LuxPlayer

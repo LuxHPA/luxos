@@ -4,7 +4,7 @@
 
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 cache=/cache${LUXOS_CACHE:+/$LUXOS_CACHE}
-panel_repository=ghcr.io/luxhpa/luxos-panel
+panel_repository=ghcr.io/luxhpa/luxadmin
 container=(docker run --rm --privileged -v "$repo:/src:ro" -v luxos-build-cache:/cache)
 
 # Stops when a version is not N.N.N.
@@ -80,7 +80,7 @@ panel_archive() {
   local image=$panel_repository:$1 folder=$3/usr/lib/lux/panel
   build_panel "$1" "linux/$2"
   mkdir -p "$folder"
-  docker save --output "$folder/luxos-panel.tar" "$image"
+  docker save --output "$folder/luxadmin.tar" "$image"
   echo "$image" >"$folder/image"
 }
 

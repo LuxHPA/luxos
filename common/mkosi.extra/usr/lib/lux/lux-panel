@@ -7,7 +7,7 @@ set -euo pipefail
 
 folder=/usr/lib/lux/panel
 image=$(<"$folder/image")
-container=luxos-panel
+container=luxadmin
 
 # The settings of the panel for the machines of this image, as variables of its container
 options=()
@@ -30,7 +30,7 @@ if docker container inspect "$container" >/dev/null 2>&1; then
     fi
 fi
 
-docker image inspect "$image" >/dev/null 2>&1 || docker load --quiet --input "$folder/luxos-panel.tar"
+docker image inspect "$image" >/dev/null 2>&1 || docker load --quiet --input "$folder/luxadmin.tar"
 docker rm --force "$container" >/dev/null 2>&1 || true
 # The host network gives the panel port 80 and the addresses of the appliance, the host PID namespace the /proc of the
 # host and nsenter into its init, the privileges /sys, the disks and the namespaces of init

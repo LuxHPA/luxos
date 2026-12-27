@@ -90,7 +90,7 @@ int addresses_all(address_t *out, int max)
 }
 
 const service_t services[SERVICE_COUNT] = {
-    [SERVICE_ADMIN] = {"LuxAdmin", NULL, "luxos-panel", 80, NULL},
+    [SERVICE_ADMIN] = {"LuxAdmin", NULL, "luxadmin", 80, NULL},
     [SERVICE_LUXDSP] = {"LuxDSP", "luxdsp", "luxdsp", 8790, NULL},
     [SERVICE_LUXCONTROLLER] = {"LuxController", "luxcontroller", "luxcontroller", 8791, NULL},
     [SERVICE_LMS] = {"LMS", "lms", "lms", 9000, NULL},

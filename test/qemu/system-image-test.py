@@ -68,19 +68,19 @@ LMS_ANSWERS = "until curl -fsSL -o /dev/null http://127.0.0.1:9000/; do sleep 5;
 def appliance(vm, workdir, firmware):
     check(vm, "image version in os-release, the version of the panel",
           ". /etc/os-release; echo $IMAGE_VERSION; cat /usr/lib/lux/panel/image; "
-          "test \"ghcr.io/luxhpa/luxos-panel:$IMAGE_VERSION\" = \"$(cat /usr/lib/lux/panel/image)\"")
+          "test \"ghcr.io/luxhpa/luxadmin:$IMAGE_VERSION\" = \"$(cat /usr/lib/lux/panel/image)\"")
     check(vm, "socat", "socat -V | head -2")
     check(vm, "panel answers on port 80", "until curl -fsS -o /dev/null http://127.0.0.1/; do sleep 5; done; "
           "curl -sS -o /dev/null -w '%{http_code}\\n' http://127.0.0.1/", timeout=1200)
     check(vm, "panel container",
-          "docker inspect luxos-panel --format '{{.Config.Image}} privileged={{.HostConfig.Privileged}} "
+          "docker inspect luxadmin --format '{{.Config.Image}} privileged={{.HostConfig.Privileged}} "
           "network={{.HostConfig.NetworkMode}} pid={{.HostConfig.PidMode}} restart={{.HostConfig.RestartPolicy.Name}}' | "
           "tee /dev/stderr | grep -qx \"$(cat /usr/lib/lux/panel/image) privileged=true network=host pid=host restart=unless-stopped\"")
     check(vm, "panel lists the services of the console", "cat /var/lib/lux/console/services.json; "
           "grep -qx '{\"services\":\\[\\]}' /var/lib/lux/console/services.json")
-    check(vm, "panel runs the commands of the host", "docker exec luxos-panel nsenter --target 1 --mount --uts --ipc "
+    check(vm, "panel runs the commands of the host", "docker exec luxadmin nsenter --target 1 --mount --uts --ipc "
           "--net --pid -- luxos-ssh status | tee /dev/stderr | grep -qx state=disabled")
-    check(vm, "panel reads the name of the system image", "docker exec luxos-panel sh -c "
+    check(vm, "panel reads the name of the system image", "docker exec luxadmin sh -c "
           f"'. /proc/1/root/etc/os-release; echo $IMAGE_ID; test \"$IMAGE_ID\" = {'luxos-rpi' if firmware == 'rpi' else 'luxos'}'")
     outcome("setup wizard in a browser on the LAN", "First setup of Lux OS" in page_from_lan("First setup of Lux OS"))
 
@@ -143,7 +143,7 @@ def appliance(vm, workdir, firmware):
           "stat -c '%U %n' /var/lib/lux/luxplayer-state && "
           "cp /var/lib/lux/luxplayer-state/player-id /var/lib/lux/player-id.before && sync")
     check(vm, "panel with the first setup complete", "echo '{\"setupComplete\":true}' >/var/lib/lux/appliance.json && "
-          "docker restart luxos-panel && until curl -fsS -o /dev/null http://127.0.0.1/; do sleep 5; done", timeout=1200)
+          "docker restart luxadmin && until curl -fsS -o /dev/null http://127.0.0.1/; do sleep 5; done", timeout=1200)
     page = page_from_lan("LMS", "/services")
     outcome("services page in a browser on the LAN, with Roon Server on PCs alone",
             "LMS" in page and ("Roon Server" in page) == (firmware != "rpi"))
@@ -156,7 +156,7 @@ def after_reboot(vm):
           "cat /var/lib/lux/luxplayer-state/player-id; "
           "cmp /var/lib/lux/luxplayer-state/player-id /var/lib/lux/player-id.before", timeout=300)
     check(vm, "panel back after reboot", "until curl -fsS -o /dev/null http://127.0.0.1/; do sleep 5; done; "
-          "docker ps --filter name=luxos-panel --format '{{.Status}}'", timeout=1200)
+          "docker ps --filter name=luxadmin --format '{{.Status}}'", timeout=1200)
     check(vm, "SSH on after reboot", f"systemctl is-active lux-sshd.service && {SSH} true")
     check(vm, "SSH off", "luxos-ssh disable && luxos-ssh status | grep -x state=disabled && "
           "! systemctl -q is-active lux-sshd.service && ! iptables -S INPUT | grep -q -- '--dport 22' && "

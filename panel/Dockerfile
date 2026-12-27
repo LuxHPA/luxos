@@ -1,16 +1,16 @@
 # The Lux OS panel for linux/amd64 and linux/arm64, built from this repository and the library repositories cloned next
 # to it. Build from the folder that holds the clones:
-#   docker build --platform linux/amd64,linux/arm64 --build-arg VERSION=<version> -f luxos/panel/Dockerfile -t ghcr.io/luxhpa/luxos-panel .
+#   docker build --platform linux/amd64,linux/arm64 --build-arg VERSION=<version> -f luxos/panel/Dockerfile -t ghcr.io/luxhpa/luxadmin .
 #
 # The panel drives the host it runs on: the Docker Engine through its socket, systemd, NetworkManager, hostnamed and
 # timedated through the system bus, and the commands of the host (lsblk, zpool, mount, smbpasswd, useradd) through
-# nsenter into the mount, UTS, IPC, network and PID namespaces of its init. It runs as the container luxos-panel:
-#   docker run -d --name luxos-panel --restart unless-stopped --privileged --pid host --network host \
+# nsenter into the mount, UTS, IPC, network and PID namespaces of its init. It runs as the container luxadmin:
+#   docker run -d --name luxadmin --restart unless-stopped --privileged --pid host --network host \
 #     -v /var/run/docker.sock:/var/run/docker.sock \
 #     -v /run/dbus:/run/dbus \
 #     -v /var/lib/lux:/var/lib/lux \
 #     -v /srv/music:/srv/music:rslave \
-#     ghcr.io/luxhpa/luxos-panel
+#     ghcr.io/luxhpa/luxadmin
 # The host network gives it port 80 and the addresses of the appliance, the host PID namespace gives it the /proc of
 # the host, for its statistics and for nsenter, and the privileges give it /sys, the disks and the namespaces of init.
 
@@ -43,12 +43,12 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends libssl3t64 libicu76 ca-certificates pciutils \
     && rm -rf /var/lib/apt/lists/*
 
-COPY --from=build /out/ /opt/luxos-panel/
-COPY --from=build /doc/ /usr/share/doc/luxos-panel/
+COPY --from=build /out/ /opt/luxadmin/
+COPY --from=build /doc/ /usr/share/doc/luxadmin/
 
 ENV DOTNET_BUNDLE_EXTRACT_BASE_DIR=/tmp \
     ASPNETCORE_ENVIRONMENT=Production
 
 EXPOSE 80
-WORKDIR /opt/luxos-panel
-ENTRYPOINT ["/opt/luxos-panel/luxos-panel"]
+WORKDIR /opt/luxadmin
+ENTRYPOINT ["/opt/luxadmin/luxadmin"]
