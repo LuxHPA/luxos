@@ -6,7 +6,6 @@
 
 #define SERVICES_FILE "/var/lib/lux/console/services.json"
 #define SSH_ENABLED_FILE "/var/lib/lux/ssh/enabled"
-#define DOCKER_UNIT "/usr/lib/systemd/system/docker.service"
 #define MAX_ADDRESSES 8
 
 typedef struct {
@@ -52,6 +51,5 @@ const char *service_note(const service_t *service, service_state_t state);
 /* The web address of a service on a host. */
 void service_url(char *out, size_t size, const service_t *service, const char *host);
 int ssh_enabled(void);
-int docker_installed(void);
 
 #endif

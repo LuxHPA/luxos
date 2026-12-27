@@ -166,8 +166,3 @@ int ssh_enabled(void)
 {
     return access(SSH_ENABLED_FILE, F_OK) == 0;
 }
-
-int docker_installed(void)
-{
-    return access(DOCKER_UNIT, F_OK) == 0;
-}

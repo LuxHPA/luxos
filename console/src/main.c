@@ -183,7 +183,6 @@ typedef struct {
     int drawable;
     canvas_t canvas;
     menu_view_t view;
-    int item[ITEM_COUNT]; /* the items this system has, in the order of the view */
     int action; /* the item whose dialog is open */
     char password[2][128];
     char lines[DIALOG_MAX_LINES][128];
@@ -195,8 +194,8 @@ static void menu_render(menu_t *m)
 {
     int on = ssh_enabled();
     for (int i = 0; i < m->view.items; i++) {
-        m->view.item[i] = item_names[m->item[i]];
-        m->view.disabled[i] = m->item[i] == (on ? ITEM_SSH_ON : ITEM_SSH_OFF);
+        m->view.item[i] = item_names[i];
+        m->view.disabled[i] = i == (on ? ITEM_SSH_ON : ITEM_SSH_OFF);
     }
     if (m->view.disabled[m->view.selected]) {
         /* The selection leaves an item that has just turned off for the other of the pair */
@@ -404,7 +403,7 @@ static void confirm(menu_t *m, int action, const char *title, const char *button
 
 static void activate(menu_t *m)
 {
-    switch (m->item[m->view.selected]) {
+    switch (m->view.selected) {
     case ITEM_NETWORK:
         configure_network(m);
         break;
@@ -561,9 +560,7 @@ static int run_menu(void)
     if (display_open(&m.d) != 0)
         return 1;
     m.drawable = fonts_open(&m.fonts, FONT_DIR) == 0;
-    for (int i = 0; i < ITEM_COUNT; i++)
-        if (i != ITEM_DOCKER || docker_installed())
-            m.item[m.view.items++] = i;
+    m.view.items = ITEM_COUNT;
     menu_render(&m);
     while (!m.quit) {
         int timeout = -1;
