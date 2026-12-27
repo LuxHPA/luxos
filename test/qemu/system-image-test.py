@@ -115,12 +115,13 @@ def appliance(vm, workdir, firmware):
     time.sleep(10)
     check(vm, "Ctrl+Alt+Del does nothing", f"test \"$(cat /proc/sys/kernel/random/boot_id)\" = {boot}")
 
-    check(vm, "ports 80, 9000, 8790 and 8791 go through the chain of the private sources",
-          "guarded=yes; for tool in iptables ip6tables; do for rule in 'tcp 80' 'tcp 9000' 'tcp 8790' 'udp 8790' 'tcp 8791'; do "
+    check(vm, "ports 80, 9000, 9090, 3483, 8790 and 8791 go through the chain of the private sources",
+          "guarded=yes; for tool in iptables ip6tables; do for rule in 'tcp 80' 'tcp 9000' "
+          "'tcp 9090' 'tcp 3483' 'udp 3483' 'tcp 8790' 'udp 8790' 'tcp 8791'; do "
           "$tool -S INPUT | grep -- \"-p ${rule% *} -m ${rule% *} --dport ${rule#* } -j LUX-LAN\" || guarded=no; "
           "done; done; test $guarded = yes && iptables -S LUX-LAN && ip6tables -S LUX-LAN")
-    check(vm, "ports 80, 9000, 8790 and 8791 dropped from the internet, other ports open",
-          f"{OUTSIDE}; {REACH}; dropped=yes; for port in 80 9000 8790 8791; do "
+    check(vm, "ports 80, 9000, 9090, 3483, 8790 and 8791 dropped from the internet, other ports open",
+          f"{OUTSIDE}; {REACH}; dropped=yes; for port in 80 9000 9090 3483 8790 8791; do "
           "reach 192.0.2.2 192.0.2.1 $port; test $? = 28 || dropped=no; "
           "reach 2001:db8:2::2 [fd00:1::1] $port; test $? = 28 || dropped=no; done; "
           "reach 192.0.2.2 192.0.2.1 443; open=$?; test $dropped = yes && test $open = 7")
