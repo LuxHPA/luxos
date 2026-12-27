@@ -11,7 +11,7 @@ Usage: stick-test.py <stick.iso> <bios|uefi> <workdir>
 import subprocess
 import sys
 
-from vm import VM, page_from_lan, partition
+from vm import VM, check, finish, outcome, page_from_lan, partition
 
 BOOT_TIMEOUT = 1800
 NETWORK = """[ethernet]
@@ -19,26 +19,6 @@ address = 10.0.2.15/24
 gateway = 10.0.2.2
 dns = 10.0.2.3
 """
-
-results = []
-
-
-def check(vm, title, command, expect_success=True, timeout=600):
-    status, output = vm.run(command, timeout)
-    passed = (status == 0) == expect_success
-    results.append(passed)
-    print(f"{'PASS' if passed else 'FAIL'}: {title} (exit {status})")
-    for line in output.splitlines():
-        print(f"    {line}")
-    sys.stdout.flush()
-
-
-def outcome(title, passed, detail=""):
-    results.append(passed)
-    print(f"{'PASS' if passed else 'FAIL'}: {title}")
-    if detail:
-        print(f"    {detail}")
-    sys.stdout.flush()
 
 
 def main():
@@ -81,8 +61,7 @@ def main():
             "/dev/vdd" in page and "/dev/vdb" not in page, page.replace("\n", " | ")[:600])
 
     vm.stop()
-    print(f"{sum(results)}/{len(results)} checks passed")
-    sys.exit(0 if all(results) else 1)
+    finish()
 
 
 if __name__ == "__main__":

@@ -12,23 +12,10 @@ import subprocess
 import sys
 import time
 
-from vm import VM
+from vm import VM, check, finish
 
 BOOT_TIMEOUT = 1800
 HEALTH_TIMEOUT = 1800
-
-results = []
-
-
-def check(vm, title, command, expect_success=True, timeout=600):
-    status, output = vm.run(command, timeout)
-    passed = (status == 0) == expect_success
-    results.append(passed)
-    print(f"{'PASS' if passed else 'FAIL'}: {title} (exit {status})")
-    for line in output.splitlines():
-        print(f"    {line}")
-    sys.stdout.flush()
-    return output
 
 
 def booted(vm, slot, title):
@@ -173,8 +160,7 @@ def main():
     confirmed(vm, "B", title)
 
     vm.stop()
-    print(f"{sum(results)}/{len(results)} checks passed")
-    sys.exit(0 if all(results) else 1)
+    finish()
 
 
 if __name__ == "__main__":

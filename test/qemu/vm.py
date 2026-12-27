@@ -6,6 +6,7 @@ import os
 import re
 import socket
 import subprocess
+import sys
 import time
 import urllib.request
 import uuid
@@ -20,6 +21,9 @@ PC = ["qemu-system-x86_64", "-machine", "q35", "-cpu", "max", "-vga", "std"]
 # The processor of the oldest model, with the display and the keyboard that a PC has on its own
 RPI = ["qemu-system-aarch64", "-machine", "virt", "-cpu", "cortex-a53", "-device", "virtio-gpu-pci",
        "-device", "qemu-xhci", "-device", "usb-kbd"]
+
+# Whether each check of the test passed
+results = []
 
 
 def partition(image, number):
@@ -237,3 +241,25 @@ class VM:
         except subprocess.TimeoutExpired:
             self.process.kill()
         self.sock.close()
+
+
+def outcome(title, passed, detail=""):
+    """Records a check and prints it with its detail."""
+    results.append(passed)
+    print(f"{'PASS' if passed else 'FAIL'}: {title}")
+    for line in detail.splitlines():
+        print(f"    {line}")
+    sys.stdout.flush()
+
+
+def check(vm, title, command, expect_success=True, timeout=600):
+    """Records whether a command on the machine ends as expected, and returns its output."""
+    status, output = vm.run(command, timeout)
+    outcome(f"{title} (exit {status})", (status == 0) == expect_success, output)
+    return output
+
+
+def finish():
+    """Prints how many checks passed and ends the test, with an error when one failed."""
+    print(f"{sum(results)}/{len(results)} checks passed")
+    sys.exit(0 if all(results) else 1)
