@@ -90,7 +90,8 @@ public sealed class HostShell
     }
 
     /// <summary>
-    /// Writes a file of the host, with its folders, and gives it a mode; a power cut leaves the file as it was or whole
+    /// Writes a file of the host, with its folders, and gives it a mode; a power cut leaves the file as it was or whole,
+    /// and once the task completes it leaves the new one
     /// </summary>
     /// <param name="path">The path on the host</param>
     /// <param name="content">The content</param>
@@ -131,7 +132,7 @@ public sealed class HostShell
     /// <param name="mode">Its mode, in octal</param>
     /// <returns>The arguments</returns>
     internal static IReadOnlyList<string> WriteArguments(string path, string mode) =>
-        ["-c", $"umask 077 && mkdir -p \"$(dirname \"$1\")\" && {Store} && chmod \"$2\" \"$1\" && mv -f \"$1\" \"$3\"", "sh", $"{path}.new", mode, path];
+        ["-c", $"umask 077 && mkdir -p \"$(dirname \"$1\")\" && {Store} && chmod \"$2\" \"$1\" && mv -f \"$1\" \"$3\" && sync \"$3\"", "sh", $"{path}.new", mode, path];
 
     #endregion
 
