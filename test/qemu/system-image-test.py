@@ -217,6 +217,8 @@ def main():
     check(vm, "clock set from the network",
           "for i in $(seq 30); do timedatectl show -p NTPSynchronized --value | grep -qx yes && break; sleep 2; done; "
           "timedatectl timesync-status; timedatectl show -p NTPSynchronized --value | grep -qx yes")
+    check(vm, "direct links between Wi-Fi devices are off",
+          "f=/usr/lib/NetworkManager/dispatcher.d/pre-up.d/10-lux-tdls; stat -c '%U %a' $f | grep -qx 'root 755' && command -v wpa_cli")
     check(vm, "root is a read-only squashfs", "findmnt -no SOURCE,FSTYPE,OPTIONS /; findmnt -no FSTYPE / | grep -qx squashfs && findmnt -no OPTIONS / | grep -q '^ro'")
     check(vm, "write to /usr is refused", "touch /usr/lux-test", expect_success=False)
     check(vm, "storage mounts", "for p in /data /etc /var /tmp /var/lib/docker /var/lib/containerd /var/lib/lux /srv/music; do findmnt -no TARGET,SOURCE,FSTYPE --mountpoint $p || exit 1; done")

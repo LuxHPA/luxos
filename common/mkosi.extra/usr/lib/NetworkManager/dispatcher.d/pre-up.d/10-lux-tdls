@@ -1,0 +1,5 @@
+#!/bin/sh
+# Turns off the direct links between Wi-Fi devices (TDLS). Phones ask for one, drivers such as mt7921u refuse its key,
+# and the phone then loses the machine for tens of seconds.
+[ -S "/run/wpa_supplicant/$1" ] || exit 0
+exec wpa_cli -i "$1" set tdls_disabled 1
