@@ -8,7 +8,7 @@ namespace LuxOs.Panel.Graphics;
 
 /// <summary>
 /// The graphics cards of the host from <c>/sys/class/drm</c>, named by <c>lspci</c> with its database of PCI ids. The
-/// graphics of a Raspberry Pi has no PCI id and is not a card, so LuxDSP runs on the processor there
+/// graphics of a Raspberry Pi has no PCI id and is not a card to choose: LuxDSP always has it
 /// </summary>
 /// <param name="shell">The programs of the host</param>
 /// <param name="options">The settings of the panel, with the folder of the devices</param>

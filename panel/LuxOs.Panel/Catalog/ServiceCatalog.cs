@@ -43,7 +43,7 @@ public sealed class ServiceCatalog
         PanelOptions settings = options.Value;
         this._all =
         [
-            new CatalogEntry(ServiceId.LuxDsp, "LuxDSP", true, false, settings.LuxDspPort, UpdatePolicy.Lux, new LuxDspBlueprint(settings, appliance)),
+            new CatalogEntry(ServiceId.LuxDsp, "LuxDSP", true, false, settings.LuxDspPort, UpdatePolicy.Lux, new LuxDspBlueprint(settings, appliance, platform)),
             new CatalogEntry(ServiceId.LuxPlayer, "LuxPlayer", true, false, null, UpdatePolicy.Lux, null),
             new CatalogEntry(ServiceId.LuxController, "LuxController", true, false, settings.LuxControllerPort, UpdatePolicy.Lux, new LuxControllerBlueprint(settings, appliance)),
             new CatalogEntry(ServiceId.Lms, "LMS", true, true, 9000, UpdatePolicy.Image, new LmsBlueprint(settings)),

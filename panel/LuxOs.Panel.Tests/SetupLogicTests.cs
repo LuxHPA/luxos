@@ -305,7 +305,8 @@ public sealed class SetupLogicTests
     }
 
     /// <summary>
-    /// The graphics of a Raspberry Pi, a render node of a device without a PCI id, is not a card for LuxDSP
+    /// The graphics of a Raspberry Pi, a render node of a device without a PCI id, is not a card to
+    /// choose for LuxDSP
     /// </summary>
     /// <returns>A task that completes with the test</returns>
     [Fact]

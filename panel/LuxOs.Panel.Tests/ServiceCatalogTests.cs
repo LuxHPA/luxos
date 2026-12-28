@@ -105,7 +105,7 @@ public sealed class ServiceCatalogTests
     [Fact]
     public void LuxDspWithoutGraphicsGetsNoDevice()
     {
-        HostConfig host = LuxDspHost(null);
+        HostConfig host = LuxDspHost(null, Machines.Pc);
 
         Assert.Null(host.DeviceRequests);
         Assert.Null(host.Devices);
@@ -114,7 +114,7 @@ public sealed class ServiceCatalogTests
     [Fact]
     public void LuxDspGetsAnNvidiaCardThroughCdi()
     {
-        HostConfig host = LuxDspHost(new GraphicsAssignment("NVIDIA GeForce RTX 3060", "nvidia.com/gpu=0", null, null));
+        HostConfig host = LuxDspHost(new GraphicsAssignment("NVIDIA GeForce RTX 3060", "nvidia.com/gpu=0", null, null), Machines.Pc);
 
         DeviceRequest request = Assert.Single(host.DeviceRequests!);
         Assert.Equal("cdi", request.Driver);
@@ -125,13 +125,24 @@ public sealed class ServiceCatalogTests
     [Fact]
     public void LuxDspGetsTheRenderNodeAndItsGroupForIntelAndAmd()
     {
-        HostConfig host = LuxDspHost(new GraphicsAssignment("AMD Radeon RX 6600", null, "/dev/dri/renderD129", 993));
+        HostConfig host = LuxDspHost(new GraphicsAssignment("AMD Radeon RX 6600", null, "/dev/dri/renderD129", 993), Machines.Pc);
 
         DeviceMapping device = Assert.Single(host.Devices!);
         Assert.Equal("/dev/dri/renderD129", device.PathOnHost);
         Assert.Equal("/dev/dri/renderD129", device.PathInContainer);
         Assert.Equal(["993"], host.GroupAdd);
         Assert.Null(host.DeviceRequests);
+    }
+
+    [Fact]
+    public void LuxDspAlwaysGetsTheGraphicsOfARaspberryPi()
+    {
+        HostConfig host = LuxDspHost(null, Machines.RaspberryPi);
+
+        Assert.Contains("/dev/dri:/dev/dri", host.Binds!);
+        Assert.Equal(["c 226:* rwm"], host.DeviceCgroupRules);
+        // A device named here would keep the container from starting on a board without a GPU
+        Assert.Null(host.Devices);
     }
 
     #endregion
@@ -151,8 +162,9 @@ public sealed class ServiceCatalogTests
     /// The settings of the container of LuxDSP on the host on an appliance that gives it a graphics card
     /// </summary>
     /// <param name="graphics">The card, or <see langword="null"/> for none</param>
+    /// <param name="platform">The machine of the appliance</param>
     /// <returns>The settings</returns>
-    private static HostConfig LuxDspHost(GraphicsAssignment? graphics)
+    private static HostConfig LuxDspHost(GraphicsAssignment? graphics, HostPlatform platform)
     {
         string root = Directory.CreateTempSubdirectory().FullName;
         try
@@ -160,7 +172,7 @@ public sealed class ServiceCatalogTests
             PanelOptions options = new PanelOptions { DataRoot = root };
             ApplianceStore store = new ApplianceStore(Options.Create(options));
             store.UpdateAsync(settings => settings with { Graphics = graphics }).GetAwaiter().GetResult();
-            ContainerBlueprint luxDsp = new ServiceCatalog(Options.Create(options), store, Machines.Pc)[ServiceId.LuxDsp].Container!;
+            ContainerBlueprint luxDsp = new ServiceCatalog(Options.Create(options), store, platform)[ServiceId.LuxDsp].Container!;
             return luxDsp.Parameters(ServiceId.LuxDsp, "0.4.0").HostConfig!;
         }
         finally
