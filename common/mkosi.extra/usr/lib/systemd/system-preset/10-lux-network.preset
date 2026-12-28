@@ -1,0 +1,5 @@
+# NetworkManager runs the network, and the initrd needs none. The state that systemd-networkd leaves in /run says that
+# the machine is offline, and systemd-timesyncd then asks no server for the time.
+disable systemd-networkd.service
+disable systemd-networkd.socket
+disable systemd-networkd-wait-online.service

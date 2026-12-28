@@ -214,6 +214,9 @@ def main():
     vm.wait_for_shell(BOOT_TIMEOUT)
 
     check(vm, "boot completed", "systemctl is-system-running --wait; systemctl --failed --no-legend")
+    check(vm, "clock set from the network",
+          "for i in $(seq 30); do timedatectl show -p NTPSynchronized --value | grep -qx yes && break; sleep 2; done; "
+          "timedatectl timesync-status; timedatectl show -p NTPSynchronized --value | grep -qx yes")
     check(vm, "root is a read-only squashfs", "findmnt -no SOURCE,FSTYPE,OPTIONS /; findmnt -no FSTYPE / | grep -qx squashfs && findmnt -no OPTIONS / | grep -q '^ro'")
     check(vm, "write to /usr is refused", "touch /usr/lux-test", expect_success=False)
     check(vm, "storage mounts", "for p in /data /etc /var /tmp /var/lib/docker /var/lib/containerd /var/lib/lux /srv/music; do findmnt -no TARGET,SOURCE,FSTYPE --mountpoint $p || exit 1; done")
