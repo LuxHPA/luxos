@@ -48,10 +48,10 @@ else
                 <p class="muted" data-marquee><span class="marquee-text">@L["storage.restoringRisk"]</span></p>
             }
             <div class="actions widget-actions">
-                <LuxButton Disabled="@(Busy || archive.Scan is { State: ArchiveScan.Scanning })" Loading="_scrubbing" LoadingLabel="@L["storage.checkStarting"]" OnClick="@(() => ScrubAsync(archive))">@L["storage.checkNow"]</LuxButton>
+                <LuxButton Appearance="LuxButtonAppearance.Outline" Disabled="@(Busy || archive.Scan is { State: ArchiveScan.Scanning })" Loading="_scrubbing" LoadingLabel="@L["storage.checkStarting"]" OnClick="@(() => ScrubAsync(archive))">@L["storage.checkNow"]</LuxButton>
                 @foreach (ArchiveGroup group in archive.Groups.Where(group => DiskChoice.Expandable(archive, group)))
                 {
-                    <LuxButton @key="group.Name" Disabled="Busy" OnClick="@(() => AskAddAsync(view, group))">@L["storage.addDisk"]</LuxButton>
+                    <LuxButton Appearance="LuxButtonAppearance.Outline" @key="group.Name" Disabled="Busy" OnClick="@(() => AskAddAsync(view, group))">@L["storage.addDisk"]</LuxButton>
                 }
             </div>
         </section>

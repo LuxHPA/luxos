@@ -14,7 +14,7 @@
             <KeyValue Key="@L["storage.temperature"]">@CelsiusText(Temperature.Read())</KeyValue>
         </dl>
         <div class="actions widget-actions">
-            <LuxButton Disabled="@(_sensors.Count == 0)" OnClick="AskChangeAsync">@L["common.manage"]</LuxButton>
+            <LuxButton Appearance="LuxButtonAppearance.Outline" Disabled="@(_sensors.Count == 0)" OnClick="AskChangeAsync">@L["common.manage"]</LuxButton>
         </div>
     </section>
 </div>

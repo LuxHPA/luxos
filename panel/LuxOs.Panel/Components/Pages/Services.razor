@@ -59,6 +59,11 @@
         {
             bool uploaded = Upload.State?.Phase == UploadPhase.Installing;
             <div class="actions widget-actions">
+                <LuxButton Appearance="LuxButtonAppearance.Outline"
+                           Disabled="@Busy"
+                           Loading="@(OsUpdate.Step is not null && uploaded)"
+                           LoadingLabel="@StepText()"
+                           OnClick="AskUploadAsync">@L["updates.system.upload"]</LuxButton>
                 @if (systemRelease?.Value is SystemRelease latest && system.Version is SemanticVersion installed && installed < latest.Version)
                 {
                     <LuxButton Appearance="LuxButtonAppearance.Primary"
@@ -67,10 +72,6 @@
                                LoadingLabel="@StepText()"
                                OnClick="@(() => AskSystemAsync(latest))">@L["updates.update"]</LuxButton>
                 }
-                <LuxButton Disabled="@Busy"
-                           Loading="@(OsUpdate.Step is not null && uploaded)"
-                           LoadingLabel="@StepText()"
-                           OnClick="AskUploadAsync">@L["updates.system.upload"]</LuxButton>
             </div>
         }
     </section>
@@ -104,23 +105,16 @@
                 <div class="actions widget-actions">
                     @if (status.State == ServiceState.Running && ServiceAddress.Of(entry, Host).Address is string address)
                     {
-                        <LuxButton Href="@address" target="_blank" rel="noopener noreferrer">@L["common.open"]</LuxButton>
-                    }
-                    @if (update is SemanticVersion version)
-                    {
-                        <LuxButton Appearance="LuxButtonAppearance.Primary"
-                                   Disabled="@Busy"
-                                   Loading="@(running && Operations.Running?.Kind == OperationKind.Update)"
-                                   LoadingLabel="@L["updates.updating"]"
-                                   OnClick="@(() => AskUpdateAsync(id, version))">@L["updates.update"]</LuxButton>
+                        <LuxButton Appearance="LuxButtonAppearance.Outline" Href="@address" target="_blank" rel="noopener noreferrer">@L["common.open"]</LuxButton>
                     }
                     @if (player)
                     {
-                        <LuxButton Disabled="@Busy" OnClick="AskServerAsync">@L["common.manage"]</LuxButton>
+                        <LuxButton Appearance="LuxButtonAppearance.Outline" Disabled="@Busy" OnClick="AskServerAsync">@L["common.manage"]</LuxButton>
                     }
                     @if (restart)
                     {
-                        <LuxButton Disabled="@Busy"
+                        <LuxButton Appearance="LuxButtonAppearance.Outline"
+                                   Disabled="@Busy"
                                    Loading="@(running && Operations.Running?.Kind == OperationKind.Restart)"
                                    LoadingLabel="@L["updates.restarting"]"
                                    OnClick="@(() => AskRestartAsync(entry))">@L["updates.restart"]</LuxButton>
@@ -135,11 +129,19 @@
                     }
                     else if (uninstall)
                     {
-                        <LuxButton Appearance="LuxButtonAppearance.GhostDanger"
+                        <LuxButton Appearance="LuxButtonAppearance.OutlineDanger"
                                    Disabled="@Busy"
                                    Loading="@(running && Operations.Running?.Kind == OperationKind.Uninstall)"
                                    LoadingLabel="@L["services.uninstalling"]"
                                    OnClick="@(() => AskUninstallAsync(entry))">@L["services.uninstall"]</LuxButton>
+                    }
+                    @if (update is SemanticVersion version)
+                    {
+                        <LuxButton Appearance="LuxButtonAppearance.Primary"
+                                   Disabled="@Busy"
+                                   Loading="@(running && Operations.Running?.Kind == OperationKind.Update)"
+                                   LoadingLabel="@L["updates.updating"]"
+                                   OnClick="@(() => AskUpdateAsync(id, version))">@L["updates.update"]</LuxButton>
                     }
                 </div>
             }

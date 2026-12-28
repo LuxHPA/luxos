@@ -53,8 +53,8 @@
         <div class="actions widget-actions">
             @if (Remote.Settings.Enabled)
             {
-                <LuxButton Disabled="Busy" OnClick="AskManageAsync">@L["common.manage"]</LuxButton>
-                <LuxButton Appearance="LuxButtonAppearance.GhostDanger" Disabled="Busy" Loading="@(Remote.Running == RemoteAccessChange.Disable)" LoadingLabel="@L["remote.disabling"]" OnClick="DisableAsync">@L["remote.disable"]</LuxButton>
+                <LuxButton Appearance="LuxButtonAppearance.Outline" Disabled="Busy" OnClick="AskManageAsync">@L["common.manage"]</LuxButton>
+                <LuxButton Appearance="LuxButtonAppearance.OutlineDanger" Disabled="Busy" Loading="@(Remote.Running == RemoteAccessChange.Disable)" LoadingLabel="@L["remote.disabling"]" OnClick="DisableAsync">@L["remote.disable"]</LuxButton>
             }
             else
             {

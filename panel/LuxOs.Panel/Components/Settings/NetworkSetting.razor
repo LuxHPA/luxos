@@ -21,9 +21,9 @@ else
                 <div class="actions widget-actions">
                     @if (entry.Wifi is not null && _interfaces.Any(other => other != entry && other.Connected))
                     {
-                        <LuxButton Appearance="LuxButtonAppearance.GhostDanger" Disabled="@Changes.Running" OnClick="@(() => AskTurnOffAsync(entry))">@L["network.turnOff"]</LuxButton>
+                        <LuxButton Appearance="LuxButtonAppearance.OutlineDanger" Disabled="@Changes.Running" OnClick="@(() => AskTurnOffAsync(entry))">@L["network.turnOff"]</LuxButton>
                     }
-                    <LuxButton Disabled="@Changes.Running" OnClick="@(() => AskChangeAsync(entry))">@L[entry is { Kind: NetworkKind.WiFi, Connected: false } ? "network.use" : "common.manage"]</LuxButton>
+                    <LuxButton Appearance="LuxButtonAppearance.Outline" Disabled="@Changes.Running" OnClick="@(() => AskChangeAsync(entry))">@L[entry is { Kind: NetworkKind.WiFi, Connected: false } ? "network.use" : "common.manage"]</LuxButton>
                 </div>
             </section>
         }
