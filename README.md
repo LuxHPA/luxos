@@ -25,8 +25,8 @@ For downloads and instructions, see the [user guide](https://luxhpa.github.io/lu
 - The system is a read-only image in one of two slots, A and B. [RAUC](https://rauc.io) writes a signed update into the
   other slot; on a PC, GRUB returns to the previous slot if the new one fails to start three times.
 - Settings and containers are on a separate data partition.
-- LuxAdmin, LuxDSP, LuxController, LMS, Roon Server (on PCs) and the web server run in Docker containers, LuxPlayer as a
-  systemd service.
+- LuxAdmin, LuxDSP, LuxController, LMS, Roon Server (on PCs), Navidrome, Jellyfin, Plex Media Server and the web server
+  run in Docker containers, LuxPlayer as a systemd service.
 
 ## Raspberry Pi
 

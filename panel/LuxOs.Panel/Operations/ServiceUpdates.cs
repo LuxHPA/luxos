@@ -35,7 +35,8 @@ public static class ServiceUpdates
     public static SemanticVersion? Update(UpdateResult? result, ServiceStatus status) =>
         Available(result, status.Entry).Version is SemanticVersion latest
         && (status.Entry.Id != ServiceId.Panel || status.ContainerId is not null)
-        && SemanticVersion.TryParse(status.Version, out SemanticVersion installed) && installed < latest
+        && SemanticVersion.TryParse(status.Version, status.Entry.ReleaseTags, out SemanticVersion installed)
+        && installed < latest
             ? latest
             : null;
 

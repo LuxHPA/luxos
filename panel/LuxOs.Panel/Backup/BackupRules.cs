@@ -9,8 +9,9 @@ namespace LuxOs.Panel.Backup;
 /// What a backup leaves out of the data of the appliance: the programs, the caches and the logs the catalog names for
 /// each service, the bundles of the system updates, the sound card of the board, and the working folders of the panel.
 /// Everything else of the data goes in: the configuration of the appliance with its name, LuxDSP, LuxController, the identity of
-/// LuxPlayer and its LuxDSP server, the database of Roon Server, the preferences, playlists and plugins of LMS, the
-/// account of the music share, the certificate and the settings of remote access and of the backups
+/// LuxPlayer and its LuxDSP server, the preferences, playlists and plugins of LMS, the library of the other media
+/// servers with their accounts, the account of the music share, the certificate and the settings of remote access and of
+/// the backups
 /// </summary>
 public sealed class BackupSelection
 {

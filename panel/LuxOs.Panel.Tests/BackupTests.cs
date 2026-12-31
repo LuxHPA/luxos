@@ -41,8 +41,8 @@ public sealed class BackupTests : IDisposable
     }
 
     /// <summary>
-    /// The programs of Roon Server and LuxPlayer, the caches and logs of Roon Server and LMS, the sound card of the board and
-    /// the working folders of the panel stay out; the databases, the preferences, the playlists and the panel's own settings go in
+    /// The programs of Roon Server and LuxPlayer, the caches and logs of the media servers, the sound card of the board and the
+    /// working folders of the panel stay out; the databases, the preferences, the playlists and the panel's own settings go in
     /// </summary>
     [Theory]
     [InlineData("roon/app", true)]
@@ -54,6 +54,12 @@ public sealed class BackupTests : IDisposable
     [InlineData("lms/config/cache/artwork.db", true)]
     [InlineData("lms/config/cache/InstalledPluginsOld/a.pm", true)]
     [InlineData("lms/config/logs/server.log", true)]
+    [InlineData("navidrome/cache/images/a", true)]
+    [InlineData("jellyfin/cache/transcodes/a.ts", true)]
+    [InlineData("jellyfin/config/log/log_20261231.log", true)]
+    [InlineData("plex/transcode/Transcode/Sessions", true)]
+    [InlineData("plex/config/Library/Application Support/Plex Media Server/Cache/PhotoTranscoder/a.jpg", true)]
+    [InlineData("plex/config/Library/Application Support/Plex Media Server/Logs/Plex Media Server.log", true)]
     [InlineData("luxos.upload/bundle.raucb", true)]
     [InlineData("luxos.download/luxos-1.2.0.raucb", true)]
     [InlineData("panel/share-test", true)]
@@ -69,6 +75,10 @@ public sealed class BackupTests : IDisposable
     [InlineData("lms/config/cache", false)]
     [InlineData("lms/config/cache/InstalledPlugins/Plugins/AutoRescan/install.xml", false)]
     [InlineData("lms/config/cache/DownloadedPlugins/AutoRescan.zip", false)]
+    [InlineData("navidrome/navidrome.db", false)]
+    [InlineData("jellyfin/config/data/jellyfin.db", false)]
+    [InlineData("plex/config/Library/Application Support/Plex Media Server/Preferences.xml", false)]
+    [InlineData("plex/config/Library/Application Support/Plex Media Server/Plug-in Support/Databases/com.plexapp.plugins.library.db", false)]
     [InlineData("appliance.json", false)]
     [InlineData("panel/backup.json", false)]
     [InlineData("acme/music.example.org_ecc/music.example.org.key", false)]

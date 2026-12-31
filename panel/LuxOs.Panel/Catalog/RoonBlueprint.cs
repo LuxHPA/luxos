@@ -9,17 +9,6 @@ namespace LuxOs.Panel.Catalog;
 /// <param name="options">The settings of the panel</param>
 public sealed class RoonBlueprint(PanelOptions options) : MediaServerBlueprint(options, "roon")
 {
-    #region Protected methods
-
-    /// <inheritdoc />
-    protected override IEnumerable<string> Binds() =>
-    [
-        $"{this.DataFolder}:/Roon",
-        this.Music("/Music"),
-    ];
-
-    #endregion
-
     #region Properties
 
     /// <inheritdoc />
@@ -27,6 +16,15 @@ public sealed class RoonBlueprint(PanelOptions options) : MediaServerBlueprint(o
 
     /// <inheritdoc />
     public override string ContainerName => "roonserver";
+
+    /// <inheritdoc />
+    protected override IReadOnlyDictionary<string, string> Folders { get; } = new Dictionary<string, string>
+    {
+        [string.Empty] = "/Roon",
+    };
+
+    /// <inheritdoc />
+    protected override string MusicFolder => "/Music";
 
     #endregion
 }

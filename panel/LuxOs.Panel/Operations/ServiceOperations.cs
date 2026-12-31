@@ -155,9 +155,8 @@ public sealed class ServiceOperations
         }
         else
         {
-            ContainerBlueprint blueprint = entry.Container!;
-            SemanticVersion tag = await this.LatestTagAsync(blueprint.Repository, cancellation);
-            await this._containers.InstallAsync(id, blueprint, tag.ToString(), cancellation);
+            SemanticVersion tag = await this.LatestTagAsync(entry, cancellation);
+            await this._containers.InstallAsync(id, entry.Container!, tag.ToString(), cancellation);
         }
         if (entry.Removable)
             await this._appliance.UpdateAsync(settings => settings with { Services = [.. (settings.Services ?? []).Union([id])] });
@@ -168,9 +167,9 @@ public sealed class ServiceOperations
         {
             IEnumerable<CatalogEntry> installed = this._board.Statuses.Where(status => status.Installed && status.Entry.Id != id).Select(status => status.Entry);
             if (id == ServiceId.LuxDsp && installed.FirstOrDefault(other => other.MediaServer) is CatalogEntry server)
-                await this._luxDsp.UseSourceAsync(server.Source!, cancellation);
+                await this._luxDsp.UseSourceAsync(server, cancellation);
             else if (entry.MediaServer && installed.Any(other => other.Id == ServiceId.LuxDsp))
-                await this._luxDsp.UseSourceAsync(entry.Source!, cancellation);
+                await this._luxDsp.UseSourceAsync(entry, cancellation);
         }
     });
 
@@ -361,14 +360,14 @@ public sealed class ServiceOperations
     }
 
     /// <summary>
-    /// The latest release tag of an image
+    /// The latest release tag of the image of a service
     /// </summary>
-    /// <param name="repository">The image repository</param>
+    /// <param name="entry">The service, one in a container</param>
     /// <param name="cancellation">Cancels the requests</param>
     /// <returns>The tag</returns>
-    private async Task<SemanticVersion> LatestTagAsync(string repository, CancellationToken cancellation) =>
-        await this._registry.HighestVersionAsync(repository, cancellation)
-        ?? throw new InvalidOperationException($"{repository} has no release tag");
+    private async Task<SemanticVersion> LatestTagAsync(CatalogEntry entry, CancellationToken cancellation) =>
+        await this._registry.HighestVersionAsync(entry.Container!.Repository, entry.ReleaseTags, cancellation)
+        ?? throw new InvalidOperationException($"{entry.Container.Repository} has no release tag");
 
     #endregion
 

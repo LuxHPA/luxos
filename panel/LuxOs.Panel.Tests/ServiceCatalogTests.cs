@@ -5,13 +5,15 @@ using LuxOs.Panel.Configuration;
 using LuxOs.Panel.Graphics;
 using LuxOs.Panel.HostSystem;
 using LuxOs.Panel.Operations;
+using LuxOs.Panel.Releases;
 using LuxOs.Panel.Setup;
 using Microsoft.Extensions.Options;
+using ServiceStatus = LuxOs.Panel.Operations.ServiceStatus;
 
 namespace LuxOs.Panel.Tests;
 
 /// <summary>
-/// The rules of the catalog and the container Roon Server gets
+/// The rules of the catalog and the containers the media servers get
 /// </summary>
 public sealed class ServiceCatalogTests
 {
@@ -37,8 +39,8 @@ public sealed class ServiceCatalogTests
     [Fact]
     public void ConsoleServices()
     {
-        Assert.Equal("""{"services":["luxdsp","luxcontroller","lms"]}""",
-            ConsoleServiceList.Content(this._catalog.Entries.Where(entry => entry.Id != ServiceId.Roon)));
+        Assert.Equal("""{"services":["luxdsp","luxcontroller","lms","roon","navidrome","jellyfin","plex"]}""",
+            ConsoleServiceList.Content(this._catalog.Entries));
         Assert.Equal("""{"services":[]}""", ConsoleServiceList.Content([this._catalog[ServiceId.Panel]]));
     }
 
@@ -56,6 +58,9 @@ public sealed class ServiceCatalogTests
     [InlineData(ServiceId.LuxController)]
     [InlineData(ServiceId.Lms)]
     [InlineData(ServiceId.Roon)]
+    [InlineData(ServiceId.Navidrome)]
+    [InlineData(ServiceId.Jellyfin)]
+    [InlineData(ServiceId.Plex)]
     public void OtherServicesCanBeUninstalled(ServiceId id)
     {
         Assert.True(this._catalog[id].Removable);
@@ -64,13 +69,17 @@ public sealed class ServiceCatalogTests
     [Theory]
     [InlineData(ServiceId.Roon, ServiceId.Lms)]
     [InlineData(ServiceId.Lms, ServiceId.Roon)]
+    [InlineData(ServiceId.Navidrome, ServiceId.Plex)]
+    [InlineData(ServiceId.Jellyfin, ServiceId.Lms)]
+    [InlineData(ServiceId.Plex, ServiceId.Jellyfin)]
     public void OneMediaServerBlocksTheOther(ServiceId wanted, ServiceId installed)
     {
         Assert.Equal(installed, this._catalog.Blocker(wanted, [ServiceId.LuxDsp, installed])?.Id);
     }
 
     /// <summary>
-    /// LuxDSP plays each media server as the source of its own kind, on the same host, and LMS with its control
+    /// LuxDSP plays each media server as the source of its own kind, on the same host, and LMS with its control; one
+    /// with accounts is proposed
     /// </summary>
     [Fact]
     public void EachMediaServerIsItsOwnSource()
@@ -83,7 +92,17 @@ public sealed class ServiceCatalogTests
                 [ServiceId.Lms] = new SourceUpdate.Lms("127.0.0.1", stream, new LmsControlUpdate(9000)),
                 [ServiceId.Roon] = new SourceUpdate.Roon("127.0.0.1", stream, null),
             },
-            this._catalog.Entries.Where(entry => entry.MediaServer).ToDictionary(entry => entry.Id, entry => entry.Source!));
+            this._catalog.Entries.Where(entry => entry.Source is not null)
+                .ToDictionary(entry => entry.Id, entry => entry.Source!));
+        Assert.Equal(
+            new Dictionary<ServiceId, ProposedSource>
+            {
+                [ServiceId.Navidrome] = new ProposedSource("opensubsonic", "http://127.0.0.1:4533"),
+                [ServiceId.Jellyfin] = new ProposedSource("jellyfin", "http://127.0.0.1:8096"),
+                [ServiceId.Plex] = new ProposedSource("plex", "http://127.0.0.1:32400"),
+            },
+            this._catalog.Entries.Where(entry => entry.ProposedSource is not null)
+                .ToDictionary(entry => entry.Id, entry => entry.ProposedSource!));
     }
 
     [Fact]
@@ -93,17 +112,82 @@ public sealed class ServiceCatalogTests
         Assert.Null(this._catalog.Blocker(ServiceId.Lms, [ServiceId.LuxDsp, ServiceId.LuxPlayer, ServiceId.Caddy]));
     }
 
-    [Fact]
-    public void RoonRunsTheImageOfRoonLabsOnTheHostNetwork()
+    /// <summary>
+    /// Each media server runs its official image on the host network, in the time zone of the appliance, with its data
+    /// in its own folder and the music read only
+    /// </summary>
+    /// <param name="id">The media server</param>
+    /// <param name="image">Its image</param>
+    /// <param name="binds">Its mounts</param>
+    [Theory]
+    [InlineData(ServiceId.Lms, "lmscommunity/lyrionmusicserver:1",
+        new[]
+        {
+            "/var/lib/lux/lms/config:/config",
+            "/var/lib/lux/lms/playlist:/playlist",
+            "/srv/music:/music:ro,rslave",
+        })]
+    [InlineData(ServiceId.Roon, "ghcr.io/roonlabs/roonserver:1",
+        new[] { "/var/lib/lux/roon:/Roon", "/srv/music:/Music:ro,rslave" })]
+    [InlineData(ServiceId.Navidrome, "deluan/navidrome:1",
+        new[]
+        {
+            "/var/lib/lux/navidrome:/data",
+            "/srv/music:/music:ro,rslave",
+            "/usr/share/zoneinfo:/usr/share/zoneinfo:ro",
+        })]
+    [InlineData(ServiceId.Jellyfin, "jellyfin/jellyfin:1",
+        new[]
+        {
+            "/var/lib/lux/jellyfin/config:/config",
+            "/var/lib/lux/jellyfin/cache:/cache",
+            "/srv/music:/music:ro,rslave",
+        })]
+    [InlineData(ServiceId.Plex, "plexinc/pms-docker:1",
+        new[]
+        {
+            "/var/lib/lux/plex/config:/config",
+            "/var/lib/lux/plex/transcode:/transcode",
+            "/srv/music:/music:ro,rslave",
+        })]
+    public void AMediaServerRunsItsOfficialImageOnTheHostNetwork(ServiceId id, string image, string[] binds)
     {
-        ContainerBlueprint roon = this._catalog[ServiceId.Roon].Container!;
-        Docker.DotNet.Models.CreateContainerParameters parameters = roon.Parameters(ServiceId.Roon, "1.0.8");
+        CreateContainerParameters parameters = this._catalog[id].Container!.Parameters(id, "1");
 
-        Assert.Equal("ghcr.io/roonlabs/roonserver:1.0.8", parameters.Image);
+        Assert.Equal(image, parameters.Image);
         Assert.Equal("host", parameters.HostConfig!.NetworkMode);
-        Assert.Equal(["/var/lib/lux/roon:/Roon", "/srv/music:/Music:ro,rslave"], parameters.HostConfig!.Binds);
+        Assert.Equal(binds, parameters.HostConfig!.Binds);
         Assert.Contains("TZ=Europe/Rome", parameters.Env!);
-        Assert.Equal(UpdatePolicy.Image, this._catalog[ServiceId.Roon].Update);
+        Assert.Equal(UpdatePolicy.Image, this._catalog[id].Update);
+    }
+
+    /// <summary>
+    /// The version available of an image is its highest release tag, in the way the image writes them, and an older
+    /// one installed moves to it
+    /// </summary>
+    /// <param name="id">The service</param>
+    /// <param name="installed">The tag installed</param>
+    /// <param name="latest">The highest release tag</param>
+    /// <param name="others">Other tags of the image</param>
+    [Theory]
+    [InlineData(ServiceId.Navidrome, "0.65.0", "0.66.0", new[] { "latest", "develop", "pr-6474", "0.9.0", "0.66" })]
+    [InlineData(ServiceId.Jellyfin, "12.3", "12.4",
+        new[] { "latest", "12", "10.11.11", "12.5-rc1", "12.4.20261026-211555", "2026122112", "20201231.8-unstable" })]
+    [InlineData(ServiceId.Plex, "1.43.5.11029-6bf8af3f0", "1.43.5.11079-b3b13e506",
+        new[] { "latest", "beta", "plexpass", "1.43.5.11079-b3b13e506-arm64", "1.9.7.4460-a39b25852" })]
+    public void AnImageUpdatesToItsHighestReleaseTag(ServiceId id, string installed, string latest, string[] others)
+    {
+        CatalogEntry entry = this._catalog[id];
+        SemanticVersion? highest = SemanticVersion.Highest([installed, latest, .. others], entry.ReleaseTags);
+        UpdateResult result = new UpdateResult(
+            DateTimeOffset.UnixEpoch,
+            new Available<SystemRelease?>(null, null),
+            new Available<LuxRelease?>(null, null),
+            new Dictionary<ServiceId, Available<SemanticVersion?>> { [id] = new(highest, null) });
+        ServiceStatus old = new ServiceStatus(entry, ServiceState.Running, installed, "id");
+
+        Assert.Equal(latest, ServiceUpdates.Update(result, old).ToString());
+        Assert.Null(ServiceUpdates.Update(result, old with { Version = latest }));
     }
 
     /// <summary>

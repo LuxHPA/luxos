@@ -81,6 +81,7 @@ public sealed class ApplianceTimeZoneTests : IDisposable
     [Theory]
     [InlineData(ServiceId.Lms, "lms")]
     [InlineData(ServiceId.Roon, "roonserver")]
+    [InlineData(ServiceId.Navidrome, "navidrome")]
     public async Task ReachesTheMediaServer(ServiceId service, string name)
     {
         FakeContainer luxDsp = this.Container("luxdsp");

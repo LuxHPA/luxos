@@ -1,5 +1,7 @@
 using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 using LuxHPA.Api;
+using LuxOs.Panel.Releases;
 
 namespace LuxOs.Panel.Catalog;
 
@@ -36,19 +38,35 @@ public sealed record CatalogEntry(ServiceId Id, string Name, UpdatePolicy Update
     public int? WebPort { get; init; }
 
     /// <summary>
+    /// The path of its web interface on the port
+    /// </summary>
+    public string WebPath { get; init; } = string.Empty;
+
+    /// <summary>
     /// How a service without a web interface is reached, by the key of its text, if there is something to say
     /// </summary>
     public string? AccessText { get; init; }
 
     /// <summary>
-    /// The source LuxDSP plays when this is the media server of the appliance; none for the other services
+    /// The source LuxDSP plays when this is the media server of the appliance; none for a media server with accounts
+    /// and for the other services
     /// </summary>
     public SourceUpdate? Source { get; init; }
 
     /// <summary>
+    /// What LuxDSP proposes when this is the media server of the appliance and has accounts, which the person creates
+    /// </summary>
+    public ProposedSource? ProposedSource { get; init; }
+
+    /// <summary>
     /// Whether it is a media server, of which one at a time is installed
     /// </summary>
-    public bool MediaServer => this.Source is not null;
+    public bool MediaServer => this.Source is not null || this.ProposedSource is not null;
+
+    /// <summary>
+    /// The release tags of its image
+    /// </summary>
+    public Regex ReleaseTags => this.Container?.ReleaseTags ?? SemanticVersion.Numbers();
 
     /// <summary>
     /// The repository of the releases of a service of Lux

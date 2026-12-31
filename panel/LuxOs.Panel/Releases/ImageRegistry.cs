@@ -49,9 +49,11 @@ public sealed partial class ImageRegistry
     /// The highest release version among the tags of a repository
     /// </summary>
     /// <param name="repository">The repository, as <c>caddy</c> or <c>ghcr.io/luxhpa/luxdsp</c></param>
+    /// <param name="releaseTags">Its release tags</param>
     /// <param name="cancellation">Cancels the requests</param>
     /// <returns>The version, or <see langword="null"/> when no tag is a release version</returns>
-    public async Task<SemanticVersion?> HighestVersionAsync(string repository, CancellationToken cancellation)
+    public async Task<SemanticVersion?> HighestVersionAsync(
+        string repository, Regex releaseTags, CancellationToken cancellation)
     {
         (string host, string path) = Locate(repository);
         List<string> tags = [];
@@ -75,7 +77,7 @@ public sealed partial class ImageRegistry
             tags.AddRange(list.Tags ?? []);
             next = NextPage(response, next);
         }
-        return SemanticVersion.Highest(tags);
+        return SemanticVersion.Highest(tags, releaseTags);
     }
 
     /// <summary>

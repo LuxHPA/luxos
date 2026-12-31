@@ -1,5 +1,7 @@
+using System.Text.RegularExpressions;
 using Docker.DotNet.Models;
 using LuxOs.Panel.Configuration;
+using LuxOs.Panel.Releases;
 
 namespace LuxOs.Panel.Catalog;
 
@@ -110,6 +112,11 @@ public abstract class ContainerBlueprint
     /// The image repository, as <c>caddy</c> or <c>ghcr.io/luxhpa/luxdsp</c>
     /// </summary>
     public abstract string Repository { get; }
+
+    /// <summary>
+    /// The release tags of the image
+    /// </summary>
+    public virtual Regex ReleaseTags => SemanticVersion.Numbers();
 
     /// <summary>
     /// The name of the container

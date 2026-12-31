@@ -31,8 +31,8 @@ public sealed class SemanticVersionTests
     [Fact]
     public void HighestSkipsTagsThatAreNoRelease()
     {
-        Assert.Equal(Parse("9.2.0"), SemanticVersion.Highest(["latest", "stable", "9.1.2", "9.2.0", "9.3.0-dev", "dev"]));
-        Assert.Null(SemanticVersion.Highest(["latest", "dev"]));
+        Assert.Equal(Parse("9.2.0"), SemanticVersion.Highest(["latest", "stable", "9.1.2", "9.2.0", "9.3.0-dev", "dev"], SemanticVersion.Numbers()));
+        Assert.Null(SemanticVersion.Highest(["latest", "dev"], SemanticVersion.Numbers()));
     }
 
     #endregion

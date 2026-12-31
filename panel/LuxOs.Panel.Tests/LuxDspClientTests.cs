@@ -1,6 +1,6 @@
 using System.Net;
 using System.Text.Json.Nodes;
-using LuxHPA.Api;
+using LuxOs.Panel.Catalog;
 using LuxOs.Panel.Configuration;
 using LuxOs.Panel.Containers;
 using LuxOs.Panel.Network;
@@ -19,6 +19,11 @@ namespace LuxOs.Panel.Tests;
 public sealed class LuxDspClientTests : IDisposable
 {
     #region Fields
+
+    /// <summary>
+    /// The media servers of the appliance
+    /// </summary>
+    private readonly ServiceCatalog _catalog = Machines.Catalog(new PanelOptions(), Machines.Pc);
 
     /// <summary>
     /// LuxDSP
@@ -41,7 +46,7 @@ public sealed class LuxDspClientTests : IDisposable
     private bool _loginRequired;
 
     /// <summary>
-    /// The settings LuxDSP received
+    /// The settings or the proposal LuxDSP received
     /// </summary>
     private JsonNode? _saved;
 
@@ -76,13 +81,26 @@ public sealed class LuxDspClientTests : IDisposable
     [Fact]
     public async Task SourceChangesAlone()
     {
-        await this.Client().UseSourceAsync(new SourceUpdate.Roon("127.0.0.1", new TransportSettings.SlimProto(3483), null), CancellationToken.None);
+        await this.Client().UseSourceAsync(this._catalog[ServiceId.Roon], CancellationToken.None);
 
         Assert.Equal(["GET /api/setup", "POST /api/auth/login", "GET /api/settings", "PUT /api/settings"], this._requests);
         Assert.Equal("roon", (string?)this._saved!["source"]!["kind"]);
         Assert.Equal(7, (int?)this._saved["revision"]);
         Assert.Equal(3, (int?)this._saved["max_pipelines"]);
         Assert.True((bool?)this._saved["engine"]!["multi_threaded"]);
+    }
+
+    /// <summary>
+    /// A media server with accounts is proposed with its address, and the settings of LuxDSP stay as they are
+    /// </summary>
+    /// <returns>A task that completes with the test</returns>
+    [Fact]
+    public async Task AMediaServerWithAccountsIsProposed()
+    {
+        await this.Client().UseSourceAsync(this._catalog[ServiceId.Jellyfin], CancellationToken.None);
+
+        Assert.Equal(["GET /api/setup", "POST /api/auth/login", "POST /api/settings/jellyfin-proposal"], this._requests);
+        Assert.Equal("http://127.0.0.1:8096", (string?)this._saved!["address"]);
     }
 
     /// <summary>
@@ -130,9 +148,9 @@ public sealed class LuxDspClientTests : IDisposable
                 return Results.Json(new JsonObject { ["login_required"] = this._loginRequired, ["wizard_required"] = false });
             case "POST /api/auth/login":
                 return Results.Json(new JsonObject { ["authenticated"] = true, ["csrf_token"] = "open" });
-            case "PUT /api/settings" when request.Headers["X-CSRF-Token"] != "open":
+            case "PUT /api/settings" or "POST /api/settings/jellyfin-proposal" when request.Headers["X-CSRF-Token"] != "open":
                 return Results.StatusCode(StatusCodes.Status403Forbidden);
-            case "PUT /api/settings":
+            case "PUT /api/settings" or "POST /api/settings/jellyfin-proposal":
                 this._saved = await JsonNode.ParseAsync(request.Body);
                 break;
         }

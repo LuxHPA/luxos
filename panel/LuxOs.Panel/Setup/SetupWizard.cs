@@ -355,7 +355,7 @@ public sealed class SetupWizard
         if (answers.MediaServer is CatalogEntry mediaServer && answers.Services.Contains(ServiceId.LuxDsp) && !restored)
         {
             tasks.Add(new SetupTask("luxDspSource", mediaServer.Id.ToString(), async () =>
-                await this._luxDsp.UseSourceAsync(mediaServer.Source!, CancellationToken.None)));
+                await this._luxDsp.UseSourceAsync(mediaServer, CancellationToken.None)));
         }
         if (restored && this._remote.Settings is { Enabled: true } remote)
             tasks.Add(new SetupTask("remoteAccess", remote.Domain, () => this._remote.EnableAsync(remote, CancellationToken.None)));

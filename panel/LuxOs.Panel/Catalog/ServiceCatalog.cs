@@ -24,6 +24,11 @@ public sealed class ServiceCatalog
     /// </summary>
     private const string LocalHost = "127.0.0.1";
 
+    /// <summary>
+    /// The folder of Plex Media Server, under the data of the appliance
+    /// </summary>
+    private const string PlexData = "plex/config/Library/Application Support/Plex Media Server";
+
     #endregion
 
     #region Constructor
@@ -94,6 +99,43 @@ public sealed class ServiceCatalog
                     "roon/database/RoonGoer/Logs",
                 ],
             },
+            new CatalogEntry(ServiceId.Navidrome, "Navidrome", UpdatePolicy.Image, new NavidromeBlueprint(settings))
+            {
+                Description = "mediaServer",
+                WebPort = NavidromeBlueprint.WebPort,
+                ProposedSource = Proposed("opensubsonic", NavidromeBlueprint.WebPort),
+                ConsoleName = "navidrome",
+                WritesData = true,
+                BackupExcluded = ["navidrome/cache"],
+            },
+            new CatalogEntry(ServiceId.Jellyfin, "Jellyfin", UpdatePolicy.Image, new JellyfinBlueprint(settings))
+            {
+                Description = "mediaServer",
+                WebPort = JellyfinBlueprint.WebPort,
+                ProposedSource = Proposed("jellyfin", JellyfinBlueprint.WebPort),
+                ConsoleName = "jellyfin",
+                WritesData = true,
+                BackupExcluded = ["jellyfin/cache", "jellyfin/config/log"],
+            },
+            // The page at its web path claims a new server for the account of the person
+            new CatalogEntry(ServiceId.Plex, "Plex Media Server", UpdatePolicy.Image, new PlexBlueprint(settings))
+            {
+                Description = "mediaServer",
+                WebPort = PlexBlueprint.WebPort,
+                WebPath = "web",
+                ProposedSource = Proposed("plex", PlexBlueprint.WebPort),
+                ConsoleName = "plex",
+                WritesData = true,
+                BackupExcluded =
+                [
+                    "plex/transcode",
+                    $"{PlexData}/Cache",
+                    $"{PlexData}/Crash Reports",
+                    $"{PlexData}/Logs",
+                    $"{PlexData}/Plug-in Support/Caches",
+                    $"{PlexData}/Updates",
+                ],
+            },
             new CatalogEntry(ServiceId.Caddy, "Webserver", UpdatePolicy.Image, new CaddyBlueprint(settings)),
             new CatalogEntry(ServiceId.Panel, "LuxAdmin", UpdatePolicy.Image, null),
         ];
@@ -114,7 +156,7 @@ public sealed class ServiceCatalog
     public CatalogEntry this[ServiceId id] => this.All.Single(entry => entry.Id == id);
 
     /// <summary>
-    /// The installed service that stops another from being installed: the other media server
+    /// The installed service that stops another from being installed: another media server
     /// </summary>
     /// <param name="id">The service to install</param>
     /// <param name="installed">The services installed</param>
@@ -126,6 +168,19 @@ public sealed class ServiceCatalog
             ? installed.Select(other => this[other]).FirstOrDefault(other => other.Id != id && other.MediaServer)
             : null;
     }
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// What LuxDSP proposes for a media server with accounts
+    /// </summary>
+    /// <param name="kind">The kind of the source</param>
+    /// <param name="port">The port of the media server</param>
+    /// <returns>The proposal</returns>
+    private static ProposedSource Proposed(string kind, ushort port) =>
+        new ProposedSource(kind, $"http://{LocalHost}:{port}");
 
     #endregion
 

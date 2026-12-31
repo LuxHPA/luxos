@@ -41,7 +41,7 @@ public sealed record ServiceAddress(ServiceId Service, string? Address)
     /// <param name="host">The name or address of the host, as <c>lux-living-room.local</c></param>
     /// <returns>The service with its address</returns>
     public static ServiceAddress Of(CatalogEntry entry, string host) =>
-        new ServiceAddress(entry.Id, entry.WebPort is int port ? Url(host, port) : null);
+        new ServiceAddress(entry.Id, entry.WebPort is int port ? Url(host, port) + entry.WebPath : null);
 
     #endregion
 

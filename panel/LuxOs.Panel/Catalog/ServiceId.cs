@@ -31,6 +31,21 @@ public enum ServiceId
     Roon,
 
     /// <summary>
+    /// Navidrome, in a container
+    /// </summary>
+    Navidrome,
+
+    /// <summary>
+    /// Jellyfin, in a container
+    /// </summary>
+    Jellyfin,
+
+    /// <summary>
+    /// Plex Media Server, in a container
+    /// </summary>
+    Plex,
+
+    /// <summary>
     /// Caddy, the entrance from outside the home network, in a container
     /// </summary>
     Caddy,

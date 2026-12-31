@@ -370,7 +370,8 @@ public sealed class SetupLogicTests
     }
 
     /// <summary>
-    /// The summary gives the panel on port 80, the web services on their ports, and Roon Server without an address
+    /// The summary gives the panel on port 80, the web services on their ports, Plex Media Server with the path that claims
+    /// it, and Roon Server without an address
     /// </summary>
     [Fact]
     public void ServiceAddresses()
@@ -381,10 +382,13 @@ public sealed class SetupLogicTests
         IReadOnlyList<ServiceAddress> roon = ServiceAddress.Of([ServiceId.LuxDsp, ServiceId.Roon], "lux-studio.local", catalog);
         IReadOnlyList<ServiceAddress> lms = ServiceAddress.Of([ServiceId.LuxDsp, ServiceId.Lms], "lux-studio.local", catalog);
 
+        IReadOnlyList<ServiceAddress> plex = ServiceAddress.Of([ServiceId.Plex], "lux-studio.local", catalog);
+
         Assert.Equal(new ServiceAddress(ServiceId.Panel, "http://lux-studio.local/"), roon[0]);
         Assert.Contains(new ServiceAddress(ServiceId.LuxDsp, "http://lux-studio.local:8790/"), roon);
         Assert.Contains(new ServiceAddress(ServiceId.Roon, null), roon);
         Assert.Contains(new ServiceAddress(ServiceId.Lms, "http://lux-studio.local:9000/"), lms);
+        Assert.Contains(new ServiceAddress(ServiceId.Plex, "http://lux-studio.local:32400/web"), plex);
     }
 
     #endregion

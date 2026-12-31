@@ -17,29 +17,6 @@ public sealed class LmsBlueprint(PanelOptions options) : MediaServerBlueprint(op
 
     #endregion
 
-    #region Public methods
-
-    /// <inheritdoc />
-    public override void Prepare()
-    {
-        Directory.CreateDirectory(Path.Combine(this.DataFolder, "config"));
-        Directory.CreateDirectory(Path.Combine(this.DataFolder, "playlist"));
-    }
-
-    #endregion
-
-    #region Protected methods
-
-    /// <inheritdoc />
-    protected override IEnumerable<string> Binds() =>
-    [
-        $"{Path.Combine(this.DataFolder, "config")}:/config",
-        $"{Path.Combine(this.DataFolder, "playlist")}:/playlist",
-        this.Music("/music"),
-    ];
-
-    #endregion
-
     #region Properties
 
     /// <inheritdoc />
@@ -47,6 +24,13 @@ public sealed class LmsBlueprint(PanelOptions options) : MediaServerBlueprint(op
 
     /// <inheritdoc />
     public override string ContainerName => "lms";
+
+    /// <inheritdoc />
+    protected override IReadOnlyDictionary<string, string> Folders { get; } = new Dictionary<string, string>
+    {
+        ["config"] = "/config",
+        ["playlist"] = "/playlist",
+    };
 
     #endregion
 }

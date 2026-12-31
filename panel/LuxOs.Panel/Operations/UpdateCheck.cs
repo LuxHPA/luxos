@@ -29,9 +29,14 @@ public sealed class UpdateCheck
     private readonly ImageRegistry _registry;
 
     /// <summary>
-    /// The image repository of each service checked by its tags
+    /// The services checked by the tags of their image
     /// </summary>
-    private readonly IReadOnlyDictionary<ServiceId, string> _repositories;
+    private readonly IReadOnlyList<CatalogEntry> _images;
+
+    /// <summary>
+    /// The settings of the panel, with the image of the panel
+    /// </summary>
+    private readonly PanelOptions _options;
 
     /// <summary>
     /// Lets one check run at a time
@@ -62,9 +67,8 @@ public sealed class UpdateCheck
         this._system = system;
         this._lux = lux;
         this._registry = registry;
-        this._repositories = catalog.Entries
-            .Where(entry => entry.Update == UpdatePolicy.Image)
-            .ToDictionary(entry => entry.Id, entry => entry.Container?.Repository ?? options.Value.PanelImage);
+        this._images = catalog.Entries.Where(entry => entry.Update == UpdatePolicy.Image).ToList();
+        this._options = options.Value;
     }
 
     #endregion
@@ -85,9 +89,12 @@ public sealed class UpdateCheck
             this.Changed?.Invoke();
             Task<Available<SystemRelease?>> system = this.Read("Lux OS", () => this._system.LatestAsync(cancellation));
             Task<Available<LuxRelease?>> lux = this.Read("Lux", () => this._lux.LatestAsync(cancellation));
-            Dictionary<ServiceId, Task<Available<SemanticVersion?>>> images = this._repositories.ToDictionary(
-                pair => pair.Key,
-                pair => this.Read(pair.Value, () => this._registry.HighestVersionAsync(pair.Value, cancellation)));
+            Dictionary<ServiceId, Task<Available<SemanticVersion?>>> images = this._images.ToDictionary(entry => entry.Id, entry =>
+            {
+                string repository = entry.Container?.Repository ?? this._options.PanelImage;
+                return this.Read(repository, () =>
+                    this._registry.HighestVersionAsync(repository, entry.ReleaseTags, cancellation));
+            });
             await Task.WhenAll(images.Values.Cast<Task>().Append(lux).Append(system));
             this.Result = new UpdateResult(DateTimeOffset.UtcNow, await system, await lux, images.ToDictionary(pair => pair.Key, pair => pair.Value.Result));
         }

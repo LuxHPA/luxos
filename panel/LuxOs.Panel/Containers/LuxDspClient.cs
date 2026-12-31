@@ -3,6 +3,7 @@ using System.Net.Sockets;
 using LuxHPA.Api;
 using LuxHPA.Api.Client;
 using LuxHPA.Api.Json;
+using LuxOs.Panel.Catalog;
 using LuxOs.Panel.Configuration;
 using LuxOs.Panel.Network;
 using Microsoft.Extensions.Options;
@@ -87,17 +88,23 @@ public sealed class LuxDspClient
     }
 
     /// <summary>
-    /// Gives LuxDSP the source it plays; the other settings stay
+    /// Points LuxDSP at the media server of the appliance: one without accounts becomes its source and the other
+    /// settings stay, one with accounts is proposed to the person, who enters it with theirs
     /// </summary>
-    /// <param name="source">The source</param>
+    /// <param name="server">The media server</param>
     /// <param name="cancellation">Cancels the requests</param>
-    /// <returns>A task that completes when LuxDSP saved the source</returns>
-    public async Task UseSourceAsync(SourceUpdate source, CancellationToken cancellation)
+    /// <returns>A task that completes when LuxDSP saved the source or the proposal</returns>
+    public async Task UseSourceAsync(CatalogEntry server, CancellationToken cancellation)
     {
         using LocalSession session = await this.OpenAsync(cancellation);
         SettingsClient settings = new SettingsClient(session);
+        if (server.ProposedSource is ProposedSource proposed)
+        {
+            await settings.ProposeSourceAsync(proposed, cancellation);
+            return;
+        }
         RuntimeSettings current = await settings.GetSettingsAsync(cancellation);
-        SettingsUpdate update = new SettingsUpdate(current.Revision, source, current.MaxPipelines, current.Engine);
+        SettingsUpdate update = new SettingsUpdate(current.Revision, server.Source!, current.MaxPipelines, current.Engine);
         await settings.UpdateSettingsAsync(update, cancellation);
     }
 
