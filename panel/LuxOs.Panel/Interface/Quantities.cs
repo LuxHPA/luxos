@@ -45,7 +45,16 @@ public static class Quantities
     /// </summary>
     /// <param name="time">The moment</param>
     /// <returns>The text</returns>
-    public static string Time(DateTimeOffset time) => time.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
+    public static string Time(DateTimeOffset time) => Time(time, TimeZoneInfo.Local);
+
+    /// <summary>
+    /// A moment in the time of a zone, with date and time
+    /// </summary>
+    /// <param name="time">The moment</param>
+    /// <param name="zone">The time zone</param>
+    /// <returns>The text</returns>
+    public static string Time(DateTimeOffset time, TimeZoneInfo zone) =>
+        TimeZoneInfo.ConvertTime(time, zone).ToString("g", CultureInfo.CurrentCulture);
 
     /// <summary>
     /// A length of time in hours and minutes

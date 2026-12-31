@@ -79,7 +79,7 @@
     {
         try
         {
-            return TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, TimeZoneInfo.FindSystemTimeZoneById(this.TimeZone.Current)).ToString("g", System.Globalization.CultureInfo.CurrentCulture);
+            return Quantities.Time(DateTimeOffset.UtcNow, TimeZoneInfo.FindSystemTimeZoneById(this.TimeZone.Current));
         }
         catch (TimeZoneNotFoundException)
         {

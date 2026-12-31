@@ -23,7 +23,7 @@ else
                 <Node Tone="@Tone(alert.Severity)" Filled />
                 <div class="list-text">
                     <span class="alert-text" data-marquee><span class="marquee-text">@L["alerts.codes." + Camel(alert.Code), Values(alert)]</span></span>
-                    <span class="list-supporting" data-marquee><span class="marquee-text">@alert.Time.ToLocalTime().ToString("g", System.Globalization.CultureInfo.CurrentCulture)</span></span>
+                    <span class="list-supporting" data-marquee><span class="marquee-text">@Quantities.Time(alert.Time)</span></span>
                 </div>
                 @if (alert.Dismissible)
                 {
