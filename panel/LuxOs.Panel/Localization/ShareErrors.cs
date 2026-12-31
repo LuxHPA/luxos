@@ -17,7 +17,7 @@ public static class ShareErrors
     [
         (["error(13)", "access denied", "Permission denied"], "denied"),
         (["error(2)", "No such file or directory"], "notFound"),
-        (["error(101)", "error(112)", "error(113)", "error(115)", "timeout", "timed out", "No route to host", "resolve"], "unreachable"),
+        (["error(101)", "error(111)", "error(112)", "error(113)", "error(115)", "timeout", "timed out", "No route to host", "resolve"], "unreachable"),
     ];
 
     #endregion
