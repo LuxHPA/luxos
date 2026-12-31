@@ -106,8 +106,9 @@ public sealed class RemoteAccessService
     }
 
     /// <summary>
-    /// Turns the remote access on with some settings, or applies them again: Caddy, installed when missing because the
-    /// certificate stops and restarts it, the dynamic DNS, the certificate, then the site of Caddy
+    /// Turns the remote access on with some settings, or applies them again: the site served until now is taken down,
+    /// then come Caddy, installed when missing because the certificate stops and restarts it, the dynamic DNS, the
+    /// certificate and the site. The settings say it is on for as long as a site may be served
     /// </summary>
     /// <param name="settings">The settings</param>
     /// <param name="cancellation">Cancels the work</param>
@@ -116,15 +117,15 @@ public sealed class RemoteAccessService
     {
         string domain = settings.Domain!.Trim().ToLowerInvariant();
         DdnsProvider provider = DdnsProvider.Of(settings.DdnsProtocol) ?? throw new InvalidOperationException("no dynamic DNS provider");
+        await this.ServeAsync(Caddyfile.Empty());
         this.Save(settings with { Enabled = false, Domain = domain });
 
-        await this._board.RefreshAsync(CancellationToken.None);
         if (!this._board[ServiceId.Caddy].Installed)
             await this._operations.InstallAsync(ServiceId.Caddy);
         await this._host.StartDdnsAsync(provider.Configuration(domain, settings.DdnsValues), cancellation);
         await this._host.CertifyAsync(new CertificateRequest(domain, settings.Challenge, settings.DnsHook, settings.DnsValues, this._caddy.CertificateFolder), cancellation);
-        await this.ServeAsync(Caddyfile.WithSite(domain, this._options.LuxDspPort));
         this.Save(settings with { Enabled = true, Domain = domain });
+        await this.ServeAsync(Caddyfile.WithSite(domain, this._options.LuxDspPort));
     });
 
     /// <summary>

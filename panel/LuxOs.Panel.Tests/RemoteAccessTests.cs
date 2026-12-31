@@ -3,8 +3,7 @@ using LuxOs.Panel.RemoteAccess;
 namespace LuxOs.Panel.Tests;
 
 /// <summary>
-/// The configuration of ddclient, the DNS providers of acme.sh, the commands of the certificate, the Caddyfile and the
-/// gate that keeps the panel to the home network
+/// The configuration of ddclient, the DNS providers of acme.sh, the commands of the certificate and the Caddyfile
 /// </summary>
 public sealed class RemoteAccessTests
 {
