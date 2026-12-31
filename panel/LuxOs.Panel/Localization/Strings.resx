@@ -681,6 +681,9 @@
   <data name="setup.tasks.luxDspSource" xml:space="preserve">
     <value>LuxDSP connected to {0}</value>
   </data>
+  <data name="setup.tasks.luxDspProposal" xml:space="preserve">
+    <value>{0} address entered in LuxDSP</value>
+  </data>
   <data name="setup.tasks.complete" xml:space="preserve">
     <value>Setup complete</value>
   </data>

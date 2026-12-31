@@ -178,7 +178,7 @@
     /// <returns>The text</returns>
     private string TaskSubject(SetupTask task) => task.Key switch
     {
-        "install" or "luxDspSource" => this.Catalog[Enum.Parse<ServiceId>(task.Subject!)].Name,
+        "install" or "luxDspSource" or "luxDspProposal" => this.Catalog[Enum.Parse<ServiceId>(task.Subject!)].Name,
         "soundCard" => L.SoundOutput(this.Answers.SoundCard!),
         _ => task.Subject ?? string.Empty,
     };

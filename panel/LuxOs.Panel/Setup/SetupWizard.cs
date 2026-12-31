@@ -354,7 +354,8 @@ public sealed class SetupWizard
         // A restored LuxDSP keeps the source it had
         if (answers.MediaServer is CatalogEntry mediaServer && answers.Services.Contains(ServiceId.LuxDsp) && !restored)
         {
-            tasks.Add(new SetupTask("luxDspSource", mediaServer.Id.ToString(), async () =>
+            string key = mediaServer.ProposedSource is null ? "luxDspSource" : "luxDspProposal";
+            tasks.Add(new SetupTask(key, mediaServer.Id.ToString(), async () =>
                 await this._luxDsp.UseSourceAsync(mediaServer, CancellationToken.None)));
         }
         if (restored && this._remote.Settings is { Enabled: true } remote)
