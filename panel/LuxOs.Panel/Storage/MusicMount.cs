@@ -17,6 +17,11 @@ public sealed record MusicMount(string What, string Where, string Type, IReadOnl
     #region Constants
 
     /// <summary>
+    /// The option of a mount unit that waits for the network, which the mount command does not take
+    /// </summary>
+    public const string NetworkOption = "_netdev";
+
+    /// <summary>
     /// The seconds the mount has to complete
     /// </summary>
     private const int TimeoutSeconds = 30;
@@ -35,26 +40,29 @@ public sealed record MusicMount(string What, string Where, string Type, IReadOnl
         new MusicMount($"/dev/disk/by-uuid/{volume.Uuid}", where, volume.MountType, ["noatime"], false);
 
     /// <summary>
-    /// The read-only mount of an SMB share
+    /// The mount of a network share; the one of an NFS export gives up on a server that does not answer
     /// </summary>
-    /// <param name="server">The server</param>
-    /// <param name="share">The share, a path under the server</param>
-    /// <param name="version">The SMB dialect the server answered, as <c>3.1.1</c></param>
+    /// <param name="share">The share</param>
+    /// <param name="version">The SMB dialect the server answered, as <c>3.1.1</c>, for SMB</param>
     /// <param name="credentials">The file of the user and password, readable by root only; none for a guest share</param>
     /// <param name="where">The folder it is mounted in</param>
+    /// <param name="writable">Whether the mount is read and write, with the files for root only on SMB</param>
     /// <returns>The mount</returns>
-    public static MusicMount ForSmb(string server, string share, string version, string? credentials, string where) =>
-        new MusicMount($"//{server}/{share.Trim('/')}", where, "cifs", ["ro", $"vers={version}", credentials is null ? "guest" : $"credentials={credentials}", "iocharset=utf8", "_netdev"], true);
+    public static MusicMount ForShare(
+        NetworkShare share, string? version, string? credentials, string where, bool writable = false)
+    {
+        string[] access = writable ? [] : ["ro"];
+        if (share.Protocol == ShareProtocol.Nfs)
+        {
+            string[] nfs = [.. access, "soft", "timeo=100", "retrans=2", NetworkOption];
+            return new MusicMount(share.Address, where, "nfs", nfs, true);
+        }
 
-    /// <summary>
-    /// The read-only mount of an NFS export, which gives up on a server that does not answer
-    /// </summary>
-    /// <param name="server">The server</param>
-    /// <param name="export">The exported path</param>
-    /// <param name="where">The folder it is mounted in</param>
-    /// <returns>The mount</returns>
-    public static MusicMount ForNfs(string server, string export, string where) =>
-        new MusicMount($"{server}:/{export.TrimStart('/')}", where, "nfs", ["ro", "soft", "timeo=100", "retrans=2", "_netdev"], true);
+        string[] modes = writable ? ["file_mode=0600", "dir_mode=0700"] : [];
+        string user = credentials is null ? "guest" : $"credentials={credentials}";
+        string[] smb = [.. access, $"vers={version}", user, "iocharset=utf8", .. modes, NetworkOption];
+        return new MusicMount(share.Address, where, "cifs", smb, true);
+    }
 
     /// <summary>
     /// The mount of a folder of the system disk on itself, which makes a source of it like those of the other disks

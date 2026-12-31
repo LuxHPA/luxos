@@ -41,11 +41,6 @@ public sealed class HostMusicStorage : IMusicStorage
     #region Static fields
 
     /// <summary>
-    /// The SMB dialects tried, the newest first
-    /// </summary>
-    private static readonly string[] s_smbVersions = ["3.1.1", "3.0", "2.1", "2.0"];
-
-    /// <summary>
     /// How long a mount has to become active
     /// </summary>
     private static readonly TimeSpan s_mountWait = TimeSpan.FromSeconds(40);
@@ -65,6 +60,11 @@ public sealed class HostMusicStorage : IMusicStorage
     private readonly HostShell _shell;
 
     /// <summary>
+    /// The shares mounted for a moment
+    /// </summary>
+    private readonly HostShares _shares;
+
+    /// <summary>
     /// The service manager of the host
     /// </summary>
     private readonly IUnitManager _units;
@@ -82,11 +82,13 @@ public sealed class HostMusicStorage : IMusicStorage
     /// Creates the storage
     /// </summary>
     /// <param name="shell">The programs of the host</param>
+    /// <param name="shares">The shares mounted for a moment</param>
     /// <param name="units">The service manager of the host</param>
     /// <param name="options">The settings of the panel</param>
-    public HostMusicStorage(HostShell shell, IUnitManager units, IOptions<PanelOptions> options)
+    public HostMusicStorage(HostShell shell, HostShares shares, IUnitManager units, IOptions<PanelOptions> options)
     {
         this._shell = shell;
+        this._shares = shares;
         this._units = units;
         this._options = options.Value;
     }
@@ -99,9 +101,9 @@ public sealed class HostMusicStorage : IMusicStorage
     public async Task MountAsync(MusicMount mount, ShareCredentials? credentials, CancellationToken cancellation)
     {
         if (credentials is not null)
-            await this._shell.WriteFileAsync(this.CredentialsFile(mount.Unit), CredentialsText(credentials), "0600", cancellation);
+            await this._shell.WriteFileAsync(this._options.CredentialsFile(mount.Unit), credentials.FileText(), "0600", cancellation);
         else if (!mount.Options.Any(option => option.StartsWith("credentials=", StringComparison.Ordinal)))
-            await this._shell.RunAsync("rm", ["-f", this.CredentialsFile(mount.Unit)], null, cancellation);
+            await this._shell.RunAsync("rm", ["-f", this._options.CredentialsFile(mount.Unit)], null, cancellation);
         await this._shell.WriteFileAsync(Path.Combine(this._options.SystemdUnitFolder, mount.Unit), mount.UnitText($"Lux OS music {Path.GetFileName(mount.Where)}"), "0644", cancellation);
         await this._units.ReloadAsync();
         await this._units.EnableAsync(mount.Unit);
@@ -126,46 +128,19 @@ public sealed class HostMusicStorage : IMusicStorage
     {
         string folder = Path.Combine(this._options.DataRoot, "panel", "share-test");
         await this._shell.RunAsync("mkdir", ["-p", folder], null, cancellation);
-        string? credentials = null;
-        if (share.Credentials is not null)
-        {
-            credentials = this.CredentialsFile("share-test");
-            await this._shell.WriteFileAsync(credentials, CredentialsText(share.Credentials), "0600", cancellation);
-        }
-
-        string? error = null;
         try
         {
-            foreach (string version in share.Protocol == ShareProtocol.Smb ? s_smbVersions : [string.Empty])
-            {
-                MusicMount mount = share.Protocol == ShareProtocol.Smb
-                    ? MusicMount.ForSmb(share.Server, share.Path, version, credentials, folder)
-                    : MusicMount.ForNfs(share.Server, share.Path, folder);
-                using CancellationTokenSource limit = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
-                limit.CancelAfter(s_testWait);
-                try
-                {
-                    await this._shell.RunAsync("mount", ["-t", mount.Type, "-o", string.Join(',', mount.Options.Where(option => option != "_netdev")), mount.What, folder], null, limit.Token);
-                    await this._shell.RunAsync("umount", [folder], null, cancellation);
-                    return new ShareTest(true, share.Protocol == ShareProtocol.Smb ? version : null, null);
-                }
-                catch (HostCommandException failure)
-                {
-                    // An older dialect the server does not speak says nothing of why a newer one was refused
-                    if (error is null || !failure.Error.Contains("error(95)", StringComparison.Ordinal))
-                        error = failure.Error;
-                }
-                catch (OperationCanceledException) when (!cancellation.IsCancellationRequested)
-                {
-                    error = "timeout";
-                }
-            }
-            return new ShareTest(false, null, error);
+            string? version = await this._shares.MountAsync(share, folder, false, "share-test", s_testWait, cancellation);
+            await this._shell.RunAsync("umount", [folder], null, cancellation);
+            return new ShareTest(true, version, null);
         }
-        finally
+        catch (HostCommandException refused)
         {
-            if (credentials is not null)
-                await this._shell.RunAsync("rm", ["-f", credentials], null, CancellationToken.None);
+            return new ShareTest(false, null, refused.Error);
+        }
+        catch (TimeoutException late)
+        {
+            return new ShareTest(false, null, late.Message);
         }
     }
 
@@ -199,7 +174,7 @@ public sealed class HostMusicStorage : IMusicStorage
         string text;
         try
         {
-            text = await this._shell.RunAsync("cat", [this.CredentialsFile(unit)], null, cancellation);
+            text = await this._shell.RunAsync("cat", [this._options.CredentialsFile(unit)], null, cancellation);
         }
         catch (HostCommandException)
         {
@@ -217,7 +192,7 @@ public sealed class HostMusicStorage : IMusicStorage
     {
         await this._units.StopAsync(unit);
         await this._units.DisableAsync(unit);
-        await this._shell.RunAsync("rm", ["-f", Path.Combine(this._options.SystemdUnitFolder, unit), this.CredentialsFile(unit)], null, cancellation);
+        await this._shell.RunAsync("rm", ["-f", Path.Combine(this._options.SystemdUnitFolder, unit), this._options.CredentialsFile(unit)], null, cancellation);
         await this._units.ReloadAsync();
     }
 
@@ -242,20 +217,6 @@ public sealed class HostMusicStorage : IMusicStorage
             await this.MountAsync(sharing, null, cancellation);
         await this._shell.WriteFileAsync(this._options.SambaConfig, SambaConfig.Text(user, this._options.MusicSharePath, passwords), "0644", cancellation);
     }
-
-    /// <summary>
-    /// The file of the credentials of a mount
-    /// </summary>
-    /// <param name="name">The name of the mount</param>
-    /// <returns>The path on the host</returns>
-    private string CredentialsFile(string name) => Path.Combine(this._options.DataRoot, "panel", "credentials", name);
-
-    /// <summary>
-    /// The text of a credentials file of <c>mount.cifs</c>
-    /// </summary>
-    /// <param name="credentials">The user and the password</param>
-    /// <returns>The text</returns>
-    private static string CredentialsText(ShareCredentials credentials) => $"username={credentials.User}\npassword={credentials.Password}\n";
 
     #endregion
 }

@@ -256,9 +256,11 @@ public sealed class MusicLibrary
     /// </summary>
     /// <param name="location">The share</param>
     /// <returns>The mount</returns>
-    private MusicMount ShareMount(MusicLocation location) => location.Protocol == ShareProtocol.Smb
-        ? MusicMount.ForSmb(location.Server!, location.SharePath!, location.SmbVersion ?? string.Empty, location.User is null ? null : this.CredentialsFile(location.Unit), location.Where)
-        : MusicMount.ForNfs(location.Server!, location.SharePath!, location.Where);
+    private MusicMount ShareMount(MusicLocation location) => MusicMount.ForShare(
+        new NetworkShare(location.Protocol!.Value, location.Server!, location.SharePath!, null),
+        location.SmbVersion,
+        location.User is null ? null : this._options.CredentialsFile(location.Unit),
+        location.Where);
 
     /// <summary>
     /// Keeps a source in the configuration, in place of one with the same key
@@ -269,13 +271,6 @@ public sealed class MusicLibrary
     {
         Music = [.. (settings.Music ?? []).Where(kept => kept.Kind != location.Kind || kept.Key != location.Key), location],
     });
-
-    /// <summary>
-    /// The file of the credentials of a mount
-    /// </summary>
-    /// <param name="unit">The mount unit</param>
-    /// <returns>The path on the host</returns>
-    private string CredentialsFile(string unit) => Path.Combine(this._options.DataRoot, "panel", "credentials", unit);
 
     #endregion
 

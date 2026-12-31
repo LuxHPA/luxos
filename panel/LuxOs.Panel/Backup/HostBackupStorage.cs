@@ -1,8 +1,6 @@
 using System.Globalization;
-using LuxOs.Panel.Configuration;
 using LuxOs.Panel.HostSystem;
 using LuxOs.Panel.Storage;
-using Microsoft.Extensions.Options;
 
 namespace LuxOs.Panel.Backup;
 
@@ -22,15 +20,6 @@ public sealed class HostBackupStorage : IBackupStorage
 
     #endregion
 
-    #region Static fields
-
-    /// <summary>
-    /// The SMB dialects tried, the newest first
-    /// </summary>
-    private static readonly string[] s_smbVersions = ["3.1.1", "3.0", "2.1", "2.0"];
-
-    #endregion
-
     #region Fields
 
     /// <summary>
@@ -39,9 +28,9 @@ public sealed class HostBackupStorage : IBackupStorage
     private readonly HostShell _shell;
 
     /// <summary>
-    /// The settings of the panel
+    /// The shares mounted for a moment
     /// </summary>
-    private readonly PanelOptions _options;
+    private readonly HostShares _shares;
 
     /// <summary>
     /// Lets one destination be open at a time
@@ -56,11 +45,11 @@ public sealed class HostBackupStorage : IBackupStorage
     /// Creates the destinations
     /// </summary>
     /// <param name="shell">The programs of the host</param>
-    /// <param name="options">The settings of the panel</param>
-    public HostBackupStorage(HostShell shell, IOptions<PanelOptions> options)
+    /// <param name="shares">The shares mounted for a moment</param>
+    public HostBackupStorage(HostShell shell, HostShares shares)
     {
         this._shell = shell;
-        this._options = options.Value;
+        this._shares = shares;
     }
 
     #endregion
@@ -78,7 +67,8 @@ public sealed class HostBackupStorage : IBackupStorage
             switch (destination.Kind)
             {
                 case BackupDestinationKind.Share:
-                    await this.MountShareAsync(destination.Share, cancellation);
+                    await this._shares.MountAsync(
+                        destination.Share, MountPoint, true, "backup", Timeout.InfiniteTimeSpan, cancellation);
                     folder = Path.Combine(MountPoint, BackupDestination.Folder);
                     break;
                 case BackupDestinationKind.Usb:
@@ -104,51 +94,6 @@ public sealed class HostBackupStorage : IBackupStorage
     #endregion
 
     #region Private methods
-
-    /// <summary>
-    /// Mounts a share, read and write, with the newest SMB dialect it answers or with NFS
-    /// </summary>
-    /// <param name="share">The share</param>
-    /// <param name="cancellation">Cancels the mount</param>
-    /// <returns>A task that completes when the share is mounted</returns>
-    private async Task MountShareAsync(NetworkShare share, CancellationToken cancellation)
-    {
-        if (share.Protocol == ShareProtocol.Nfs)
-        {
-            await this._shell.RunAsync("mount", ["-t", "nfs", "-o", "soft,timeo=100,retrans=2", $"{share.Server}:/{share.Path.TrimStart('/')}", MountPoint], null, cancellation);
-            return;
-        }
-
-        string? credentials = null;
-        if (share.Credentials is not null)
-        {
-            credentials = Path.Combine(this._options.DataRoot, "panel", "credentials", "backup");
-            await this._shell.WriteFileAsync(credentials, $"username={share.Credentials.User}\npassword={share.Credentials.Password}\n", "0600", cancellation);
-        }
-        try
-        {
-            HostCommandException? last = null;
-            foreach (string version in s_smbVersions)
-            {
-                try
-                {
-                    string options = $"vers={version},{(credentials is null ? "guest" : $"credentials={credentials}")},iocharset=utf8,file_mode=0600,dir_mode=0700";
-                    await this._shell.RunAsync("mount", ["-t", "cifs", "-o", options, $"//{share.Server}/{share.Path.Trim('/')}", MountPoint], null, cancellation);
-                    return;
-                }
-                catch (HostCommandException failure)
-                {
-                    last = failure;
-                }
-            }
-            throw last!;
-        }
-        finally
-        {
-            if (credentials is not null)
-                await this._shell.RunAsync("rm", ["-f", credentials], null, CancellationToken.None);
-        }
-    }
 
     /// <summary>
     /// Unmounts the destination, if mounted, and lets another be open

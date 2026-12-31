@@ -122,23 +122,8 @@ else
                     }
                     break;
                 case MusicLocationKind.Share:
-                    <Yard TOption="ShareProtocol"
-                          TValue="ShareProtocol"
-                          Label="@L["setup.music.protocol"]"
-                          Items="s_protocols"
-                          OptionText="@(protocol => protocol.ToString().ToUpperInvariant())"
-                          @bind-Value="_shareProtocol"
-                          Disabled="Busy" />
-                    <div class="form-grid">
-                        <LuxTextInput Label="@L["setup.music.server"]" Mono Immediate AutoComplete="off" spellcheck="false" Disabled="Busy" @bind-Value="_shareServer" />
-                        <LuxTextInput Label="@L[_shareProtocol == ShareProtocol.Smb ? "setup.music.share" : "setup.music.exportPath"]" Mono Immediate AutoComplete="off" spellcheck="false" Disabled="Busy" @bind-Value="_sharePath" />
-                        @if (_shareProtocol == ShareProtocol.Smb)
-                        {
-                            <LuxTextInput Label="@L["setup.music.user"]" Immediate AutoComplete="off" spellcheck="false" Disabled="Busy" @bind-Value="_shareUser" />
-                            <LuxTextInput Label="@L["setup.music.password"]" Type="password" AutoComplete="off" Immediate Disabled="Busy" @bind-Value="_sharePassword" />
-                        }
-                    </div>
-                    @if (_shareTest is { Reached: false, Error: string testError } && _tested == Share)
+                    <ShareForm @bind-Value="_share" Disabled="Busy" />
+                    @if (_shareTest is { Reached: false, Error: string testError } && _tested == _share.Share)
                     {
                         <p class="field-error" role="alert" data-marquee><span class="marquee-text">@L.ShareError(testError)</span></p>
                     }
@@ -259,15 +244,6 @@ else
 </ConfirmDialog>
 
 @code {
-    #region Static fields
-
-    /// <summary>
-    /// The protocols of a share
-    /// </summary>
-    private static readonly ShareProtocol[] s_protocols = [ShareProtocol.Smb, ShareProtocol.Nfs];
-
-    #endregion
-
     #region Fields
 
     /// <summary>
@@ -311,29 +287,9 @@ else
     private IReadOnlyList<string> _importable = [];
 
     /// <summary>
-    /// The protocol of the share to add
+    /// The share to add
     /// </summary>
-    private ShareProtocol _shareProtocol = ShareProtocol.Smb;
-
-    /// <summary>
-    /// The server of the share to add
-    /// </summary>
-    private string? _shareServer;
-
-    /// <summary>
-    /// The share or exported path to add
-    /// </summary>
-    private string? _sharePath;
-
-    /// <summary>
-    /// The user of the share to add
-    /// </summary>
-    private string? _shareUser;
-
-    /// <summary>
-    /// The password of the share to add
-    /// </summary>
-    private string? _sharePassword;
+    private ShareFields _share = new ShareFields();
 
     /// <summary>
     /// The share last tested
@@ -622,13 +578,13 @@ else
             }
             else
             {
-                NetworkShare share = this.Share;
+                NetworkShare share = this._share.Share;
                 this._tested = share;
                 this._shareTest = await this.MusicStorage.TestShareAsync(share, CancellationToken.None);
                 if (!this._shareTest.Reached)
                     return;
                 await this.Library.AddShareAsync(share, this._shareTest.Version, CancellationToken.None);
-                this._shareServer = this._sharePath = this._shareUser = this._sharePassword = null;
+                this._share = new ShareFields(share.Protocol);
             }
             await this._addDialog!.HideAsync();
             await this.ReadAsync(true);
@@ -839,7 +795,7 @@ else
     private bool SourceComplete(StorageSnapshot snapshot) => this._sourceKind switch
     {
         MusicLocationKind.Volume => this._volume is not null,
-        MusicLocationKind.Share => !string.IsNullOrWhiteSpace(this._shareServer) && !string.IsNullOrWhiteSpace(this._sharePath),
+        MusicLocationKind.Share => this._share.Complete,
         _ => this._archiveDisks.Count > 0 && ArchiveMode.ValidName(this._archiveName) && this._archiveMode is not null
              && this.AllArchives.All(archive => archive.Name != this._archiveName),
     };
@@ -859,15 +815,6 @@ else
     /// The archives
     /// </summary>
     private IReadOnlyList<Archive> AllArchives => this._snapshot?.Archives.Select(view => view.Archive).ToList() ?? [];
-
-    /// <summary>
-    /// The share of the form
-    /// </summary>
-    private NetworkShare Share => new NetworkShare(
-        this._shareProtocol,
-        this._shareServer?.Trim() ?? string.Empty,
-        this._sharePath?.Trim() ?? string.Empty,
-        this._shareProtocol == ShareProtocol.Smb && !string.IsNullOrEmpty(this._shareUser) ? new ShareCredentials(this._shareUser, this._sharePassword ?? string.Empty) : null);
 
     /// <summary>
     /// The disks the new archive erases

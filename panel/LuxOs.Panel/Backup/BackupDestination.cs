@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using LuxOs.Panel.Storage;
 
 namespace LuxOs.Panel.Backup;
@@ -39,7 +40,7 @@ public sealed record BackupDestination(
     /// <inheritdoc />
     public override string ToString() => this.Kind switch
     {
-        BackupDestinationKind.Share => new NetworkShare(this.Protocol ?? ShareProtocol.Smb, this.Server ?? string.Empty, this.SharePath ?? string.Empty, null).Address,
+        BackupDestinationKind.Share => this.Share.Address,
         BackupDestinationKind.Usb => $"USB {this.VolumeLabel ?? this.VolumeUuid}",
         _ => $"{this.ArchiveName}/{Folder}",
     };
@@ -51,18 +52,21 @@ public sealed record BackupDestination(
     /// <summary>
     /// The share of a share destination, with its credentials
     /// </summary>
-    public NetworkShare Share => new NetworkShare(
-        this.Protocol ?? ShareProtocol.Smb,
-        this.Server ?? string.Empty,
-        this.SharePath ?? string.Empty,
-        this.Protocol == ShareProtocol.Smb && !string.IsNullOrEmpty(this.User) ? new ShareCredentials(this.User, this.Password ?? string.Empty) : null);
+    public NetworkShare Share => this.Fields.Share;
+
+    /// <summary>
+    /// The fields of a share destination
+    /// </summary>
+    [JsonIgnore]
+    public ShareFields Fields =>
+        new ShareFields(this.Protocol ?? ShareProtocol.Smb, this.Server, this.SharePath, this.User, this.Password);
 
     /// <summary>
     /// Whether the destination has what it needs
     /// </summary>
     public bool Complete => this.Kind switch
     {
-        BackupDestinationKind.Share => !string.IsNullOrWhiteSpace(this.Server) && !string.IsNullOrWhiteSpace(this.SharePath),
+        BackupDestinationKind.Share => this.Fields.Complete,
         BackupDestinationKind.Usb => !string.IsNullOrEmpty(this.VolumeUuid),
         _ => !string.IsNullOrEmpty(this.ArchiveName),
     };

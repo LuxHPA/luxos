@@ -87,6 +87,12 @@ public sealed record ShareCredentials(string User, string Password)
 {
     #region Public methods
 
+    /// <summary>
+    /// The text of the credentials file <c>mount.cifs</c> reads
+    /// </summary>
+    /// <returns>The text</returns>
+    public string FileText() => $"username={this.User}\npassword={this.Password}\n";
+
     /// <inheritdoc />
     public override string ToString() => this.User;
 

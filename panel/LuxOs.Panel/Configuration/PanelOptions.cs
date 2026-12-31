@@ -102,4 +102,15 @@ public sealed class PanelOptions
     public int StatsIntervalSeconds { get; set; } = 1;
 
     #endregion
+
+    #region Public methods
+
+    /// <summary>
+    /// The file of the credentials of a share on the host, readable by root only
+    /// </summary>
+    /// <param name="name">The mount unit of the share, or the name of what mounts it for a moment</param>
+    /// <returns>The path</returns>
+    public string CredentialsFile(string name) => Path.Combine(this.DataRoot, "panel", "credentials", name);
+
+    #endregion
 }

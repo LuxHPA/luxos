@@ -1,4 +1,5 @@
 @using LuxOs.Panel.Backup
+@using LuxOs.Panel.Components.Disks
 @using LuxOs.Panel.HostSystem
 @using LuxOs.Panel.Storage
 @inject IDiskInventory DiskInventory
@@ -119,21 +120,7 @@
 else
 {
     <LuxDivider />
-    <Yard TOption="ShareProtocol"
-          TValue="ShareProtocol"
-          Label="@L["setup.music.protocol"]"
-          Items="s_protocols"
-          OptionText="@(protocol => protocol.ToString().ToUpperInvariant())"
-          @bind-Value="Answers.ShareProtocol" />
-    <div class="form-grid">
-        <LuxTextInput Label="@L["setup.music.server"]" Mono Immediate AutoComplete="off" spellcheck="false" @bind-Value="Answers.ShareServer" />
-        <LuxTextInput Label="@L[Answers.ShareProtocol == ShareProtocol.Smb ? "setup.music.share" : "setup.music.exportPath"]" Mono Immediate AutoComplete="off" spellcheck="false" @bind-Value="Answers.SharePath" />
-        @if (Answers.ShareProtocol == ShareProtocol.Smb)
-        {
-            <LuxTextInput Label="@L["setup.music.user"]" Immediate AutoComplete="off" spellcheck="false" @bind-Value="Answers.ShareUser" />
-            <LuxTextInput Label="@L["setup.music.password"]" Type="password" AutoComplete="off" Immediate @bind-Value="Answers.SharePassword" />
-        }
-    </div>
+    <ShareForm @bind-Value="Answers.ShareFields" />
     <div class="actions step-actions">
         @if (Tested is ShareTest test)
         {
@@ -141,7 +128,7 @@ else
                 @(test.Reached ? (test.Version is string version ? L["setup.music.reachedSmb", version] : L["setup.music.reached"]) : L["setup.music.unreached"])
             </Tag>
         }
-        <LuxButton Disabled="@(!ShareComplete)" Loading="_testing" LoadingLabel="@L["setup.music.testing"]" OnClick="TestAsync">@L["setup.music.test"]</LuxButton>
+        <LuxButton Disabled="@(!Answers.ShareFields.Complete)" Loading="_testing" LoadingLabel="@L["setup.music.testing"]" OnClick="TestAsync">@L["setup.music.test"]</LuxButton>
     </div>
     @if (Tested is { Reached: false, Error: string error })
     {
@@ -162,11 +149,6 @@ else
     /// The uses of the disks: as they are, then formatted
     /// </summary>
     private static readonly bool[] s_keepChoices = [true, false];
-
-    /// <summary>
-    /// The protocols of the shares
-    /// </summary>
-    private static readonly ShareProtocol[] s_protocols = [ShareProtocol.Smb, ShareProtocol.Nfs];
 
     #endregion
 
@@ -293,11 +275,6 @@ else
     /// Whether the name of the new archive is one ZFS takes
     /// </summary>
     private bool ValidArchiveName => ArchiveMode.ValidName(this.Answers.ArchiveName);
-
-    /// <summary>
-    /// Whether the share has a server and a path
-    /// </summary>
-    private bool ShareComplete => !string.IsNullOrWhiteSpace(this.Answers.ShareServer) && !string.IsNullOrWhiteSpace(this.Answers.SharePath);
 
     /// <summary>
     /// The outcome of the test of the share as it is now, none when the share changed after its test

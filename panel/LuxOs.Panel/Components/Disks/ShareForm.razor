@@ -1,0 +1,69 @@
+@using LuxOs.Panel.Storage
+
+@* A share on the network: its protocol, its server, its share or exported path, and the user and password of an SMB share *@
+<Yard TOption="ShareProtocol"
+      TValue="ShareProtocol"
+      Label="@L["setup.music.protocol"]"
+      Items="s_protocols"
+      OptionText="@(protocol => protocol.ToString().ToUpperInvariant())"
+      Value="Value.Protocol"
+      ValueChanged="@(protocol => ChangeAsync(Value with { Protocol = protocol }))"
+      Disabled="Disabled" />
+<div class="form-grid">
+    <LuxTextInput Label="@L["setup.music.server"]" Mono Immediate AutoComplete="off" spellcheck="false" Disabled="Disabled"
+                  Value="@Value.Server" ValueChanged="@((string server) => ChangeAsync(Value with { Server = server }))" />
+    <LuxTextInput Label="@L[Value.Protocol == ShareProtocol.Smb ? "setup.music.share" : "setup.music.exportPath"]" Mono Immediate AutoComplete="off" spellcheck="false" Disabled="Disabled"
+                  Value="@Value.Path" ValueChanged="@((string path) => ChangeAsync(Value with { Path = path }))" />
+    @if (Value.Protocol == ShareProtocol.Smb)
+    {
+        <LuxTextInput Label="@L["setup.music.user"]" Immediate AutoComplete="off" spellcheck="false" Disabled="Disabled"
+                      Value="@Value.User" ValueChanged="@((string user) => ChangeAsync(Value with { User = user }))" />
+        <LuxTextInput Label="@L["setup.music.password"]" Type="password" AutoComplete="off" Immediate Disabled="Disabled"
+                      Value="@Value.Password" ValueChanged="@((string password) => ChangeAsync(Value with { Password = password }))" />
+    }
+</div>
+
+@code {
+    #region Static fields
+
+    /// <summary>
+    /// The protocols of a share
+    /// </summary>
+    private static readonly ShareProtocol[] s_protocols = [ShareProtocol.Smb, ShareProtocol.Nfs];
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// Takes a change of the share
+    /// </summary>
+    /// <param name="fields">The share changed</param>
+    /// <returns>A task that completes when the change is passed on</returns>
+    private Task ChangeAsync(ShareFields fields) => this.ValueChanged.InvokeAsync(fields);
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>
+    /// The share
+    /// </summary>
+    [Parameter]
+    [EditorRequired]
+    public ShareFields Value { get; set; } = new ShareFields();
+
+    /// <summary>
+    /// Raised when the share changes
+    /// </summary>
+    [Parameter]
+    public EventCallback<ShareFields> ValueChanged { get; set; }
+
+    /// <summary>
+    /// Whether the form is held
+    /// </summary>
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    #endregion
+}
