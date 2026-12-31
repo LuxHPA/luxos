@@ -81,7 +81,14 @@ public sealed class HostBackupStorage : IBackupStorage
                     await this._shell.RunAsync("mount", ["-t", "zfs", dataset, MountPoint], null, cancellation);
                     break;
             }
-            await this._shell.RunAsync("mkdir", ["-p", folder], null, cancellation);
+            try
+            {
+                await this._shell.RunAsync("mkdir", ["-p", folder], null, cancellation);
+            }
+            catch (HostCommandException refused)
+            {
+                throw new DestinationNotWritableException(refused);
+            }
             return new HostFolder(this, folder);
         }
         catch

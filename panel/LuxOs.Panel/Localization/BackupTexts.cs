@@ -32,6 +32,15 @@ public static class BackupTexts
         _ => LuxTone.Neutral,
     };
 
+    /// <summary>
+    /// Why a destination does not take or give backups
+    /// </summary>
+    /// <param name="texts">The texts of the interface</param>
+    /// <param name="error">The error</param>
+    /// <returns>The text</returns>
+    public static string DestinationError(this IStringLocalizer<Strings> texts, Exception error) =>
+        error is DestinationNotWritableException ? texts["backup.notWritable"] : texts.ShareError(error.Message);
+
     #endregion
 
     #region Private methods

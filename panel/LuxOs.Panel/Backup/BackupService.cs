@@ -172,6 +172,28 @@ public sealed class BackupService : BackgroundService
     }
 
     /// <summary>
+    /// Checks that backups can be written at a destination, with an empty file that then goes
+    /// </summary>
+    /// <param name="destination">The destination</param>
+    /// <param name="cancellation">Cancels the check</param>
+    /// <returns>A task that completes when the file was written and deleted</returns>
+    /// <exception cref="DestinationNotWritableException">The destination is there and takes no file</exception>
+    public async Task CheckAsync(BackupDestination destination, CancellationToken cancellation)
+    {
+        string file = BackupFile.PartialNameFor(this.HostName);
+        await using IBackupFolder folder = await this._storage.OpenAsync(destination, cancellation);
+        try
+        {
+            await folder.OpenWrite(file).DisposeAsync();
+            await folder.DeleteAsync(file, cancellation);
+        }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            throw new DestinationNotWritableException(error);
+        }
+    }
+
+    /// <summary>
     /// Makes a backup now to the destination of the settings
     /// </summary>
     /// <returns>A task that completes when the backup is made or failed; a failure is recorded and thrown</returns>
@@ -258,7 +280,7 @@ public sealed class BackupService : BackgroundService
     /// <returns>A task that completes when the backup is made</returns>
     private async Task BackUpAsync(BackupDestination destination, CancellationToken cancellation)
     {
-        string hostName = this._appliance.Current.HostName ?? "lux";
+        string hostName = this.HostName;
         DateTimeOffset created = DateTimeOffset.UtcNow;
         string partial = BackupFile.PartialNameFor(hostName);
         await using IBackupFolder folder = await this._storage.OpenAsync(destination, cancellation);
@@ -385,6 +407,11 @@ public sealed class BackupService : BackgroundService
     /// first one
     /// </summary>
     public DateTimeOffset NextRun => this.Settings.Schedule.Next(this.Settings.LastRun ?? this._started, this.Zone);
+
+    /// <summary>
+    /// The name of the appliance in the names of the files
+    /// </summary>
+    private string HostName => this._appliance.Current.HostName ?? "lux";
 
     /// <summary>
     /// The time zone of the appliance, the one of the panel when the host does not know it

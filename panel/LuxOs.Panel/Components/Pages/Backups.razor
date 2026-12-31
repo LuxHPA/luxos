@@ -285,7 +285,7 @@
         }
         catch (Exception error)
         {
-            this._listError = error.Message;
+            this._listError = L.DestinationError(error);
         }
     }
 
@@ -310,7 +310,8 @@
     }
 
     /// <summary>
-    /// Saves the settings of the dialog, keeping the password of the destination when none was typed
+    /// Saves the settings of the dialog once the destination takes a file, keeping the password of the destination when
+    /// none was typed
     /// </summary>
     /// <returns>A task that completes when they are saved and the backups listed again</returns>
     private async Task SaveAsync()
@@ -322,6 +323,7 @@
             BackupDestination destination = this._destination;
             if (string.IsNullOrEmpty(destination.Password) && settings.Destination is BackupDestination stored && stored with { Password = null } == destination)
                 destination = stored;
+            await this.Service.CheckAsync(destination, CancellationToken.None);
             this.Service.Save(settings with
             {
                 Destination = destination,
@@ -333,7 +335,7 @@
         }
         catch (Exception error)
         {
-            await this.Toasts.ErrorAsync(L["backup.notSaved"], error.Message);
+            await this.Toasts.ErrorAsync(L["backup.notSaved"], L.DestinationError(error));
         }
         finally
         {

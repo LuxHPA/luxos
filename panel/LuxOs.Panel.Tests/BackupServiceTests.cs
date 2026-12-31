@@ -120,6 +120,24 @@ public sealed class BackupServiceTests : IDisposable
     }
 
     /// <summary>
+    /// A destination that takes a file is left as it was, and one in read only is told apart
+    /// </summary>
+    [Fact]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    public async Task ADestinationIsWrittenBeforeItIsSaved()
+    {
+        BackupDestination destination = this.Backups.Settings.Destination!;
+        string backups = Path.Combine(this._folder, "backups");
+        await this.Backups.CheckAsync(destination, CancellationToken.None);
+        Assert.Empty(Directory.GetFiles(backups));
+
+        File.SetUnixFileMode(backups, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        await Assert.ThrowsAsync<DestinationNotWritableException>(
+            () => this.Backups.CheckAsync(destination, CancellationToken.None));
+        File.SetUnixFileMode(backups, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+    }
+
+    /// <summary>
     /// A service that does not start leaves the others to start, and starts once it can, also from a panel that starts
     /// after a power cut
     /// </summary>

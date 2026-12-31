@@ -108,10 +108,17 @@ public interface IBackupStorage
     /// <param name="destination">The destination</param>
     /// <param name="cancellation">Cancels the opening</param>
     /// <returns>The folder, which unmounts the destination when disposed</returns>
+    /// <exception cref="DestinationNotWritableException">The folder is not there and cannot be created</exception>
     Task<IBackupFolder> OpenAsync(BackupDestination destination, CancellationToken cancellation);
 
     #endregion
 }
+
+/// <summary>
+/// A destination that is there and takes no file
+/// </summary>
+/// <param name="cause">What the write failed with</param>
+public sealed class DestinationNotWritableException(Exception cause) : Exception(cause.Message, cause);
 
 /// <summary>
 /// The folder of the backups at an open destination

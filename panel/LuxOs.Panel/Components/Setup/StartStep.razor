@@ -195,7 +195,7 @@ else
         catch (Exception error)
         {
             this._backups = null;
-            this._error = error.Message;
+            this._error = L.DestinationError(error);
         }
         finally
         {

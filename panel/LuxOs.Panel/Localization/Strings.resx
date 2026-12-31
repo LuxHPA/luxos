@@ -1080,6 +1080,9 @@
   <data name="backup.unreachable" xml:space="preserve">
     <value>Destination not reachable</value>
   </data>
+  <data name="backup.notWritable" xml:space="preserve">
+    <value>Cannot write to the destination</value>
+  </data>
   <data name="backup.version" xml:space="preserve">
     <value>Version</value>
   </data>
