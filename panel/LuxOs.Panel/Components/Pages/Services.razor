@@ -123,7 +123,7 @@
                     {
                         <LuxButton Appearance="LuxButtonAppearance.Primary"
                                    Disabled="@(Busy || Blocked(entry))"
-                                   Loading="running"
+                                   Loading="@(running && Operations.Running?.Kind == OperationKind.Install)"
                                    LoadingLabel="@L["services.installing"]"
                                    OnClick="@(() => AskInstallAsync(entry))">@L["services.install"]</LuxButton>
                     }
