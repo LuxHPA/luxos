@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
+using LuxOs.Panel.Catalog;
 
 namespace LuxOs.Panel.Containers;
 
@@ -13,7 +14,7 @@ public sealed class LmsClient
     /// <summary>
     /// The address of the commands of LMS
     /// </summary>
-    private static readonly Uri s_commands = new Uri("http://127.0.0.1:9000/jsonrpc.js");
+    private static readonly Uri s_commands = new Uri($"http://127.0.0.1:{LmsBlueprint.WebPort}/jsonrpc.js");
 
     /// <summary>
     /// How long LMS has to answer after its container started

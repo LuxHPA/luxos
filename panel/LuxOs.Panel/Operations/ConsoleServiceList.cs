@@ -7,27 +7,12 @@ using Microsoft.Extensions.Options;
 namespace LuxOs.Panel.Operations;
 
 /// <summary>
-/// The services the screen of the console shows with their addresses: the installed ones among LuxDSP, LuxController,
-/// LMS and Roon, in <c>console/services.json</c> of the data root. The list follows every reading of the services, starting with one when
+/// The services the screen of the console shows with their addresses: the installed ones it knows by name, in
+/// <c>console/services.json</c> of the data root. The list follows every reading of the services, starting with one when
 /// the panel starts, and the file is written whole, through a temporary file and a rename, only when the list changes
 /// </summary>
 public sealed class ConsoleServiceList : IHostedService
 {
-    #region Static fields
-
-    /// <summary>
-    /// The services of the screen, by their names in the file
-    /// </summary>
-    private static readonly IReadOnlyDictionary<ServiceId, string> s_names = new Dictionary<ServiceId, string>
-    {
-        [ServiceId.LuxDsp] = "luxdsp",
-        [ServiceId.LuxController] = "luxcontroller",
-        [ServiceId.Lms] = "lms",
-        [ServiceId.Roon] = "roon",
-    };
-
-    #endregion
-
     #region Fields
 
     /// <summary>
@@ -107,8 +92,8 @@ public sealed class ConsoleServiceList : IHostedService
     /// </summary>
     /// <param name="installed">The services installed</param>
     /// <returns>The content</returns>
-    public static string Content(IEnumerable<ServiceId> installed) =>
-        JsonSerializer.Serialize(new { services = installed.Where(s_names.ContainsKey).Select(id => s_names[id]).ToArray() });
+    public static string Content(IEnumerable<CatalogEntry> installed) =>
+        JsonSerializer.Serialize(new { services = installed.Select(entry => entry.ConsoleName).OfType<string>().ToArray() });
 
     #endregion
 
@@ -123,7 +108,7 @@ public sealed class ConsoleServiceList : IHostedService
         if (statuses.Any(status => status.State == ServiceState.Unknown))
             return;
 
-        string content = Content(statuses.Where(status => status.Installed).Select(status => status.Entry.Id));
+        string content = Content(statuses.Where(status => status.Installed).Select(status => status.Entry));
         lock (this._writing)
         {
             if (content == this._written)

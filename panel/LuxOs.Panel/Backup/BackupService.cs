@@ -19,15 +19,6 @@ namespace LuxOs.Panel.Backup;
 /// </summary>
 public sealed class BackupService : BackgroundService
 {
-    #region Static fields
-
-    /// <summary>
-    /// The services that write their data while they run, in the order they stop
-    /// </summary>
-    private static readonly ServiceId[] s_writers = [ServiceId.Roon, ServiceId.Lms, ServiceId.LuxController, ServiceId.LuxDsp];
-
-    #endregion
-
     #region Fields
 
     /// <summary>
@@ -44,6 +35,16 @@ public sealed class BackupService : BackgroundService
     /// The operations on the services, none of which runs next to a backup
     /// </summary>
     private readonly ServiceOperations _operations;
+
+    /// <summary>
+    /// The catalog, with the services that write their data
+    /// </summary>
+    private readonly ServiceCatalog _catalog;
+
+    /// <summary>
+    /// What a backup leaves out
+    /// </summary>
+    private readonly BackupSelection _selection;
 
     /// <summary>
     /// The service manager of the host
@@ -105,6 +106,8 @@ public sealed class BackupService : BackgroundService
     /// <param name="storage">The destinations of the backups</param>
     /// <param name="docker">The Docker Engine of the host</param>
     /// <param name="operations">The operations on the services</param>
+    /// <param name="catalog">The catalog of the services</param>
+    /// <param name="selection">What a backup leaves out</param>
     /// <param name="units">The service manager of the host</param>
     /// <param name="appliance">The configuration of the appliance</param>
     /// <param name="alerts">The alerts</param>
@@ -115,6 +118,8 @@ public sealed class BackupService : BackgroundService
         IBackupStorage storage,
         DockerHost docker,
         ServiceOperations operations,
+        ServiceCatalog catalog,
+        BackupSelection selection,
         IUnitManager units,
         ApplianceStore appliance,
         AlertBoard alerts,
@@ -125,6 +130,8 @@ public sealed class BackupService : BackgroundService
         this._storage = storage;
         this._docker = docker;
         this._operations = operations;
+        this._catalog = catalog;
+        this._selection = selection;
         this._units = units;
         this._appliance = appliance;
         this._alerts = alerts;
@@ -261,7 +268,8 @@ public sealed class BackupService : BackgroundService
             {
                 await this.StopWritersAsync(cancellation);
                 await using (Stream output = folder.OpenWrite(partial))
-                    await BackupArchive.WriteAsync(output, new BackupManifest(hostName, ServiceBoard.PanelVersion, created), this._options.DataRoot, cancellation);
+                    await BackupArchive.WriteAsync(
+                        output, new BackupManifest(hostName, ServiceBoard.PanelVersion, created), this._options.DataRoot, this._selection, cancellation);
             }
             finally
             {
@@ -295,7 +303,10 @@ public sealed class BackupService : BackgroundService
     private async Task StopWritersAsync(CancellationToken cancellation)
     {
         IReadOnlyDictionary<ServiceId, Docker.DotNet.Models.ContainerListResponse> containers = await this._docker.ServiceContainersAsync(cancellation);
-        List<ServiceId> running = s_writers.Where(service => containers.TryGetValue(service, out Docker.DotNet.Models.ContainerListResponse? container) && container.State == "running").ToList();
+        List<ServiceId> running = this._catalog.Entries.Reverse()
+            .Where(entry => entry.WritesData && containers.GetValueOrDefault(entry.Id)?.State == "running")
+            .Select(entry => entry.Id)
+            .ToList();
         bool player = await this._units.StateAsync(this._options.LuxPlayerUnit) == UnitState.Active;
 
         List<ServiceId> stopped = player ? [.. running, ServiceId.LuxPlayer] : running;

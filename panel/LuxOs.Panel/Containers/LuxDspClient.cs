@@ -3,7 +3,6 @@ using System.Net.Sockets;
 using LuxHPA.Api;
 using LuxHPA.Api.Client;
 using LuxHPA.Api.Json;
-using LuxOs.Panel.Catalog;
 using LuxOs.Panel.Configuration;
 using LuxOs.Panel.Network;
 using Microsoft.Extensions.Options;
@@ -16,25 +15,6 @@ namespace LuxOs.Panel.Containers;
 /// </summary>
 public sealed class LuxDspClient
 {
-    #region Constants
-
-    /// <summary>
-    /// The port of the SlimProto stream of a media server
-    /// </summary>
-    private const ushort SlimProtoPort = 3483;
-
-    /// <summary>
-    /// The port of the web interface of LMS, which its control uses
-    /// </summary>
-    private const ushort LmsWebPort = 9000;
-
-    /// <summary>
-    /// The address of a media server on the same host
-    /// </summary>
-    private const string LocalHost = "127.0.0.1";
-
-    #endregion
-
     #region Static fields
 
     /// <summary>
@@ -56,6 +36,11 @@ public sealed class LuxDspClient
     /// </summary>
     private readonly PanelOptions _options;
 
+    /// <summary>
+    /// The log of the panel
+    /// </summary>
+    private readonly ILogger<LuxDspClient> _logger;
+
     #endregion
 
     #region Constructor
@@ -65,10 +50,12 @@ public sealed class LuxDspClient
     /// </summary>
     /// <param name="network">The network of the host, whose address reaches LuxDSP</param>
     /// <param name="options">The settings of the panel</param>
-    public LuxDspClient(INetworkSettings network, IOptions<PanelOptions> options)
+    /// <param name="logger">The log of the panel</param>
+    public LuxDspClient(INetworkSettings network, IOptions<PanelOptions> options, ILogger<LuxDspClient> logger)
     {
         this._network = network;
         this._options = options.Value;
+        this._logger = logger;
     }
 
     #endregion
@@ -83,8 +70,7 @@ public sealed class LuxDspClient
     public async Task<VulkanReport> VulkanAsync(CancellationToken cancellation)
     {
         using LocalSession session = await this.OpenAsync(cancellation);
-        SystemInfo system = await session.GetAsync("api/system", ApiJsonContext.Relaxed.SystemInfo, cancellation);
-        return system.Vulkan;
+        return (await new SettingsClient(session).GetSystemAsync(cancellation)).Vulkan;
     }
 
     /// <summary>
@@ -101,21 +87,18 @@ public sealed class LuxDspClient
     }
 
     /// <summary>
-    /// Sets the media server of the same host as the source of LuxDSP, with its control for LMS; the other settings stay
+    /// Gives LuxDSP the source it plays; the other settings stay
     /// </summary>
-    /// <param name="mediaServer">The media server, LMS or Roon</param>
+    /// <param name="source">The source</param>
     /// <param name="cancellation">Cancels the requests</param>
     /// <returns>A task that completes when LuxDSP saved the source</returns>
-    public async Task UseLocalSourceAsync(ServiceId mediaServer, CancellationToken cancellation)
+    public async Task UseSourceAsync(SourceUpdate source, CancellationToken cancellation)
     {
         using LocalSession session = await this.OpenAsync(cancellation);
-        RuntimeSettings current = await session.GetAsync("api/settings", ApiJsonContext.Relaxed.RuntimeSettings, cancellation);
-        TransportSettings stream = new TransportSettings.SlimProto(SlimProtoPort);
-        SourceUpdate source = mediaServer == ServiceId.Lms
-            ? new SourceUpdate.Lms(LocalHost, stream, new LmsControlUpdate(LmsWebPort))
-            : new SourceUpdate.Roon(LocalHost, stream, null);
+        SettingsClient settings = new SettingsClient(session);
+        RuntimeSettings current = await settings.GetSettingsAsync(cancellation);
         SettingsUpdate update = new SettingsUpdate(current.Revision, source, current.MaxPipelines, current.Engine);
-        await session.SendAsync(HttpMethod.Put, "api/settings", session.Json(update), cancellation);
+        await settings.UpdateSettingsAsync(update, cancellation);
     }
 
     #endregion
@@ -123,17 +106,23 @@ public sealed class LuxDspClient
     #region Private methods
 
     /// <summary>
-    /// Opens a session once LuxDSP answers
+    /// Opens a session, once LuxDSP answers
     /// </summary>
     /// <param name="cancellation">Cancels the requests</param>
     /// <returns>The session</returns>
     private async Task<LocalSession> OpenAsync(CancellationToken cancellation)
     {
-        LocalSession session = new LocalSession(await this.AddressAsync(cancellation) ?? throw new InvalidOperationException("no network is connected"));
+        Uri address = await this.AddressAsync(cancellation)
+            ?? throw new InvalidOperationException("no network is connected");
+        LocalSession session = new LocalSession(address, this._logger);
         try
         {
-            await session.OpenAsync(cancellation);
-            return session;
+            using CancellationTokenSource limit = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+            limit.CancelAfter(s_startup);
+            SessionOutcome outcome;
+            while ((outcome = await session.OpenSessionAsync(limit.Token)) == SessionOutcome.Unreachable)
+                await Task.Delay(1000, limit.Token);
+            return outcome == SessionOutcome.Open ? session : throw new InvalidOperationException("LuxDSP asks for a password");
         }
         catch
         {
@@ -150,37 +139,13 @@ public sealed class LuxDspClient
     /// A session of the home network, for one operation
     /// </summary>
     /// <param name="address">The address of LuxDSP</param>
-    private sealed class LocalSession(Uri address)
-        : ApiClient(
+    /// <param name="logger">The log of the panel</param>
+    private sealed class LocalSession(Uri address, ILogger logger)
+        : SessionClient(
             new HttpClient(new SocketsHttpHandler { CookieContainer = new CookieContainer() }) { BaseAddress = address, Timeout = TimeSpan.FromSeconds(30) },
-            ApiJsonContext.Relaxed.Options), IDisposable
+            ApiJsonContext.Relaxed.Options,
+            logger), IDisposable
     {
-        /// <summary>
-        /// Waits for LuxDSP to answer and opens the session
-        /// </summary>
-        /// <param name="cancellation">Cancels the requests</param>
-        /// <returns>A task that completes when the session is open</returns>
-        public async Task OpenAsync(CancellationToken cancellation)
-        {
-            using CancellationTokenSource limit = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
-            limit.CancelAfter(s_startup);
-            while (true)
-            {
-                try
-                {
-                    using HttpResponseMessage health = await this.Http.GetAsync("api/health", limit.Token);
-                    if (health.IsSuccessStatusCode)
-                        break;
-                }
-                catch (HttpRequestException)
-                {
-                    // LuxDSP is still starting
-                }
-                await Task.Delay(1000, limit.Token);
-            }
-            this.Session = await this.RequestSessionAsync("api/auth/login", new LoginRequest(string.Empty, null, "Lux OS"), cancellation);
-        }
-
         /// <inheritdoc />
         public void Dispose() => this.Http.Dispose();
     }

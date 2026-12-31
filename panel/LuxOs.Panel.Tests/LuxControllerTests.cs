@@ -101,6 +101,24 @@ public sealed class LuxControllerTests : IDisposable
         Assert.Contains("LUXCONTROLLER_LUXDSP=192.168.1.50:8790", this.Controller.Environment);
     }
 
+    /// <summary>
+    /// The LuxDSP a restored configuration lists has no address until it is installed
+    /// </summary>
+    /// <returns>A task that completes with the test</returns>
+    [Fact]
+    public async Task ListedLuxDspWithoutContainerHasNoAddress()
+    {
+        ApplianceStore store = this._host.Services.GetRequiredService<ApplianceStore>();
+        await store.UpdateAsync(settings => settings with { Services = [ServiceId.LuxDsp, ServiceId.LuxController] });
+        this._engine.Containers.RemoveAll(container => container.Name == "luxdsp");
+        FakeContainer controller = this.Controller;
+
+        await this._host.Services.GetRequiredService<ServiceOperations>().FollowLuxDspAsync();
+
+        Assert.Null(store.Current.LuxDspAddress);
+        Assert.Same(controller, this.Controller);
+    }
+
     #endregion
 
     #region Properties

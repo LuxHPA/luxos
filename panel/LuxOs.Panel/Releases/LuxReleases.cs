@@ -17,26 +17,17 @@ public sealed class LuxReleases
 
     #endregion
 
-    #region Static fields
-
-    /// <summary>
-    /// The repository of each service of Lux
-    /// </summary>
-    private static readonly IReadOnlyDictionary<ServiceId, string> s_repositories = new Dictionary<ServiceId, string>
-    {
-        [ServiceId.LuxDsp] = "luxdsp",
-        [ServiceId.LuxPlayer] = "luxplayer",
-        [ServiceId.LuxController] = "luxcontroller",
-    };
-
-    #endregion
-
     #region Fields
 
     /// <summary>
     /// The releases on GitHub
     /// </summary>
     private readonly GitHubReleases _github;
+
+    /// <summary>
+    /// The repository of each service of Lux
+    /// </summary>
+    private readonly IReadOnlyDictionary<ServiceId, string> _repositories;
 
     /// <summary>
     /// The LuxPlayer archive of this system
@@ -51,10 +42,14 @@ public sealed class LuxReleases
     /// Creates the reader
     /// </summary>
     /// <param name="github">The releases on GitHub</param>
+    /// <param name="catalog">The catalog, with the repositories of the services of Lux</param>
     /// <param name="platform">The machine of the appliance, with its LuxPlayer archive</param>
-    public LuxReleases(GitHubReleases github, HostPlatform platform)
+    public LuxReleases(GitHubReleases github, ServiceCatalog catalog, HostPlatform platform)
     {
         this._github = github;
+        this._repositories = catalog.Entries
+            .Where(entry => entry.ReleaseRepository is not null)
+            .ToDictionary(entry => entry.Id, entry => entry.ReleaseRepository!);
         this._playerAsset = platform.LuxPlayerArchive;
     }
 
@@ -69,7 +64,7 @@ public sealed class LuxReleases
     /// <returns>The release, or <see langword="null"/> when no service has one</returns>
     public async Task<LuxRelease?> LatestAsync(CancellationToken cancellation)
     {
-        KeyValuePair<ServiceId, IReadOnlyList<GitHubRelease>>[] releases = await Task.WhenAll(s_repositories.Select(async pair =>
+        KeyValuePair<ServiceId, IReadOnlyList<GitHubRelease>>[] releases = await Task.WhenAll(this._repositories.Select(async pair =>
             KeyValuePair.Create(pair.Key, await this._github.ListAsync(pair.Value, cancellation))));
         return Latest(releases.ToDictionary(), this._playerAsset);
     }

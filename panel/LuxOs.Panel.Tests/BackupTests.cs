@@ -1,6 +1,8 @@
 using System.Formats.Tar;
 using System.Text;
 using LuxOs.Panel.Backup;
+using LuxOs.Panel.Configuration;
+using LuxOs.Panel.Storage;
 using ZstdSharp;
 
 namespace LuxOs.Panel.Tests;
@@ -11,6 +13,16 @@ namespace LuxOs.Panel.Tests;
 /// </summary>
 public sealed class BackupTests : IDisposable
 {
+    #region Static fields
+
+    /// <summary>
+    /// What a backup leaves out
+    /// </summary>
+    private static readonly BackupSelection s_selection =
+        new BackupSelection(Machines.Catalog(new PanelOptions(), Machines.Pc));
+
+    #endregion
+
     #region Fields
 
     /// <summary>
@@ -64,7 +76,23 @@ public sealed class BackupTests : IDisposable
     [InlineData("luxplayer.env", false)]
     public void Selection(string relative, bool excluded)
     {
-        Assert.Equal(excluded, BackupSelection.Excluded(relative));
+        Assert.Equal(excluded, s_selection.Excluded(relative));
+    }
+
+    /// <summary>
+    /// A share whose protocol was never chosen is the SMB share its form shows, with its user and password; the file of
+    /// the settings holds what it always did
+    /// </summary>
+    [Fact]
+    public void ShareWithoutAProtocolIsSmb()
+    {
+        BackupDestination destination = new BackupDestination(
+            BackupDestinationKind.Share, null, " nas ", "backups", "me", "secret");
+
+        NetworkShare expected = new NetworkShare(ShareProtocol.Smb, "nas", "backups", new ShareCredentials("me", "secret"));
+        Assert.Equal(expected, destination.Share);
+        Assert.True(destination.Complete);
+        Assert.DoesNotContain("fields", System.Text.Json.JsonSerializer.Serialize(destination), StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>
@@ -92,7 +120,7 @@ public sealed class BackupTests : IDisposable
 
         string file = Path.Combine(this._folder, "backup.tar.zst");
         await using (FileStream output = File.Create(file))
-            await BackupArchive.WriteAsync(output, new BackupManifest("lux-salotto", "0.4.0", created), source, CancellationToken.None);
+            await BackupArchive.WriteAsync(output, new BackupManifest("lux-salotto", "0.4.0", created), source, s_selection, CancellationToken.None);
 
         BackupManifest read;
         await using (FileStream input = File.OpenRead(file))
@@ -132,7 +160,7 @@ public sealed class BackupTests : IDisposable
         Write(source, "appliance.json.restored", "left by another restore");
         Write(source, "lms/database.db", Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(3_000_000)));
         await using MemoryStream archive = new MemoryStream();
-        await BackupArchive.WriteAsync(archive, new BackupManifest("lux", "0.4.0", DateTimeOffset.UtcNow), source, CancellationToken.None);
+        await BackupArchive.WriteAsync(archive, new BackupManifest("lux", "0.4.0", DateTimeOffset.UtcNow), source, s_selection, CancellationToken.None);
         string target = Directory.CreateDirectory(Path.Combine(this._folder, "target")).FullName;
         Write(target, "appliance.json", "setup");
 

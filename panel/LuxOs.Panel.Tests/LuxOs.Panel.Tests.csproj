@@ -12,7 +12,10 @@
 
   <!-- They use the stand-ins of the host, which only the Debug build of the panel has -->
   <ItemGroup Condition="'$(Configuration)' != 'Debug'">
+    <Compile Remove="ApplianceTimeZoneTests.cs" />
     <Compile Remove="BackupServiceTests.cs" />
+    <Compile Remove="LuxControllerTests.cs" />
+    <Compile Remove="RemoteAccessServiceTests.cs" />
     <Compile Remove="SetupWizardTests.cs" />
   </ItemGroup>
 

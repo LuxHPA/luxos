@@ -1,4 +1,3 @@
-using LuxHPA.Api;
 using LuxOs.Panel.Backup;
 using LuxOs.Panel.Catalog;
 using LuxOs.Panel.Configuration;
@@ -10,6 +9,7 @@ using LuxOs.Panel.RemoteAccess;
 using LuxOs.Panel.Sound;
 using LuxOs.Panel.Storage;
 using LuxOs.Panel.SystemImage;
+using VulkanReport = LuxHPA.Api.VulkanReport;
 
 namespace LuxOs.Panel.Setup;
 
@@ -166,6 +166,7 @@ public sealed class SetupWizard
         this._timeZone = timeZone;
         this._platform = platform;
         this._catalog = catalog;
+        this.Answers = new SetupAnswers(catalog);
         this._library = library;
         this._graphics = graphics;
         this._disks = disks;
@@ -348,13 +349,13 @@ public sealed class SetupWizard
             }));
         }
         // A restored LMS has its settings and playlists, and builds its library again from the music
-        if (restored && answers.MediaServer == ServiceId.Lms)
-            tasks.Add(new SetupTask("libraryScan", "LMS", () => this._lms.RebuildLibraryAsync(CancellationToken.None)));
+        if (restored && answers.MediaServer?.Id == ServiceId.Lms)
+            tasks.Add(new SetupTask("libraryScan", answers.MediaServer.Name, () => this._lms.RebuildLibraryAsync(CancellationToken.None)));
         // A restored LuxDSP keeps the source it had
-        if (answers.MediaServer is ServiceId mediaServer && answers.Services.Contains(ServiceId.LuxDsp) && !restored)
+        if (answers.MediaServer is CatalogEntry mediaServer && answers.Services.Contains(ServiceId.LuxDsp) && !restored)
         {
-            tasks.Add(new SetupTask("luxDspSource", mediaServer.ToString(), async () =>
-                await this._luxDsp.UseLocalSourceAsync(mediaServer, CancellationToken.None)));
+            tasks.Add(new SetupTask("luxDspSource", mediaServer.Id.ToString(), async () =>
+                await this._luxDsp.UseSourceAsync(mediaServer.Source!, CancellationToken.None)));
         }
         if (restored && this._remote.Settings is { Enabled: true } remote)
             tasks.Add(new SetupTask("remoteAccess", remote.Domain, () => this._remote.EnableAsync(remote, CancellationToken.None)));
@@ -514,7 +515,7 @@ public sealed class SetupWizard
     /// <summary>
     /// The answers so far
     /// </summary>
-    public SetupAnswers Answers { get; } = new SetupAnswers();
+    public SetupAnswers Answers { get; }
 
     /// <summary>
     /// The tasks of the end of the setup, once started

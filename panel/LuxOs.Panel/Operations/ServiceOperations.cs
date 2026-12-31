@@ -168,9 +168,9 @@ public sealed class ServiceOperations
         {
             IEnumerable<CatalogEntry> installed = this._board.Statuses.Where(status => status.Installed && status.Entry.Id != id).Select(status => status.Entry);
             if (id == ServiceId.LuxDsp && installed.FirstOrDefault(other => other.MediaServer) is CatalogEntry server)
-                await this._luxDsp.UseLocalSourceAsync(server.Id, cancellation);
+                await this._luxDsp.UseSourceAsync(server.Source!, cancellation);
             else if (entry.MediaServer && installed.Any(other => other.Id == ServiceId.LuxDsp))
-                await this._luxDsp.UseLocalSourceAsync(id, cancellation);
+                await this._luxDsp.UseSourceAsync(entry.Source!, cancellation);
         }
     });
 
@@ -351,14 +351,13 @@ public sealed class ServiceOperations
     /// <summary>
     /// The address of the LuxDSP of the appliance on the home network, the last known while no network is connected
     /// </summary>
-    /// <param name="cancellation">Cancels the reading of the network</param>
+    /// <param name="cancellation">Cancels the reading of the container and of the network</param>
     /// <returns>The address and the port, or <see langword="null"/> without LuxDSP</returns>
     private async Task<string?> LuxDspAddressAsync(CancellationToken cancellation)
     {
-        ApplianceSettings settings = this._appliance.Current;
-        return settings.Services?.Contains(ServiceId.LuxDsp) == true
-            ? (await this._luxDsp.AddressAsync(cancellation))?.Authority ?? settings.LuxDspAddress
-            : null;
+        return await this._containers.InstalledTagAsync(this._catalog[ServiceId.LuxDsp].Container!, cancellation) is null
+            ? null
+            : (await this._luxDsp.AddressAsync(cancellation))?.Authority ?? this._appliance.Current.LuxDspAddress;
     }
 
     /// <summary>

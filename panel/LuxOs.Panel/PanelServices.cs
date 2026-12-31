@@ -74,9 +74,12 @@ public static class PanelServices
         else
             services.AddSingleton<IUnitManager, UnmanagedUnits>();
         services.AddSingleton<LuxPlayerInstaller>();
-        services.AddSingleton<ILuxComponent>(provider => provider.GetRequiredService<LuxPlayerInstaller>());
         services.AddSingleton<LuxPlayerServer>();
-        services.AddSingleton<LuxSuite>();
+        services.AddSingleton(provider => new LuxSuite(provider.GetRequiredService<ServiceCatalog>().Entries
+            .Where(entry => entry.Update == UpdatePolicy.Lux)
+            .Select<CatalogEntry, ILuxComponent>(entry => entry.Container is null
+                ? provider.GetRequiredService<LuxPlayerInstaller>()
+                : new LuxContainerComponent(provider.GetRequiredService<ContainerServices>(), entry))));
         services.AddSingleton<ServiceBoard>();
         services.AddSingleton<ServiceOperations>();
         services.AddSingleton<UpdateCheck>();
@@ -94,8 +97,6 @@ public static class PanelServices
         services.AddSingleton<DockerHost>();
         services.AddSingleton<ContainerServices>();
         services.AddSingleton<PanelUpdate>();
-        foreach (ServiceId id in new[] { ServiceId.LuxDsp, ServiceId.LuxController })
-            services.AddSingleton<ILuxComponent>(provider => new LuxContainerComponent(provider.GetRequiredService<ContainerServices>(), provider.GetRequiredService<ServiceCatalog>()[id]));
         services.AddHostedService<ConsoleServiceList>();
         services.AddHostedService<InterruptedUpdates>();
         services.AddHostedService<LuxDspFollower>();
@@ -106,6 +107,7 @@ public static class PanelServices
         services.AddSingleton<StorageOverview>();
         services.AddSingleton<IAlertSource>(provider => provider.GetRequiredService<StorageOverview>());
         services.AddSingleton<RemoteAccessService>();
+        services.AddSingleton<BackupSelection>();
         services.AddSingleton<BackupService>();
         services.AddHostedService(provider => provider.GetRequiredService<BackupService>());
         services.AddSingleton<BackupRestore>();
@@ -129,6 +131,7 @@ public static class PanelServices
         services.AddSingleton<ISystemReleases, LuxOsReleases>();
         services.AddSingleton<ISupportAccess, HostSupportAccess>();
         services.AddSingleton<IDiskInventory, LsblkDiskInventory>();
+        services.AddSingleton<HostShares>();
         services.AddSingleton<IMusicStorage, HostMusicStorage>();
         services.AddSingleton<IGraphicsCards, SysfsGraphicsCards>();
         services.AddSingleton<ISoundCardHost, HostSoundCard>();

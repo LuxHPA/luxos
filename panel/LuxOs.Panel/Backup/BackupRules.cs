@@ -1,18 +1,18 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using LuxOs.Panel.Catalog;
 using LuxOs.Panel.Setup;
 
 namespace LuxOs.Panel.Backup;
 
 /// <summary>
-/// What a backup leaves out of the data of the appliance: the programs of Roon Server, which its container downloads
-/// again, and that of LuxPlayer, which the restore installs for its machine, the caches and logs of Roon Server and
-/// LMS, the bundles of the system updates, the sound card of the board, and the working folders of the panel.
+/// What a backup leaves out of the data of the appliance: the programs, the caches and the logs the catalog names for
+/// each service, the bundles of the system updates, the sound card of the board, and the working folders of the panel.
 /// Everything else of the data goes in: the configuration of the appliance with its name, LuxDSP, LuxController, the identity of
 /// LuxPlayer and its LuxDSP server, the database of Roon Server, the preferences, playlists and plugins of LMS, the
 /// account of the music share, the certificate and the settings of remote access and of the backups
 /// </summary>
-public static class BackupSelection
+public sealed class BackupSelection
 {
     #region Constants
 
@@ -31,19 +31,10 @@ public static class BackupSelection
     #region Static fields
 
     /// <summary>
-    /// The paths left out, under the data, with their contents
+    /// The paths of the appliance itself left out, under the data, with their contents
     /// </summary>
     private static readonly string[] s_excluded =
     [
-        "roon/app",
-        "roon/database/RoonServer/Cache",
-        "roon/database/RoonServer/Logs",
-        "roon/database/RAATServer/Logs",
-        "roon/database/RoonGoer/Logs",
-        "lms/config/cache",
-        "lms/config/logs",
-        "luxplayer",
-        "luxplayer.download",
         "sound-card",
         RestoredConfiguration,
         "luxos.download",
@@ -56,15 +47,33 @@ public static class BackupSelection
         "console",
     ];
 
+    #endregion
+
+    #region Fields
+
     /// <summary>
-    /// The paths that go in with their contents, inside a path left out: LMS keeps its plugins in its cache, installed
-    /// and downloaded for its next start, and drops from its list a plugin it does not find there
+    /// The paths left out, of the appliance and of its services
     /// </summary>
-    private static readonly string[] s_kept =
-    [
-        "lms/config/cache/DownloadedPlugins",
-        "lms/config/cache/InstalledPlugins",
-    ];
+    private readonly IReadOnlyList<string> _excluded;
+
+    /// <summary>
+    /// The paths that go in, inside a path left out
+    /// </summary>
+    private readonly IReadOnlyList<string> _kept;
+
+    #endregion
+
+    #region Constructor
+
+    /// <summary>
+    /// Creates the selection
+    /// </summary>
+    /// <param name="catalog">The catalog, with the paths of the services</param>
+    public BackupSelection(ServiceCatalog catalog)
+    {
+        this._excluded = [.. s_excluded, .. catalog.All.SelectMany(entry => entry.BackupExcluded)];
+        this._kept = catalog.All.SelectMany(entry => entry.BackupKept).ToList();
+    }
 
     #endregion
 
@@ -75,8 +84,9 @@ public static class BackupSelection
     /// </summary>
     /// <param name="relative">The path, under the data, with slashes</param>
     /// <returns>Whether it is left out</returns>
-    public static bool Excluded(string relative) =>
-        s_excluded.Any(excluded => Within(relative, excluded)) && !s_kept.Any(kept => Within(relative, kept) || Within(kept, relative));
+    public bool Excluded(string relative) =>
+        this._excluded.Any(excluded => Within(relative, excluded))
+        && !this._kept.Any(kept => Within(relative, kept) || Within(kept, relative));
 
     /// <summary>
     /// Whether a path is a folder or lies in it

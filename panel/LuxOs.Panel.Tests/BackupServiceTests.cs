@@ -73,6 +73,7 @@ public sealed class BackupServiceTests : IDisposable
         services.AddSingleton<ServiceBoard>();
         services.AddSingleton<ServiceOperations>();
         services.AddSingleton<AlertBoard>();
+        services.AddSingleton<BackupSelection>();
         services.AddSingleton<BackupService>();
         this._panel = services.BuildServiceProvider();
         Directory.CreateDirectory(Path.Combine(this._folder, "data"));

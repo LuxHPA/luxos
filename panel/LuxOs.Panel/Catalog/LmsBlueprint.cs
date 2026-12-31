@@ -3,12 +3,20 @@ using LuxOs.Panel.Configuration;
 namespace LuxOs.Panel.Catalog;
 
 /// <summary>
-/// Lyrion Music Server: its configuration and playlists in its data, the music read only, with the sources mounted in it
-/// after the start of the container
+/// Lyrion Music Server: its configuration and playlists in its data
 /// </summary>
 /// <param name="options">The settings of the panel</param>
-public sealed class LmsBlueprint(PanelOptions options) : ContainerBlueprint(options, "lms")
+public sealed class LmsBlueprint(PanelOptions options) : MediaServerBlueprint(options, "lms")
 {
+    #region Constants
+
+    /// <summary>
+    /// The port of its web interface on the host, which also takes its commands
+    /// </summary>
+    public const ushort WebPort = 9000;
+
+    #endregion
+
     #region Public methods
 
     /// <inheritdoc />
@@ -23,17 +31,11 @@ public sealed class LmsBlueprint(PanelOptions options) : ContainerBlueprint(opti
     #region Protected methods
 
     /// <inheritdoc />
-    protected override IReadOnlyDictionary<string, string> Environment() => new Dictionary<string, string>
-    {
-        ["TZ"] = this.Options.TimeZone,
-    };
-
-    /// <inheritdoc />
     protected override IEnumerable<string> Binds() =>
     [
         $"{Path.Combine(this.DataFolder, "config")}:/config",
         $"{Path.Combine(this.DataFolder, "playlist")}:/playlist",
-        $"{this.Options.MusicPath}:/music:ro,rslave",
+        this.Music("/music"),
     ];
 
     #endregion

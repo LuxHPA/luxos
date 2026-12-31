@@ -253,7 +253,8 @@ public sealed class SetupLogicTests
     public void MountUnitDoesNotHoldTheBoot()
     {
         string local = MusicMount.ForVolume(new Volume("/dev/sda1", "ext4", "Music", "u-music", 1), "/srv/music/Music").UnitText("Music");
-        string share = MusicMount.ForNfs("nas.local", "/volume1/music", "/srv/music/nas").UnitText("nas");
+        NetworkShare export = new NetworkShare(ShareProtocol.Nfs, "nas.local", "/volume1/music", null);
+        string share = MusicMount.ForShare(export, null, null, "/srv/music/nas").UnitText("nas");
 
         Assert.Contains("What=/dev/disk/by-uuid/u-music", local);
         Assert.Contains("Options=nofail,", local);
@@ -262,6 +263,27 @@ public sealed class SetupLogicTests
         Assert.Contains("What=nas.local:/volume1/music", share);
         Assert.Contains("_netdev", share);
         Assert.Contains("WantedBy=remote-fs.target", share);
+    }
+
+    /// <summary>
+    /// The music of a share is mounted read only, and the backups read and write, with their files for root only
+    /// </summary>
+    [Fact]
+    public void ShareIsReadOnlyForTheMusic()
+    {
+        NetworkShare smb = new NetworkShare(ShareProtocol.Smb, "nas", "/music/", null);
+        NetworkShare nfs = new NetworkShare(ShareProtocol.Nfs, "nas", "music", null);
+
+        Assert.Equal(
+            "//nas/music ro,vers=3.1.1,credentials=/c,iocharset=utf8,_netdev",
+            Text(MusicMount.ForShare(smb, "3.1.1", "/c", "/mnt")));
+        Assert.Equal(
+            "//nas/music vers=2.1,guest,iocharset=utf8,file_mode=0600,dir_mode=0700,_netdev",
+            Text(MusicMount.ForShare(smb, "2.1", null, "/mnt", true)));
+        Assert.Equal("nas:/music ro,soft,timeo=100,retrans=2,_netdev", Text(MusicMount.ForShare(nfs, null, null, "/mnt")));
+        Assert.Equal("nas:/music soft,timeo=100,retrans=2,_netdev", Text(MusicMount.ForShare(nfs, null, null, "/mnt", true)));
+
+        static string Text(MusicMount mount) => $"{mount.What} {string.Join(',', mount.Options)}";
     }
 
     /// <summary>
@@ -354,8 +376,7 @@ public sealed class SetupLogicTests
     public void ServiceAddresses()
     {
         string root = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
-        IOptions<PanelOptions> options = Options.Create(new PanelOptions { DataRoot = root });
-        ServiceCatalog catalog = new ServiceCatalog(options, new ApplianceStore(options), Machines.Pc);
+        ServiceCatalog catalog = Machines.Catalog(new PanelOptions { DataRoot = root }, Machines.Pc);
 
         IReadOnlyList<ServiceAddress> roon = ServiceAddress.Of([ServiceId.LuxDsp, ServiceId.Roon], "lux-studio.local", catalog);
         IReadOnlyList<ServiceAddress> lms = ServiceAddress.Of([ServiceId.LuxDsp, ServiceId.Lms], "lux-studio.local", catalog);

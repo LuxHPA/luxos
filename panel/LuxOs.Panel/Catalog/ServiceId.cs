@@ -1,7 +1,7 @@
 namespace LuxOs.Panel.Catalog;
 
 /// <summary>
-/// The services of the appliance, in the order the panel shows them
+/// The services of the appliance
 /// </summary>
 public enum ServiceId
 {

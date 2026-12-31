@@ -9,7 +9,8 @@ namespace LuxOs.Panel.Setup;
 /// <summary>
 /// What the person answered in the first setup so far
 /// </summary>
-public sealed class SetupAnswers
+/// <param name="catalog">The catalog of the services</param>
+public sealed class SetupAnswers(ServiceCatalog catalog)
 {
     #region Properties
 
@@ -96,29 +97,9 @@ public sealed class SetupAnswers
     public ArchiveMode? ArchiveMode { get; set; }
 
     /// <summary>
-    /// The protocol of the network share
+    /// The network share as typed
     /// </summary>
-    public ShareProtocol ShareProtocol { get; set; } = ShareProtocol.Smb;
-
-    /// <summary>
-    /// The server of the network share
-    /// </summary>
-    public string? ShareServer { get; set; }
-
-    /// <summary>
-    /// The share or exported path
-    /// </summary>
-    public string? SharePath { get; set; }
-
-    /// <summary>
-    /// The user of the SMB share, none for a guest share
-    /// </summary>
-    public string? ShareUser { get; set; }
-
-    /// <summary>
-    /// The password of the SMB share
-    /// </summary>
-    public string? SharePassword { get; set; }
+    public ShareFields ShareFields { get; set; } = new ShareFields();
 
     /// <summary>
     /// The outcome of the last test of the network share, for the share it tested
@@ -143,7 +124,8 @@ public sealed class SetupAnswers
     /// <summary>
     /// The media server among the services, or <see langword="null"/> without one
     /// </summary>
-    public ServiceId? MediaServer => this.Services.Contains(ServiceId.Lms) ? ServiceId.Lms : this.Services.Contains(ServiceId.Roon) ? ServiceId.Roon : null;
+    public CatalogEntry? MediaServer =>
+        catalog.Entries.FirstOrDefault(entry => entry.MediaServer && this.Services.Contains(entry.Id));
 
     /// <summary>
     /// The PCI address of the graphics card given to LuxDSP, none for the processor
@@ -168,11 +150,7 @@ public sealed class SetupAnswers
     /// <summary>
     /// The network share as answered
     /// </summary>
-    public NetworkShare Share => new NetworkShare(
-        this.ShareProtocol,
-        this.ShareServer?.Trim() ?? string.Empty,
-        this.SharePath?.Trim() ?? string.Empty,
-        this.ShareProtocol == ShareProtocol.Smb && !string.IsNullOrWhiteSpace(this.ShareUser) ? new ShareCredentials(this.ShareUser.Trim(), this.SharePassword ?? string.Empty) : null);
+    public NetworkShare Share => this.ShareFields.Share;
 
     #endregion
 }

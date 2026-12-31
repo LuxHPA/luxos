@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using LuxHPA.Api;
 using LuxOs.Panel.Configuration;
 using LuxOs.Panel.HostSystem;
 using LuxOs.Panel.Setup;
@@ -7,26 +8,21 @@ using Microsoft.Extensions.Options;
 namespace LuxOs.Panel.Catalog;
 
 /// <summary>
-/// The fixed catalog of the services and its rules, with the services this appliance can run: Roon Server on x64 only, for
-/// which Roon Labs publishes its image
+/// The fixed catalog of the services and its rules, with the services this appliance can run
 /// </summary>
 public sealed class ServiceCatalog
 {
-    #region Static fields
+    #region Constants
 
     /// <summary>
-    /// The services in the order the pages show them
+    /// The port of the SlimProto stream of a media server
     /// </summary>
-    private static readonly ServiceId[] s_shown = [ServiceId.Panel, ServiceId.LuxDsp, ServiceId.LuxPlayer, ServiceId.LuxController, ServiceId.Lms, ServiceId.Roon, ServiceId.Caddy];
-
-    #endregion
-
-    #region Fields
+    private const ushort SlimProtoPort = 3483;
 
     /// <summary>
-    /// The services of every appliance: a restored configuration and its alerts also name one this appliance cannot run
+    /// The address of a media server for the LuxDSP of the same host
     /// </summary>
-    private readonly IReadOnlyList<CatalogEntry> _all;
+    private const string LocalHost = "127.0.0.1";
 
     #endregion
 
@@ -41,17 +37,69 @@ public sealed class ServiceCatalog
     public ServiceCatalog(IOptions<PanelOptions> options, ApplianceStore appliance, HostPlatform platform)
     {
         PanelOptions settings = options.Value;
-        this._all =
+        TransportSettings stream = new TransportSettings.SlimProto(SlimProtoPort);
+        this.All =
         [
-            new CatalogEntry(ServiceId.LuxDsp, "LuxDSP", true, false, settings.LuxDspPort, UpdatePolicy.Lux, new LuxDspBlueprint(settings, appliance, platform)),
-            new CatalogEntry(ServiceId.LuxPlayer, "LuxPlayer", true, false, null, UpdatePolicy.Lux, null),
-            new CatalogEntry(ServiceId.LuxController, "LuxController", true, false, settings.LuxControllerPort, UpdatePolicy.Lux, new LuxControllerBlueprint(settings, appliance)),
-            new CatalogEntry(ServiceId.Lms, "LMS", true, true, 9000, UpdatePolicy.Image, new LmsBlueprint(settings)),
-            new CatalogEntry(ServiceId.Roon, "Roon Server", true, true, null, UpdatePolicy.Image, new RoonBlueprint(settings)),
-            new CatalogEntry(ServiceId.Caddy, "Webserver", false, false, null, UpdatePolicy.Image, new CaddyBlueprint(settings)),
-            new CatalogEntry(ServiceId.Panel, "LuxAdmin", false, false, null, UpdatePolicy.Image, null),
+            new CatalogEntry(ServiceId.LuxDsp, "LuxDSP", UpdatePolicy.Lux, new LuxDspBlueprint(settings, appliance, platform))
+            {
+                Description = "dsp",
+                WebPort = settings.LuxDspPort,
+                ReleaseRepository = "luxdsp",
+                ConsoleName = "luxdsp",
+                WritesData = true,
+            },
+            // The restore installs the program of LuxPlayer for its machine
+            new CatalogEntry(ServiceId.LuxPlayer, "LuxPlayer", UpdatePolicy.Lux, null)
+            {
+                Description = "player",
+                ReleaseRepository = "luxplayer",
+                BackupExcluded = ["luxplayer", "luxplayer.download"],
+            },
+            new CatalogEntry(ServiceId.LuxController, "LuxController", UpdatePolicy.Lux,
+                new LuxControllerBlueprint(settings, appliance))
+            {
+                Description = "controller",
+                WebPort = settings.LuxControllerPort,
+                ReleaseRepository = "luxcontroller",
+                ConsoleName = "luxcontroller",
+                WritesData = true,
+            },
+            // LMS keeps its plugins in its cache, installed and downloaded for its next start, and drops from its list
+            // a plugin it does not find there
+            new CatalogEntry(ServiceId.Lms, "LMS", UpdatePolicy.Image, new LmsBlueprint(settings))
+            {
+                Description = "mediaServer",
+                WebPort = LmsBlueprint.WebPort,
+                Source = new SourceUpdate.Lms(LocalHost, stream, new LmsControlUpdate(LmsBlueprint.WebPort)),
+                ConsoleName = "lms",
+                WritesData = true,
+                BackupExcluded = ["lms/config/cache", "lms/config/logs"],
+                BackupKept = ["lms/config/cache/DownloadedPlugins", "lms/config/cache/InstalledPlugins"],
+            },
+            // The container of Roon Server downloads its program again; Roon Labs publishes its image for x64
+            new CatalogEntry(ServiceId.Roon, "Roon Server", UpdatePolicy.Image, new RoonBlueprint(settings))
+            {
+                Description = "mediaServer",
+                Architecture = Architecture.X64,
+                AccessText = "setup.summary.roonApp",
+                Source = new SourceUpdate.Roon(LocalHost, stream, null),
+                ConsoleName = "roon",
+                WritesData = true,
+                BackupExcluded =
+                [
+                    "roon/app",
+                    "roon/database/RoonServer/Cache",
+                    "roon/database/RoonServer/Logs",
+                    "roon/database/RAATServer/Logs",
+                    "roon/database/RoonGoer/Logs",
+                ],
+            },
+            new CatalogEntry(ServiceId.Caddy, "Webserver", UpdatePolicy.Image, new CaddyBlueprint(settings)),
+            new CatalogEntry(ServiceId.Panel, "LuxAdmin", UpdatePolicy.Image, null),
         ];
-        this.Entries = this._all.Where(entry => entry.Id != ServiceId.Roon || platform.Architecture == Architecture.X64).ToList();
+        this.Entries = this.All
+            .Where(entry => entry.Architecture is null || entry.Architecture == platform.Architecture)
+            .ToList();
     }
 
     #endregion
@@ -63,7 +111,7 @@ public sealed class ServiceCatalog
     /// </summary>
     /// <param name="id">The service</param>
     /// <returns>Its entry</returns>
-    public CatalogEntry this[ServiceId id] => this._all.Single(entry => entry.Id == id);
+    public CatalogEntry this[ServiceId id] => this.All.Single(entry => entry.Id == id);
 
     /// <summary>
     /// The installed service that stops another from being installed: the other media server
@@ -84,6 +132,11 @@ public sealed class ServiceCatalog
     #region Properties
 
     /// <summary>
+    /// The services of every appliance: a restored configuration and its alerts also name one this appliance cannot run
+    /// </summary>
+    public IReadOnlyList<CatalogEntry> All { get; }
+
+    /// <summary>
     /// The services this appliance can run, in the order they are installed
     /// </summary>
     public IReadOnlyList<CatalogEntry> Entries { get; }
@@ -91,12 +144,12 @@ public sealed class ServiceCatalog
     /// <summary>
     /// The folders of the data of the services this appliance cannot run
     /// </summary>
-    public IReadOnlyList<string> UnusableData => this._all.Except(this.Entries).Select(entry => entry.Container?.DataFolder).OfType<string>().ToList();
+    public IReadOnlyList<string> UnusableData => this.All.Except(this.Entries).Select(entry => entry.Container?.DataFolder).OfType<string>().ToList();
 
     /// <summary>
-    /// The services in the order the pages show them, after Lux OS
+    /// The services in the order the pages show them, after Lux OS: the panel, then the others as they are installed
     /// </summary>
-    public IEnumerable<ServiceId> Shown => s_shown.Where(id => this.Entries.Any(entry => entry.Id == id));
+    public IEnumerable<ServiceId> Shown => this.Entries.Select(entry => entry.Id).OrderBy(id => id != ServiceId.Panel);
 
     #endregion
 }

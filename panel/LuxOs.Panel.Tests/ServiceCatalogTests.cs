@@ -1,4 +1,5 @@
 using Docker.DotNet.Models;
+using LuxHPA.Api;
 using LuxOs.Panel.Catalog;
 using LuxOs.Panel.Configuration;
 using LuxOs.Panel.Graphics;
@@ -19,7 +20,7 @@ public sealed class ServiceCatalogTests
     /// <summary>
     /// The catalog of a PC
     /// </summary>
-    private readonly ServiceCatalog _catalog = Catalog(new PanelOptions
+    private readonly ServiceCatalog _catalog = Machines.Catalog(new PanelOptions
     {
         DataRoot = "/var/lib/lux",
         MusicPath = "/srv/music",
@@ -37,8 +38,8 @@ public sealed class ServiceCatalogTests
     public void ConsoleServices()
     {
         Assert.Equal("""{"services":["luxdsp","luxcontroller","lms"]}""",
-            ConsoleServiceList.Content([ServiceId.LuxDsp, ServiceId.LuxPlayer, ServiceId.LuxController, ServiceId.Lms, ServiceId.Caddy, ServiceId.Panel]));
-        Assert.Equal("""{"services":[]}""", ConsoleServiceList.Content([ServiceId.Panel]));
+            ConsoleServiceList.Content(this._catalog.Entries.Where(entry => entry.Id != ServiceId.Roon)));
+        Assert.Equal("""{"services":[]}""", ConsoleServiceList.Content([this._catalog[ServiceId.Panel]]));
     }
 
     [Theory]
@@ -68,6 +69,23 @@ public sealed class ServiceCatalogTests
         Assert.Equal(installed, this._catalog.Blocker(wanted, [ServiceId.LuxDsp, installed])?.Id);
     }
 
+    /// <summary>
+    /// LuxDSP plays each media server as the source of its own kind, on the same host, and LMS with its control
+    /// </summary>
+    [Fact]
+    public void EachMediaServerIsItsOwnSource()
+    {
+        TransportSettings stream = new TransportSettings.SlimProto(3483);
+
+        Assert.Equal(
+            new Dictionary<ServiceId, SourceUpdate>
+            {
+                [ServiceId.Lms] = new SourceUpdate.Lms("127.0.0.1", stream, new LmsControlUpdate(9000)),
+                [ServiceId.Roon] = new SourceUpdate.Roon("127.0.0.1", stream, null),
+            },
+            this._catalog.Entries.Where(entry => entry.MediaServer).ToDictionary(entry => entry.Id, entry => entry.Source!));
+    }
+
     [Fact]
     public void MediaServerDoesNotBlockLux()
     {
@@ -94,7 +112,7 @@ public sealed class ServiceCatalogTests
     [Fact]
     public void RaspberryPiHasNoRoon()
     {
-        ServiceCatalog raspberryPi = Catalog(new PanelOptions(), Machines.RaspberryPi);
+        ServiceCatalog raspberryPi = Machines.Catalog(new PanelOptions(), Machines.RaspberryPi);
 
         Assert.Equal(this._catalog.Shown.Except([ServiceId.Roon]), raspberryPi.Shown);
         Assert.Equal("Roon Server", raspberryPi[ServiceId.Roon].Name);
@@ -148,15 +166,6 @@ public sealed class ServiceCatalogTests
     #endregion
 
     #region Private methods
-
-    /// <summary>
-    /// The catalog of an appliance with some settings
-    /// </summary>
-    /// <param name="options">The settings of the panel</param>
-    /// <param name="platform">The machine of the appliance</param>
-    /// <returns>The catalog</returns>
-    private static ServiceCatalog Catalog(PanelOptions options, HostPlatform platform) =>
-        new ServiceCatalog(Options.Create(options), new ApplianceStore(Options.Create(options)), platform);
 
     /// <summary>
     /// The settings of the container of LuxDSP on the host on an appliance that gives it a graphics card

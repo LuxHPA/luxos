@@ -217,15 +217,15 @@ public sealed class SetupWizardTests : IDisposable
     private async Task<SetupWizard> RestoreAsync(bool raspberryPi, ApplianceSettings settings, BackupSettings backupSettings)
     {
         const string source = "source";
+        SetupWizard wizard = await this.WizardAsync(raspberryPi);
         this.InstallPlayer(source);
         DataFile.Write(Path.Combine(this._folder, source, ApplianceStore.FileName), settings);
         DataFile.Write(Path.Combine(this._folder, source, "panel", "backup.json"), backupSettings);
         BackupManifest manifest = new BackupManifest(settings.HostName!, ServiceBoard.PanelVersion, new DateTimeOffset(2026, 12, 20, 3, 0, 0, TimeSpan.Zero));
         string backups = Directory.CreateDirectory(Path.Combine(this._folder, "backups")).FullName;
         await using (FileStream output = File.Create(Path.Combine(backups, BackupFile.NameFor(manifest.HostName, manifest.Created))))
-            await BackupArchive.WriteAsync(output, manifest, Path.Combine(this._folder, source), CancellationToken.None);
+            await BackupArchive.WriteAsync(output, manifest, Path.Combine(this._folder, source), this._host!.Services.GetRequiredService<BackupSelection>(), CancellationToken.None);
 
-        SetupWizard wizard = await this.WizardAsync(raspberryPi);
         while (wizard.Step != SetupStep.Start)
             wizard.Next();
         BackupDestination destination = new BackupDestination(BackupDestinationKind.Usb, VolumeUuid: "6A3B-1F20");

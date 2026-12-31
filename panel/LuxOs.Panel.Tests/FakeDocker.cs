@@ -104,6 +104,7 @@ public sealed class FakeDocker : IDisposable
                     return Results.Json(new JsonObject { ["message"] = "port is already allocated" }, statusCode: StatusCodes.Status500InternalServerError);
                 case [_, _, "start"]:
                     target.Status = "running";
+                    target.Started = DateTime.UtcNow;
                     break;
                 case [_, _, "stop"]:
                     this.Stopped.Add(target.Name);
@@ -175,6 +176,11 @@ public sealed class FakeContainer(string id, string service)
     /// Its state
     /// </summary>
     public string Status { get; set; } = string.Empty;
+
+    /// <summary>
+    /// When it started last
+    /// </summary>
+    public DateTime Started { get; set; }
 
     /// <summary>
     /// The image it was created from

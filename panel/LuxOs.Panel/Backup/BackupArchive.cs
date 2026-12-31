@@ -51,9 +51,11 @@ public static class BackupArchive
     /// <param name="output">Where the archive goes; it stays open</param>
     /// <param name="manifest">The manifest</param>
     /// <param name="dataRoot">The folder of the data</param>
+    /// <param name="selection">What the backup leaves out</param>
     /// <param name="cancellation">Cancels the writing</param>
     /// <returns>A task that completes when the archive is written</returns>
-    public static async Task WriteAsync(Stream output, BackupManifest manifest, string dataRoot, CancellationToken cancellation)
+    public static async Task WriteAsync(
+        Stream output, BackupManifest manifest, string dataRoot, BackupSelection selection, CancellationToken cancellation)
     {
         await using CompressionStream compressed = new CompressionStream(output, CompressionLevel, leaveOpen: true);
         await using (TarWriter writer = new TarWriter(compressed, TarEntryFormat.Pax, leaveOpen: true))
@@ -67,7 +69,7 @@ public static class BackupArchive
             await writer.WriteEntryAsync(entry, cancellation);
 
             string root = Path.GetFullPath(dataRoot);
-            foreach (string path in Walk(root, root))
+            foreach (string path in Walk(root, root, selection))
             {
                 string relative = Path.GetRelativePath(root, path).Replace(Path.DirectorySeparatorChar, '/');
                 bool folder = Directory.Exists(path) && new FileInfo(path).LinkTarget is null;
@@ -216,17 +218,18 @@ public static class BackupArchive
     /// </summary>
     /// <param name="root">The folder of the data</param>
     /// <param name="folder">The folder walked</param>
+    /// <param name="selection">What the backup leaves out</param>
     /// <returns>The paths</returns>
-    private static IEnumerable<string> Walk(string root, string folder)
+    private static IEnumerable<string> Walk(string root, string folder, BackupSelection selection)
     {
         foreach (string path in Directory.EnumerateFileSystemEntries(folder).Order(StringComparer.Ordinal))
         {
-            if (BackupSelection.Excluded(Path.GetRelativePath(root, path).Replace(Path.DirectorySeparatorChar, '/')))
+            if (selection.Excluded(Path.GetRelativePath(root, path).Replace(Path.DirectorySeparatorChar, '/')))
                 continue;
             yield return path;
             if (new FileInfo(path).LinkTarget is null && Directory.Exists(path))
             {
-                foreach (string inner in Walk(root, path))
+                foreach (string inner in Walk(root, path, selection))
                     yield return inner;
             }
         }
