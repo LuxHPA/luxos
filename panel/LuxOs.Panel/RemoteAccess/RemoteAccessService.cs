@@ -141,6 +141,17 @@ public sealed class RemoteAccessService
     });
 
     /// <summary>
+    /// Takes down the site Caddy still has while the remote access is off; the dynamic DNS stays as it is
+    /// </summary>
+    /// <returns>A task that completes when Caddy serves nothing the settings do not say</returns>
+    public async Task RemoveSiteLeftAsync()
+    {
+        string path = this._caddy.CaddyfilePath;
+        if (!this.Settings.Enabled && File.Exists(path) && await File.ReadAllTextAsync(path) != Caddyfile.Empty())
+            await this.ChangeAsync(RemoteAccessChange.Disable, () => this.ServeAsync(Caddyfile.Empty()));
+    }
+
+    /// <summary>
     /// Reads the state of the remote access: the public address, the addresses the public name resolves to, the expiry
     /// of the certificate and the state of ddclient
     /// </summary>
@@ -221,15 +232,18 @@ public sealed class RemoteAccessService
     }
 
     /// <summary>
-    /// Writes the Caddyfile and gives Caddy, when it is installed, a container that reads it with the certificate
+    /// Writes the Caddyfile and gives Caddy, when it is installed, a container that reads it with the certificate. With
+    /// Docker out of reach the Caddyfile stays the one Caddy runs with
     /// </summary>
     /// <param name="caddyfile">The text of the Caddyfile</param>
     /// <returns>A task that completes when Caddy runs with it</returns>
     private async Task ServeAsync(string caddyfile)
     {
+        await this._board.RefreshAsync(CancellationToken.None);
+        if (this._board.DockerProblem is string problem)
+            throw new InvalidOperationException(problem);
         this._caddy.Prepare();
         DataFile.WriteText(this._caddy.CaddyfilePath, caddyfile);
-        await this._board.RefreshAsync(CancellationToken.None);
         if (this._board[ServiceId.Caddy].Installed)
             await this._operations.ReconfigureAsync(ServiceId.Caddy);
     }
