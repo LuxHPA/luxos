@@ -90,12 +90,15 @@ int addresses_all(address_t *out, int max)
 }
 
 const service_t services[SERVICE_COUNT] = {
-    [SERVICE_ADMIN] = {"LuxAdmin", NULL, "luxadmin", 80, NULL},
-    [SERVICE_LUXDSP] = {"LuxDSP", "luxdsp", "luxdsp", 8790, NULL},
-    [SERVICE_LUXCONTROLLER] = {"LuxController", "luxcontroller", "luxcontroller", 8791, NULL},
-    [SERVICE_LMS] = {"LMS", "lms", "lms", 9000, NULL},
+    [SERVICE_ADMIN] = {"LuxAdmin", NULL, "luxadmin", 80, NULL, NULL},
+    [SERVICE_LUXDSP] = {"LuxDSP", "luxdsp", "luxdsp", 8790, NULL, NULL},
+    [SERVICE_LUXCONTROLLER] = {"LuxController", "luxcontroller", "luxcontroller", 8791, NULL, NULL},
+    [SERVICE_LMS] = {"LMS", "lms", "lms", 9000, NULL, NULL},
     /* The port the Roon app connects to */
-    [SERVICE_ROON] = {"Roon", "roon", "roonserver", 9332, "Roon app"},
+    [SERVICE_ROON] = {"Roon", "roon", "roonserver", 9332, "Roon app", NULL},
+    [SERVICE_NAVIDROME] = {"Navidrome", "navidrome", "navidrome", 4533, NULL, NULL},
+    [SERVICE_JELLYFIN] = {"Jellyfin", "jellyfin", "jellyfin", 8096, NULL, NULL},
+    [SERVICE_PLEX] = {"Plex Media Server", "plex", "plex", 32400, NULL, "/web"},
 };
 
 static void mark_service(status_t *status, const char *name)
@@ -159,7 +162,7 @@ void service_url(char *out, size_t size, const service_t *service, const char *h
     if (service->port == 80)
         snprintf(out, size, "http://%s", host);
     else
-        snprintf(out, size, "http://%s:%d", host, service->port);
+        snprintf(out, size, "http://%s:%d%s", host, service->port, service->path ? service->path : "");
 }
 
 int ssh_enabled(void)

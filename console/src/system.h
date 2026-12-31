@@ -16,14 +16,16 @@ typedef struct {
     int prefix;
 } address_t;
 
-enum { SERVICE_ADMIN, SERVICE_LUXDSP, SERVICE_LUXCONTROLLER, SERVICE_LMS, SERVICE_ROON, SERVICE_COUNT };
+enum { SERVICE_ADMIN, SERVICE_LUXDSP, SERVICE_LUXCONTROLLER, SERVICE_LMS, SERVICE_ROON, SERVICE_NAVIDROME,
+       SERVICE_JELLYFIN, SERVICE_PLEX, SERVICE_COUNT };
 
 typedef struct {
     const char *label;
     const char *name;      /* in the services file; LuxAdmin is always installed */
     const char *container; /* in Docker, where the system has it */
     int port;
-    const char *app; /* what opens a service without a web page */
+    const char *app;  /* what opens a service without a web page */
+    const char *path; /* of the web page, when it is not the root */
 } service_t;
 
 extern const service_t services[SERVICE_COUNT];

@@ -1,5 +1,5 @@
 [Unit]
-Description=Lux access to LuxAdmin, LMS, LuxDSP and LuxController from private addresses only
+Description=Lux access to LuxAdmin, the media servers, LuxDSP and LuxController from private addresses only
 # In place before the network is up, so that the ports are never open to the internet; the service then follows the IPv6
 # prefixes of the machine.
 # nftables.service flushes the whole rule set when it loads, so the chain comes after it.
@@ -16,6 +16,18 @@ ExecStartPre=/usr/sbin/luxos-lan-firewall guard 9000
 ExecStartPre=/usr/sbin/luxos-lan-firewall guard 9090
 ExecStartPre=/usr/sbin/luxos-lan-firewall guard 3483
 ExecStartPre=/usr/sbin/luxos-lan-firewall guard 3483 udp
+ExecStartPre=/usr/sbin/luxos-lan-firewall guard 4533
+ExecStartPre=/usr/sbin/luxos-lan-firewall guard 8096
+ExecStartPre=/usr/sbin/luxos-lan-firewall guard 8920
+ExecStartPre=/usr/sbin/luxos-lan-firewall guard 7359 udp
+ExecStartPre=/usr/sbin/luxos-lan-firewall guard 32400
+ExecStartPre=/usr/sbin/luxos-lan-firewall guard 32469
+ExecStartPre=/usr/sbin/luxos-lan-firewall guard 8324
+ExecStartPre=/usr/sbin/luxos-lan-firewall guard 1900 udp
+ExecStartPre=/usr/sbin/luxos-lan-firewall guard 32410 udp
+ExecStartPre=/usr/sbin/luxos-lan-firewall guard 32412 udp
+ExecStartPre=/usr/sbin/luxos-lan-firewall guard 32413 udp
+ExecStartPre=/usr/sbin/luxos-lan-firewall guard 32414 udp
 ExecStartPre=/usr/sbin/luxos-lan-firewall guard 8790
 ExecStartPre=/usr/sbin/luxos-lan-firewall guard 8790 udp
 ExecStartPre=/usr/sbin/luxos-lan-firewall guard 8791

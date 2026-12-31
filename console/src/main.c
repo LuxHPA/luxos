@@ -55,7 +55,7 @@ static void text_screen(display_t *d, const status_t *s)
                 continue;
             const char *note = service_note(&services[i], s->service[i]);
             service_url(url, sizeof(url), &services[i], host);
-            n += snprintf(buffer + n, sizeof(buffer) - n, "  %-14s %s", services[i].label, note ? note : url);
+            n += snprintf(buffer + n, sizeof(buffer) - n, "  %-18s %s", services[i].label, note ? note : url);
             for (int j = 0; j < s->addresses && !note; j++) {
                 service_url(url, sizeof(url), &services[i], s->address[j].address);
                 n += snprintf(buffer + n, sizeof(buffer) - n, "  %s", url);
